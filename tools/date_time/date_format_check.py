@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# @Author   : Yi Li (15007828+charliedream1@users.noreply.github.com)
+# @Author   : Yi Li
 # @Time     : 2022/7/11 23:27
 # @File     : date_time.py
 # @Project  : ai_quant_trade

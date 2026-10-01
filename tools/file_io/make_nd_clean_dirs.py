@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# @Author   : liyi (15007828+charliedream1@users.noreply.github.com)
+# @Author   : liyi
 # @Time     : 2022/7/8 7:25
 # @File     : prep_clean_dirs.py
 # @Project  : ai_quant_trade
