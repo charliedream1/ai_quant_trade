@@ -46,6 +46,7 @@ class MarketHandler(DomainHandler):
             "security_master_search",
             "stock",
             "stock_profile",
+            "stock_order_book",
             "stock_disclosures",
             "stock_relationships",
             "stock_risk",

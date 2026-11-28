@@ -6,6 +6,7 @@ import pandas as pd
 
 from src.data import DataSourceManager, current_market
 from src.data.market_reference import company_disclosure
+from src.data.quote_depth import LEVELS
 from src.data.symbols import parse_symbol
 from src.engine.economics.config import economics_config
 from src.engine.market.model_graph.store import GraphStore
@@ -29,6 +30,29 @@ def matches_security(request, symbol, market):
 
 
 class StockResearchMixin:
+    def stock_order_book(self, symbol):
+        code = resolve_stock_symbol(symbol, "股票代码/名称")
+        manager = DataSourceManager()
+        try:
+            quote = {} if manager.is_mock else manager.stock_quote(code)
+        except (ValueError, RuntimeError, OSError):
+            quote = {}
+        book = quote.get("order_book") or {}
+        levels = zip(book.get("bid", [{}] * LEVELS), book.get("ask", [{}] * LEVELS), strict=True)
+        rows = [
+            [level, bid.get("price"), bid.get("size"), ask.get("price"), ask.get("size")]
+            for level, (bid, ask) in enumerate(levels, 1)
+        ]
+        table = pd.DataFrame(rows, columns=["档位", "买价", "买量", "卖价", "卖量"])
+        status = f"**{escape(code)}** · 当前来源未提供五档盘口"
+        if any(row[1] is not None or row[3] is not None for row in rows):
+            unit = "手" if book["size_unit"] == "lots" else "股"
+            source = escape(str(quote.get("data_source") or "—"))
+            currency = escape(str(quote.get("currency") or "CNY"))
+            stamp = escape(str(quote.get("provider_timestamp") or "—"))
+            status = f"**{escape(code)}** · {source} · {currency} · 数量单位 {unit} · 报价时间 `{stamp}` · 公开行情快照"
+        return status, table.fillna("—")
+
     def stock_profile(self, symbol):
         code = resolve_stock_symbol(symbol, "股票代码/名称")
         manager = DataSourceManager()

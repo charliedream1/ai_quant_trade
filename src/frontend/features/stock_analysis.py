@@ -5,10 +5,12 @@ from urllib.parse import urlsplit
 
 import gradio as gr
 
+from src.core.config import get_settings
 from src.core.diagnostics_config import diagnostics_config
 from src.core.page_work import CURRENT_PAGE
-from src.data import SecurityMasterService, current_market
+from src.data import current_market
 from src.engine.market.model_graph.config import config as model_graph_config
+from src.frontend.service.graph_progress import READY, RULE_IDLE, RUNNING, graph_status
 from src.frontend.service.rule_graph_view import rule_graph_view
 
 from ..common.callbacks import safe as _safe
@@ -22,6 +24,11 @@ from .research_layout import research_panel, research_panels, research_tabs
 
 
 def render_stock_analysis(service: DomainHandler, default_relation_types: list[str], stock_symbol: gr.Textbox) -> None:
+    search_url = escape(get_settings().api_prefix + "/securities/search", quote=True)
+    gr.HTML(
+        f'<div id="stock-suggestions" data-url="{search_url}" role="listbox" hidden></div>',
+        elem_id="stock-suggestions-block",
+    )
     with gr.Column(elem_id="stock-analysis-security"):
         security_title = gr.Markdown(elem_id="stock-security-resolved")
         gr.HTML(
@@ -34,6 +41,11 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
     reset = gr.Button(elem_id="stock-security-reset", elem_classes=["route-control"])
     acknowledged = gr.HTML(elem_id="stock-security-ack", elem_classes=["route-control"])
     model_scope = gr.State("")
+    with gr.Accordion("五档盘口", open=False):
+        book_load = gr.Button("刷新盘口", elem_id="stock-order-book-load", scale=0)
+        book_status = gr.Markdown(elem_id="stock-order-book-status")
+        order_book = _table("五档盘口", 300, elem_id="stock-order-book", compact=True)
+        book_load.click(_safe(service.stock_order_book, cancel_outputs=2), stock_symbol, [book_status, order_book])
 
     def load_profile(symbol):
         values = service.stock_profile(symbol)
@@ -58,28 +70,35 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
 
     def enqueue_rules(symbol, depth, types):
         row = rule_jobs().start(symbol, depth, types)
-        return row["run_id"], f"{row['run_id']} · {row['status']}", *graph_initial_values, gr.update(active=True)
+        return row["run_id"], graph_status(row), *graph_initial_values, "", gr.update(active=True)
 
-    def poll_rules(key):
+    def poll_rules(key, mode):
         page = CURRENT_PAGE.get()
         if (
             not key
+            or mode != "rules"
             or page
             and page.view_label
             and page.view_label not in {("market", "stock/relationships"), ("market", "relations")}
         ):
-            return *(gr.skip() for _ in range(6)), gr.update(active=False)
-        jobs = rule_jobs()
-        row = jobs.detail(key)
-        if row["status"] in {"completed", "partial"}:
-            return *rule_graph_view(jobs.store.result(key)), gr.update(active=False)
-        if row["status"] in {"cancelled", "failed", "interrupted"}:
-            return (f"{key} · {row['status']} · {row.get('reason', '')}", [], [], [], [], None, gr.update(active=False))
+            return gr.skip(), gr.skip(), gr.update(active=False)
+        row = rule_jobs().detail(key)
         return (
-            f"{key} · {row['status']} · {row.get('stage', 'Waiting for source')} · {row.get('reason', '')}",
-            *(gr.skip() for _ in range(5)),
-            gr.update(active=row["status"] in {"queued", "running"}),
+            graph_status(row),
+            key if row["status"] in READY else gr.skip(),
+            gr.update(active=row["status"] in RUNNING),
         )
+
+    def render_rules(ready, key, mode):
+        if not ready or ready != key or mode != "rules":
+            return tuple(gr.skip() for _ in range(6))
+        return rule_graph_view(rule_jobs().store.result(key))
+
+    def cancel_rules(key):
+        if not key:
+            return gr.skip()
+        row = rule_jobs().store.cancel(key)
+        return "Cancellation requested" if row["status"] in RUNNING else graph_status(row)
 
     research_tabs("stock")
     with research_panels("stock"):
@@ -169,13 +188,15 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
                         elem_classes=["page-refresh-btn"],
                     )
                     relation_export = gr.Button("导出图谱JSON")
-                relation_summary = gr.Markdown(elem_classes=["status-strip"], elem_id="rule-graph-status")
+                relation_summary = gr.HTML(RULE_IDLE, elem_classes=["status-strip"], elem_id="rule-graph-status")
+                relation_details = gr.Markdown()
                 relation_export_status = gr.Markdown(elem_classes=["status-strip"])
                 relation_export_file = gr.Textbox(
                     label="图谱导出文件路径", interactive=False, elem_classes=["route-control"]
                 )
                 rule_run_id = gr.Textbox(label="Rule graph run ID", elem_id="rule-graph-run-id", interactive=False)
                 rule_timer = gr.Timer(value=1, active=False)
+                rule_ready = gr.Textbox(value="", interactive=False, elem_classes=["route-control"])
                 rule_cancel = gr.Button("Cancel rule graph", elem_id="rule-graph-cancel")
                 rule_download = gr.File(label="Saved rule graph export", elem_id="rule-graph-download")
                 relation_plot = _plot(
@@ -208,6 +229,7 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
                         relation_nodes = _table("节点预览", 400)
                         relation_edges = _table("关系预览", 400)
                 graph_outputs = [
+                    relation_details,
                     relation_analysis,
                     relation_paths,
                     relation_nodes,
@@ -217,17 +239,19 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
                     relation_export_file,
                     rule_download,
                 ]
-                graph_initial_values = ([], [], [], [], None, "", "", None)
+                graph_initial_values = ("", [], [], [], [], None, "", "", None)
                 relation_query.click(
-                    _safe(enqueue_rules, cancel_outputs=len(graph_outputs) + 3),
+                    _safe(enqueue_rules, cancel_outputs=len(graph_outputs) + 4),
                     inputs=[stock_symbol, relation_depth, relation_types],
                     outputs=[
                         rule_run_id,
                         relation_summary,
                         *graph_outputs,
+                        rule_ready,
                         rule_timer,
                     ],
                     queue=False,
+                    show_progress="hidden",
                 )
                 relation_export.click(
                     _safe(
@@ -242,24 +266,24 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
                     queue=True,
                 )
                 rule_cancel.click(
-                    _safe(lambda key: rule_jobs().store.cancel(key)["status"]),
+                    _safe(cancel_rules),
                     inputs=rule_run_id,
                     outputs=relation_summary,
                     queue=False,
                 )
                 rule_timer.tick(
-                    _safe(poll_rules, cancel_outputs=7),
-                    inputs=rule_run_id,
-                    outputs=[
-                        relation_summary,
-                        relation_analysis,
-                        relation_paths,
-                        relation_nodes,
-                        relation_edges,
-                        relation_plot,
-                        rule_timer,
-                    ],
+                    _safe(poll_rules, cancel_outputs=3),
+                    inputs=[rule_run_id, relation_mode],
+                    outputs=[relation_summary, rule_ready, rule_timer],
                     queue=False,
+                    show_progress="hidden",
+                )
+                rule_ready.change(
+                    _safe(render_rules, cancel_outputs=6),
+                    inputs=[rule_ready, rule_run_id, relation_mode],
+                    outputs=graph_outputs[:6],
+                    queue=False,
+                    show_progress="hidden",
                 )
             with gr.Accordion("图谱历史与证据", open=False):
                 saved_relations = gr.Button("查看该标的已保存的关系")
@@ -295,6 +319,8 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
         queue=False,
     )
     cleared = [
+        (book_status, ""),
+        (order_book, []),
         (stock_summary, ""),
         (stock_score, None),
         (stock_finance, []),
@@ -311,7 +337,9 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
         (event_status, ""),
         (stock_events, []),
         (rule_run_id, ""),
-        (relation_summary, ""),
+        (relation_summary, RULE_IDLE),
+        (relation_details, ""),
+        (rule_ready, ""),
         (rule_timer, gr.update(active=False)),
         (relation_analysis, []),
         (relation_paths, []),
@@ -328,9 +356,8 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
 
     def reset_security(symbol, serial):
         market = current_market()
-        row = SecurityMasterService().resolve(symbol, market=market) if symbol else None
-        code = str(row["symbol"]) if row else str(symbol or "").strip()
-        title = f"{row['name']} · {code} · {market}" if row else f"{code} · {market}" if code else ""
+        code = str(symbol or "").strip()
+        title = f"{code} · {market}" if code else ""
         marker = f'<span data-stock-revision="{escape(serial, quote=True)}"></span>'
         return (*(value for _, value in cleared), escape(title), marker, serial)
 

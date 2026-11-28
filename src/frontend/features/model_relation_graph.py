@@ -2,31 +2,24 @@
 
 from datetime import date
 from html import escape
-from time import monotonic, sleep
 from uuid import uuid4
 
 import gradio as gr
 
 from src.agent.cli_catalog import catalog_config
 from src.agent.composer_config import cli_choices
-from src.core.diagnostics_config import diagnostics_config
 from src.core.page_work import CURRENT_PAGE
-from src.core.page_work import check as check_page
 from src.data import current_market
 from src.engine.market.model_graph.config import config
 from src.engine.market.model_graph.generation import availability
 from src.engine.market.model_graph.service import GraphResearchService
 from src.frontend.common.callbacks import safe
 from src.frontend.common.composer_catalog import bind_cli_catalog
+from src.frontend.service.graph_progress import MODEL_IDLE, READY, RUNNING, graph_status
 from src.frontend.service.model_relation_visuals import model_relation_figure
 from src.frontend.service.stock_research import matches_security
 
-
-def describe_status(row):
-    message = "<p>" + escape(row["status"]) + "</p>"
-    if row.get("error_message"):
-        message += "<pre>" + escape(row["error_message"]) + "</pre>"
-    return message
+describe_status = graph_status
 
 
 def render_result(identifier, include_inferences):
@@ -116,16 +109,18 @@ def render_model_graph_panel(symbol=None):
                 cancel = gr.Button("Cancel graph research", elem_id="model-graph-cancel")
                 refresh = gr.Button("Refresh graph status")
                 check = gr.Button("Check CLI availability")
+            status = gr.HTML(MODEL_IDLE, elem_id="model-graph-status")
             providers = gr.JSON(label="Actual provider availability")
             identifier = gr.Textbox(label="Graph run ID", elem_id="model-graph-run-id")
             polling = gr.Timer(value=1, active=False)
+            ready = gr.Textbox(value="", interactive=False, elem_classes=["route-control"])
             history = gr.Dropdown([], label="Previous graph runs", interactive=True)
             history_refresh = gr.Button("Refresh graph history")
             include = gr.Checkbox(
                 label="Include model inferences / expired candidates", value=False, elem_id="model-graph-include"
             )
-            status = gr.Markdown(elem_id="model-graph-status")
-            events = gr.JSON(label="Graph research progress")
+            with gr.Accordion("Graph research events", open=False):
+                events = gr.JSON(label="Graph research progress")
             view = gr.Button("Open saved graph", elem_id="model-graph-open")
             plot = gr.Plot(label="Evidence-grounded stock relationships", elem_id="model-graph-plot")
             evidence = gr.HTML(elem_id="model-graph-evidence")
@@ -154,12 +149,14 @@ def render_model_graph_panel(symbol=None):
                     "session_id": attachment,
                 }
                 row = service.start(request)
-                return row["run_id"], row["status"], gr.update(active=True)
+                return row["run_id"], graph_status(row), gr.update(active=True), "", None, "", {}
 
             generate.click(
-                safe(start, cancel_outputs=3),
+                safe(start, cancel_outputs=7),
                 inputs=[symbol, backend, model, effort, as_of, lookback, depth, urls, library, document_ids, session],
-                outputs=[identifier, status, polling],
+                outputs=[identifier, status, polling, ready, plot, evidence, result],
+                queue=False,
+                show_progress="hidden",
             )
 
             def poll(key):
@@ -169,41 +166,39 @@ def render_model_graph_panel(symbol=None):
                     and page.view_label
                     and page.view_label not in {("market", "stock/relationships"), ("market", "relations")}
                 ):
-                    return gr.skip(), gr.skip(), gr.update(active=False)
+                    return gr.skip(), gr.skip(), gr.update(active=False), gr.skip()
                 if not key:
-                    return "", [], gr.update(active=False)
+                    return MODEL_IDLE, [], gr.update(active=False), gr.skip()
                 row = service.detail(key)
+                entries = service.store.events(key)
                 return (
-                    describe_status(row),
-                    service.store.events(key),
-                    gr.update(active=row["status"] in {"queued", "running"}),
+                    graph_status(row, entries),
+                    entries,
+                    gr.update(active=row["status"] in RUNNING),
+                    key if row["status"] in READY else gr.skip(),
                 )
 
             polling.tick(
-                safe(poll, cancel_outputs=3), inputs=identifier, outputs=[status, events, polling], queue=False
+                safe(poll, cancel_outputs=4),
+                inputs=identifier,
+                outputs=[status, events, polling, ready],
+                queue=False,
+                show_progress="hidden",
             )
             check.click(safe(availability), outputs=providers)
 
             def cancel_run(key):
                 if not key:
-                    return
-                policy = diagnostics_config()["rules"]
-                service.store.cancel(key)
-                deadline = monotonic() + policy["shutdown_seconds"]
-                yield "Cancellation requested"
-                while monotonic() < deadline:
-                    check_page()
-                    row = service.detail(key)
-                    if row["status"] not in {"queued", "running"}:
-                        yield describe_status(row)
-                        return
-                    sleep(policy["poll_seconds"])
+                    return gr.skip()
+                row = service.store.cancel(key)
+                return "Cancellation requested" if row["status"] in RUNNING else graph_status(row)
 
-            cancel.click(safe(cancel_run), inputs=identifier, outputs=status, show_progress="hidden")
+            cancel.click(safe(cancel_run), inputs=identifier, outputs=status, queue=False, show_progress="hidden")
             refresh.click(
-                safe(lambda key: (describe_status(service.detail(key)), service.store.events(key))),
+                safe(poll, cancel_outputs=4),
                 inputs=identifier,
-                outputs=[status, events],
+                outputs=[status, events, polling, ready],
+                queue=False,
             )
             history_refresh.click(
                 safe(
@@ -223,8 +218,22 @@ def render_model_graph_panel(symbol=None):
                 outputs=history,
             )
             history.change(lambda key: key, inputs=history, outputs=identifier)
-            view.click(safe(render_result), inputs=[identifier, include], outputs=[status, result, plot, evidence])
-            include.change(safe(render_result), inputs=[identifier, include], outputs=[status, result, plot, evidence])
+            view_outputs = [status, result, plot, evidence]
+            for action in (view.click, include.change):
+                action(safe(render_result, cancel_outputs=4), inputs=[identifier, include], outputs=view_outputs)
+
+            def render_ready(completed, key, include_inferences):
+                if not completed or completed != key:
+                    return gr.skip(), gr.skip(), gr.skip()
+                return render_result(key, include_inferences)[1:]
+
+            ready.change(
+                safe(render_ready, cancel_outputs=3),
+                inputs=[ready, identifier, include],
+                outputs=view_outputs[1:],
+                queue=False,
+                show_progress="hidden",
+            )
 
             def export_saved(key):
                 service.store.result(key)

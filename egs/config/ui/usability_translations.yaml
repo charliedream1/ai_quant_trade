@@ -209,6 +209,19 @@ AI 分析: Analyze with AI
 公司新闻: Company news
 历史财报公告: Historical financial disclosures
 查询行情与板块: Load quotes and sectors
+五档盘口: Five-level order book
+刷新盘口: Refresh order book
+档位: Level
+买价: Bid price
+买量: Bid size
+卖价: Ask price
+卖量: Ask size
+数量单位: Size unit
+报价时间: Quote time
+公开行情快照: Public quote snapshot
+当前来源未提供五档盘口: Five-level depth is unavailable from this source
+点击「查询关系」开始构建图谱。: Select Query Relations to build the graph.
+正在读取关系数据: Reading relationship sources
 涨跌幅榜: Gainers and decliners
 涨幅榜: Top gainers
 跌幅榜: Top decliners

@@ -497,6 +497,7 @@ src/frontend/assets/logo.png
 src/frontend/assets/notifications.js
 src/frontend/assets/page_lifetime.js
 src/frontend/assets/preview_panel.js
+src/frontend/assets/stock_search.js
 src/frontend/assets/styles/ai_console.css
 src/frontend/assets/styles/base_theme.css
 src/frontend/assets/styles/chart_help.css

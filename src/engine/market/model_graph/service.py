@@ -70,12 +70,7 @@ class GraphResearchService:
         request["market"] = normalize_market(request.get("market") or current_market())
         if request["market"] not in {"CN", "HK"}:
             raise ValueError("Model relationship research currently supports CN/HK target identities")
-        if CURRENT_PAGE.get() is not None:
-            from src.frontend.page_reads import read
-
-            company = read("graph_resolve", (request.get("symbol"), request["market"]), {})
-        else:
-            company = SecurityMasterService().resolve(request.get("symbol"), request["market"])
+        company = SecurityMasterService().resolve(request.get("symbol"), request["market"])
         if not company:
             raise ValueError("Cannot resolve the selected company")
         request.update(symbol=company["symbol"], company_name=company["name"])
@@ -163,6 +158,7 @@ class GraphResearchService:
         try:
             row.update(status="running", started_at=utc_now_iso())
             self.store.save(row)
+            self.store.event(identifier, "sources_started", {})
             generation = self.generator(row["request"], self.store.directory(identifier), cancelled)
             workflow = ResearchWorkflow(
                 row["request"],

@@ -56,13 +56,18 @@ _AI_CONSOLE_JS += (
 _AI_CONSOLE_JS += chart_help_js()
 
 _APP_JS_TEMPLATE = _ASSET_ROOT.joinpath("workspace_runtime.js").read_text(encoding="utf-8")
+_WORKSPACE_ROUTES = (
+    _ASSET_ROOT.joinpath("workspace_routes.js")
+    .read_text(encoding="utf-8")
+    .replace("__STOCK_SEARCH__", _ASSET_ROOT.joinpath("stock_search.js").read_text(encoding="utf-8"))
+)
 APP_JS = (
     _APP_JS_TEMPLATE.replace("__UI_THEME__", "light")
     .replace("__AI_CONSOLE_RUNTIME__", _AI_CONSOLE_JS)
     .replace("__I18N_DICT__", translations_json())
     .replace("__I18N_TECHNICAL_TEXTS__", technical_texts_json())
     .replace("__WORKSPACE_ROUTING__", json.dumps(navigation_config(), ensure_ascii=False))
-    .replace("__WORKSPACE_ROUTES__", _ASSET_ROOT.joinpath("workspace_routes.js").read_text(encoding="utf-8"))
+    .replace("__WORKSPACE_ROUTES__", _WORKSPACE_ROUTES)
 )
 
 
@@ -92,7 +97,7 @@ def theme_runtime_js(theme_mode: str | None = None) -> str:
         .replace("__I18N_DICT__", translations_json())
         .replace("__I18N_TECHNICAL_TEXTS__", technical_texts_json())
         .replace("__WORKSPACE_ROUTING__", json.dumps(navigation_config(), ensure_ascii=False))
-        .replace("__WORKSPACE_ROUTES__", _ASSET_ROOT.joinpath("workspace_routes.js").read_text(encoding="utf-8"))
+        .replace("__WORKSPACE_ROUTES__", _WORKSPACE_ROUTES)
     )
 
 

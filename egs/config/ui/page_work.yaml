@@ -69,7 +69,7 @@ shutdown_seconds: 3
 messages:
   cancelled: Previous loading was cancelled when you left this page. Refresh or retry to load data.
 share_methods: [home_market, home_market_snapshot, home_news, home_news_bundle, home_themes, market_overview, news, economic_load]
-source_methods: [graph_local, graph_read, graph_search, graph_resolve]
+source_methods: [graph_local, graph_read, graph_search]
 read_methods:
   - models_with_stats
   - floating_qa
@@ -88,6 +88,7 @@ read_methods:
   - market_index_trend
   - stock
   - stock_profile
+  - stock_order_book
   - stock_disclosures
   - stock_relationships
   - stock_risk

@@ -59,6 +59,7 @@ tab_groups:
       disclosures: {label: 新闻与公告, action: stock-news-load}
       relationships: {label: 关系图谱}
       events-risk: {label: 事件与风险, action: stock-risk-load}
+stock_search: {debounce_ms: 160, limit: 8}
 pipeline_target: strategy/workshop
 report_library:
   catalog_height: 280

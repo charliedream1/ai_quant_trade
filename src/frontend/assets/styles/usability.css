@@ -103,9 +103,13 @@ html.gradio-embedded .research-standalone-nav { display: none; }
 }
 #stock-security-pending { display: none; margin: 0; }
 #market-stock-view[data-security-pending] #stock-security-pending { display: block; }
-#market-stock-view[data-security-pending] :is(#stock-security-resolved, #stock-security-initial, .research-native-tabs) { display: none !important; }
+#market-stock-view[data-security-pending] :is(.data-table, .chart-panel, #stock-company-introduction) { visibility: hidden; }
 #stock-analysis-security:has(#stock-security-resolved .prose:not(:empty)) #stock-security-initial { display: none; }
 #research-workspace-actions[data-security-pending] button { pointer-events: none; opacity: .55; }
+#stock-suggestions[hidden], #stock-suggestions-block:has(#stock-suggestions[hidden]) { display: none; }
+#stock-suggestions { display: grid; gap: 2px; max-height: 15rem; overflow-y: auto; }
+#stock-suggestions button { text-align: start; padding: .45rem .7rem; border-radius: .35rem; color: var(--ink); }
+#stock-suggestions button:is(:hover, [aria-selected="true"]) { background: var(--background-fill-secondary); }
 .block.factor-event-log { max-height: 18rem; overflow-y: auto; overflow-wrap: anywhere; scrollbar-gutter: stable; }
 #main-navigation .home-semantic-table [style*="--home-cell-color"] {
   background: color-mix(in srgb, var(--home-cell-color) var(--home-cell-strength), var(--surface)) !important;

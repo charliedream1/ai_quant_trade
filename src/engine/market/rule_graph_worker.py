@@ -26,10 +26,9 @@ def main():
     if not folder.is_relative_to(base):
         raise ValueError("Rule worker path is outside configured storage")
     request = json.loads((folder / "request.json").read_text(encoding="utf-8"))
-    symbol = SecurityMasterService().resolve_symbol(request["symbol"], request["market"])
-    service = RelationGraphService(data=DataSourceManager(market=request["market"]))
 
     def checkpoint(graph, stage):
+        write_json(folder / "stage.json", {"stage": stage})
         normalized = service._finalize_graph(graph, symbol, request["relation_types"] or None)
         normalized.update(mode="rules", market=request["market"], symbol=symbol, stage=stage)
         write_json(folder / "checkpoint.json", normalized)
@@ -37,6 +36,12 @@ def main():
     OBSERVER.set(checkpoint)
     SELECTED.set(set(request["relation_types"]))
     try:
+        write_json(folder / "stage.json", {"stage": "Resolving security"})
+        symbol = SecurityMasterService().resolve_symbol(request["symbol"], request["market"])
+        if not symbol:
+            raise ValueError("Cannot resolve the selected company")
+        write_json(folder / "stage.json", {"stage": "Reading relationship sources"})
+        service = RelationGraphService(data=DataSourceManager(market=request["market"]))
         result = service.graph(symbol, request["relation_types"] or None, request["depth"])
         result["source_partial"] = bool(result.get("source_gaps")) or not result.get("edges")
         result.update(mode="rules", market=request["market"], symbol=symbol, stage="Complete")

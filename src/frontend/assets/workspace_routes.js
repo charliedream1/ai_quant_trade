@@ -10,6 +10,8 @@
   let preparedMarket = "";
   let securityValue, securityPending = false, securitySerial = 0;
   let securityRequest = null;
+  __STOCK_SEARCH__
+  const securityField = () => document.querySelector("#fundamentals-symbol textarea, #fundamentals-symbol input");
   const viewKey = () => currentTab ? currentView + "/" + currentTab : currentView;
   const validContext = (name, value) => config.context_values[name] ? config.context_values[name].includes(value)
     : new RegExp(config.context_patterns?.[name] || "^[0-9]+$").test(String(value || ""));
@@ -130,9 +132,9 @@
     if (!button) return;
     securityRequest = {scope, value: securityValue};
     const ticket = epoch;
-    requestAnimationFrame(() => requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
       if (ticket === epoch && token === String(securitySerial)) button.click();
-    }));
+    });
     setTimeout(() => {
       if (retry && token === String(securitySerial) && securityPending) {
         securityRequest = null;
@@ -162,15 +164,40 @@
     securityPending = true;
     markSecurity(value);
     resetContext();
-    if (advance) {
-      if (isWorkspaceEmbedded) parent.aiquantSelectSubview?.(currentTab, true);
-      else {
-        const work = window.aiquantPageWork;
-        const scope = work?.state;
-        if (scope) { work.deactivate(); work.activate({...scope, revision: scope.revision + 1}); }
-      }
-    }
+    if (advance) renewPage();
     resetSecurity();
+  };
+  const renewPage = () => {
+    if (isWorkspaceEmbedded) parent.aiquantSelectSubview?.(currentTab, true);
+    else {
+      const work = window.aiquantPageWork;
+      const scope = work?.state;
+      if (scope) { work.deactivate(); work.activate({...scope, revision: scope.revision + 1}); }
+    }
+  };
+  const closeStockSearch = bindStockSearch({
+    market: () => preparedMarket || window.aiquantPageWork?.state.market?.toUpperCase() || "CN",
+    active: () => currentView === "stock" && window.aiquantPageWork?.active !== false,
+    currentSymbol: () => securityValue,
+    delay: config.stock_search.debounce_ms,
+    limit: config.stock_search.limit,
+    commit: (value) => {
+      const input = securityField();
+      if (!input) return;
+      setTextInput(input, value);
+      commitSecurity(value, true);
+      rememberContext("symbol", value);
+    },
+  });
+  const rememberContext = (name, value) => {
+    if (value && !validContext(name, value)) return;
+    applied.set(`${module}/${currentView}/${name}`, currentNonce);
+    if (isWorkspaceEmbedded) window.parent.postMessage({type: "aiquant:context-edited", module, view: currentView, name, value}, location.origin);
+    else {
+      const url = new URL(location.href);
+      if (value) url.searchParams.set(name, value); else url.searchParams.delete(name);
+      history.replaceState({}, "", url);
+    }
   };
   const resetContext = () => {
     closeReport();
@@ -285,11 +312,12 @@
           const field = document.querySelector("#fundamentals-symbol textarea, #fundamentals-symbol input");
           if (!field) return false;
           const requestedSymbol = data.context?.symbol;
-          if (market !== preparedMarket && !validContext("symbol", requestedSymbol)) {
-            setTextInput(field, config.stock_defaults[market] || "");
+          if (market !== preparedMarket) {
+            closeStockSearch();
+            if (!validContext("symbol", requestedSymbol)) setTextInput(field, config.stock_defaults[market] || "");
           }
           preparedMarket = market;
-          if (securityValue === undefined || securityPending) commitSecurity(field.value);
+          commitSecurity(field.value);
           return true;
         }, ticket);
       }
@@ -373,24 +401,11 @@
   });
   document.addEventListener("input", (event) => {
     if (!event.isTrusted || !event.target.matches("input, textarea")) return;
-    if (currentView === "stock" && event.target.closest("#fundamentals-symbol") && event.target.value !== securityValue) {
-      securityPending = true;
-      securitySerial += 1;
-      markSecurity(event.target.value);
-      resetContext();
-    }
+    if (event.target === securityField()) return;
     const key = `${module}/${currentView}`;
     const name = (config.context_targets[key] || []).find((name) => event.target.closest(`#${config.context_fields[name]}`));
     if (!name) return;
-    const value = event.target.value;
-    if (value && !validContext(name, value)) return;
-    applied.set(`${key}/${name}`, currentNonce);
-    if (isWorkspaceEmbedded) window.parent.postMessage({type: "aiquant:context-edited", module, view: currentView, name, value}, location.origin);
-    else {
-      const url = new URL(location.href);
-      if (value) url.searchParams.set(name, value); else url.searchParams.delete(name);
-      history.replaceState({}, "", url);
-    }
+    rememberContext(name, event.target.value);
   });
   const selectTab = (button) => {
     const group = config.tab_groups[`${module}/${currentView}`];
@@ -410,13 +425,16 @@
       history.pushState({}, "", url);
     }
     waitFor(() => showResearch(group), epoch);
-    if (securityPending) {
-      const field = document.querySelector("#fundamentals-symbol textarea, #fundamentals-symbol input");
-      if (field) commitSecurity(field.value);
-    }
+    if (securityPending) resetSecurity();
   };
   document.addEventListener("click", (event) => {
     if (event.isTrusted) selectTab(event.target.closest?.("[role='tab']"));
+  }, true);
+  document.addEventListener("change", (event) => {
+    if (currentView !== "stock" || currentTab !== "relationships" ||
+        !event.target.closest?.("#relation-graph-mode")) return;
+    renewPage();
+    if (securityPending) resetSecurity();
   }, true);
   document.addEventListener("keydown", (event) => {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
@@ -431,10 +449,6 @@
       : (index + offset + buttons.length) % buttons.length];
     selectTab(next);
     next.focus({preventScroll: true});
-  }, true);
-  document.addEventListener("change", (event) => {
-    if (!event.isTrusted || currentView !== "stock" || !event.target.closest?.("#fundamentals-symbol")) return;
-    commitSecurity(event.target.value, true);
   }, true);
   // Keep the shell's independent-window target aligned with genuine in-page tab clicks.
   document.addEventListener("click", (event) => {

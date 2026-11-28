@@ -190,7 +190,10 @@ class RuleGraphJobs:
         if row["status"] in {"queued", "running"} and key not in ACTIVE and not lease_alive("rule_graph", key):
             row.update(status="interrupted", reason="Worker owner stopped; restart explicitly")
             self.store.save(row)
-        checkpoint = self.store.directory(key) / "checkpoint.json"
-        if checkpoint.exists():
-            row["stage"] = json.loads(checkpoint.read_text(encoding="utf-8"))["stage"]
+        folder = self.store.directory(key)
+        for name in ("stage.json", "checkpoint.json"):
+            checkpoint = folder / name
+            if checkpoint.exists():
+                row["stage"] = json.loads(checkpoint.read_text(encoding="utf-8"))["stage"]
+                break
         return row

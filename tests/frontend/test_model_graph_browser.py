@@ -89,7 +89,7 @@ def test_model_graph_switch_history_preview_and_export(client, cli_command, monk
             browser.close()
 
 
-def test_browser_starts_and_cancels_research(client, cli_command, monkeypatch):
+def test_browser_starts_and_cancels_research(client, cli_command, monkeypatch, tmp_path):
     from tests.engine.test_model_relation_graph import FixtureGeneration
 
     values = yaml.safe_load(Path("tests/engine/model_graph_fixtures.yaml").read_text(encoding="utf-8"))
@@ -125,11 +125,17 @@ def test_browser_starts_and_cancels_research(client, cli_command, monkeypatch):
             completed = key.input_value()
             assert wait(service, completed)["status"] == "completed"
             assert len(service.store.result(completed)["calls"]) == 2
+            expect(frame.locator("#model-graph-plot .js-plotly-plot")).to_be_visible(timeout=10000)
             monkeypatch.setattr(FixtureGeneration, "complete", blocking_complete)
             frame.locator("#model-graph-generate").click()
             expect(key).not_to_have_value(completed, timeout=30000)
             pending = key.input_value()
             assert entered.wait(5)
+            model_status = frame.locator("#model-graph-status")
+            expect(model_status).to_contain_text("Extracting relationships", timeout=10000)
+            expect(model_status.locator("progress")).to_be_visible(timeout=5000)
+            model_status.scroll_into_view_if_needed()
+            page.screenshot(path=str(tmp_path / "stalled-model-graph.png"))
             frame.locator("#model-graph-cancel").click()
             assert wait(service, pending)["status"] == "cancelled"
             expect(frame.locator("#model-graph-status")).to_contain_text("cancelled", timeout=10000)

@@ -18,6 +18,7 @@ from src.core.exceptions import BusinessError, ErrorCode
 from src.core.network_policy import network_session
 from src.core.timeutil import utc_now_iso
 
+from .quote_depth import tencent_depth
 from .symbols import parse_symbol
 
 
@@ -135,6 +136,7 @@ class HongKongDataSource:
             "data_source": "tencent-hk",
             "updated_at": utc_now_iso(),
             "provider_timestamp": fields[columns["timestamp"]],
+            "order_book": tencent_depth(fields, size_unit="shares"),
             "quote_delay": "public feed; no real-time entitlement guarantee",
         }
 

@@ -51,19 +51,14 @@ def invoke(request, on_panel=None):
         if name in policy()["source_methods"]:
             from src.engine.market.model_graph.evidence import EvidenceCorpus
 
-            if name == "graph_resolve":
-                from src.data import SecurityMasterService
-
-                result = SecurityMasterService().resolve(*args)
+            corpus = EvidenceCorpus(args[0])
+            if name == "graph_local":
+                corpus.load_local()
+                result = corpus.sources
+            elif name == "graph_read":
+                result = corpus.read(args[1])
             else:
-                corpus = EvidenceCorpus(args[0])
-                if name == "graph_local":
-                    corpus.load_local()
-                    result = corpus.sources
-                elif name == "graph_read":
-                    result = corpus.read(args[1])
-                else:
-                    result = corpus.search(args[1])
+                result = corpus.search(args[1])
         elif name not in policy()["read_methods"]:
             raise ValueError("Callback is outside the transient-read policy")
         else:

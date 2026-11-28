@@ -45,11 +45,11 @@ def _render_quotes(service):
             label="板块榜单",
         )
         market_refresh = gr.Button(
-            "查询行情与板块",
+            "Query",
             elem_id="market-quotes-refresh",
             variant="primary",
             scale=0,
-            min_width=155,
+            min_width=104,
             elem_classes=["page-refresh-btn"],
         )
     gr.Markdown("指数与板块结果独立更新。", elem_classes=["compact-note"])

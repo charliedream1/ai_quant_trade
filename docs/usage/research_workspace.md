@@ -23,7 +23,7 @@ the corresponding tab directly.
 In **Quotes and sectors**, select benchmarks and a period, then choose
 **Query benchmark trends**. A single index displays closing levels. Multiple
 indices display returns rebased to a shared start date. The panel lists its
-source and latest close. Use **Query quotes and sectors** to refresh the quote,
+source and latest close. Use **Query** to refresh the quote,
 history, and sector sections independently.
 
 Market News shows publisher summaries and original links when supplied. Sort
@@ -33,6 +33,14 @@ the list follows publication time and the status explains the fallback. Choose
 article frequency, weighted TF-IDF, or BGE semantic extraction for keywords.
 The status identifies the method used. Open older economic and financial
 reports from the Report Library.
+
+Type part of a name or code in **Stock Analysis** and choose a suggestion with
+the mouse or arrow keys and Enter. The suggestions use the selected market's
+local security catalogue. A complete code can also be entered directly. Sections
+stay visible while editing. Open **Five-level order book** above the tabs and
+select **Refresh order book** to view the published bids and asks. The panel
+shows the source, timestamp, currency, and quantity unit. Missing levels or
+quantities appear as dashes.
 
 **Stock Analysis** shares one security between **Fundamentals**, **Technical
 analysis**, **Financial analysis**, **News and disclosures**, **Relationships**,
@@ -44,6 +52,11 @@ uses a blue scale within each comparable metric. The risk view reports daily vol
 the available history, and the latest reported turnover. The relationships
 view contains rule-based and CLI-assisted graphs, history scoped to the
 selected security, evidence and exports.
+Open **Relationships** to choose a mode. Submit a query or start a Skill run
+to see the current worker stage and elapsed time. Use the cancel action to
+stop the run, or switch tabs, modes, or securities to release work owned by
+the previous view. A completed graph opens automatically, and saved runs remain
+available through history or export.
 The events view uses the announcement dates supplied with available mainland
 financial statements and shows the source for each date.
 Switching sections cancels unfinished transient reads. Existing fundamentals

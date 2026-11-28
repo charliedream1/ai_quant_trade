@@ -33,6 +33,7 @@ from src.core.timeutil import utc_now_iso
 from src.data.normalization import _number, _optional_number
 from src.data.provider_gate import eastmoney_gate
 from src.data.provider_output import provider_call
+from src.data.quote_depth import tencent_depth
 from src.data.relation_graph import _RelationGraphBuilder
 from src.data.symbols import SecuritySymbol, parse_symbol
 
@@ -849,9 +850,10 @@ class EastmoneyDataSource:
             _number(trade_data[2]) if len(trade_data) >= 3 else (_number(item[57]) * 10000 if len(item) > 57 else 0)
         )
         try:
-            quote_time = datetime.strptime(item[30], "%Y%m%d%H%M%S").replace(tzinfo=SHANGHAI_TZ).isoformat()
+            provider_timestamp = datetime.strptime(item[30], "%Y%m%d%H%M%S").replace(tzinfo=SHANGHAI_TZ).isoformat()
         except ValueError:
-            quote_time = datetime.now(SHANGHAI_TZ).replace(microsecond=0).isoformat()
+            provider_timestamp = None
+        quote_time = provider_timestamp or datetime.now(SHANGHAI_TZ).replace(microsecond=0).isoformat()
         is_stale, stale_reason = self._stale_quote(symbol, price, previous_close, volume)
         return {
             "symbol": returned_code,
@@ -871,6 +873,8 @@ class EastmoneyDataSource:
             "float_market_cap": _number(item[44]) * 100000000,
             "industry": "",
             "updated_at": quote_time,
+            "provider_timestamp": provider_timestamp,
+            "order_book": tencent_depth(item, size_unit="lots"),
             "data_source": "tencent-qt",
             "is_stale": is_stale,
             "stale_reason": stale_reason,

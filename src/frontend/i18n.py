@@ -836,6 +836,7 @@ DASHBOARD_TEXTS: dict[str, str] = {
 
 # 后端字段名和少量英文枚举的本地化显示名。中文模式用 zh，英文模式用 en。
 TECHNICAL_TEXT_LABELS: dict[str, dict[str, str]] = {
+    "Query": {"zh": "查询", "en": "Query"},
     "doc_id": {"zh": "文档ID", "en": "Document ID"},
     "library_name": {"zh": "知识库", "en": "Library"},
     "citation": {"zh": "引用", "en": "Citation"},
