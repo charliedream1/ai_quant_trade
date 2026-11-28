@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from playwright.sync_api import expect, sync_playwright
 
 from src.engine.market.news_aggregator import NewsAggregator
-from src.engine.market.news_topics import grouped_topics, ranked_keywords, terms, time_range
+from src.engine.market.news_topics import grouped_topics, market_importance, ranked_keywords, terms, time_range
 from src.engine.market.quote_service import QuoteService
 from src.frontend.service.home_charts import sentiment_radar
 from src.frontend.service.home_news_view import _dashboard_news_html
@@ -44,6 +44,19 @@ def test_phrase_boundaries_time_scope_and_syndicated_topic_counts(client):
     ranking = {item["keyword"]: item for item in ranked_keywords(rows, 12, now=now)}
     assert ranking["先进封装"]["count"] == 1
     assert grouped_topics(rows)[0]["count"] == 1
+
+
+def test_importance_counts_publishers_once_and_preserves_numeric_facts():
+    now = datetime(2026, 11, 20, 17, tzinfo=timezone.utc)
+    title = "半导体设备订单同比增长10%并推动先进封装产能建设进度"
+    items = [
+        {"title": text, "source": source, "published_at": now.isoformat()}
+        for text, source in ((title, "A"), (title, "A"), (title + "中", "B"), (title.replace("10%", "20%"), "C"))
+    ]
+    ranked = market_importance(items, now=now)
+    assert ranked[0]["importance"] == ranked[1]["importance"] == ranked[2]["importance"]
+    assert ranked[0]["importance"] > ranked[3]["importance"]
+    assert "2 家来源" in ranked[0]["importance_reason"]
 
 
 def test_grouped_headlines_are_dense_balanced_and_escape_sources():

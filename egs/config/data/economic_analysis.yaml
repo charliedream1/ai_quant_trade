@@ -119,3 +119,26 @@ ui:
   reopen: 重新打开报告
   download: 下载HTML报告
   default_model: 系统默认模型
+market_history:
+  windows: [[近一个月, 22], [近三个月, 66], [近半年, 132], [近一年, 240]]
+  cn:
+    sh000001: 上证综指
+    sz399001: 深证成指
+    sz399006: 创业板指
+  hk:
+    HSI: 恒生指数
+    HSCEI: 恒生中国企业指数
+    HSTECH: 恒生科技指数
+  us:
+    us.DJI: 道琼斯工业平均指数
+    us.IXIC: 纳斯达克综合指数
+  endpoint: https://web.ifzq.gtimg.cn/appstock/app/fqkline/get
+company_profile:
+  cn:
+    endpoint: https://emweb.securities.eastmoney.com/PC_HSF10/CompanySurvey/PageAjax
+    page: https://emweb.securities.eastmoney.com/pc_hsf10/pages/index.html?type=web&code={code}&color=w#/gsgk
+    fields: {公司全称: ORG_NAME, 公司简介: ORG_PROFILE, 经营范围: BUSINESS_SCOPE, 上市日期: LISTING_DATE, 成立日期: FOUND_DATE, 上市板块: TRADE_MARKET, 注册地址: REG_ADDRESS, 所属地区: PROVINCE, 所属行业: INDUSTRYCSRC1}
+  hk:
+    endpoint: https://emweb.securities.eastmoney.com/PC_HKF10/CompanyProfile/PageAjax
+    page: https://emweb.securities.eastmoney.com/PC_HKF10/pages/home/index.html?code={code}&type=web&color=w#/CompanyProfile
+    fields: {公司全称: gsmc, 公司简介: gsjs, 业务描述: gsms, 上市日期: ssrq, 成立日期: gsclrq, 上市板块: jys, 注册地址: zcdz, 所属行业: sshy}

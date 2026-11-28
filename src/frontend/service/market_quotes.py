@@ -7,9 +7,12 @@ from typing import Any
 
 import plotly.graph_objects as go
 
-from src.core.page_work import policy
+from src.core.page_work import check, policy
 from src.core.panel_updates import panel_ready
 from src.core.work_progress import progress
+from src.data import current_market
+from src.data.market_reference import index_history
+from src.engine.economics.config import economics_config
 from src.engine.market.quote_service import QuoteService
 
 from .figure_styles import COLORS, _base_figure, empty_figure
@@ -72,6 +75,66 @@ def market_bar_figure(sectors: Sequence[dict[str, Any]]) -> go.Figure:
 
 
 class MarketQuotesMixin:
+    def market_index_trend(self, indices, sessions):
+        market = current_market()
+        supported = economics_config()["market_history"].get(market.lower(), {})
+        selected = list(dict.fromkeys(indices or []))
+        if not selected or set(selected) - supported.keys():
+            return empty_figure("大盘走势", "请选择当前市场的指数"), "请选择指数后查询。"
+        if QuoteService().data.mode == "mock":
+            return empty_figure("大盘走势", "模拟数据源未提供指数历史"), "模拟数据源未提供指数历史。"
+        progress("Fetching market data")
+        with ThreadPoolExecutor(max_workers=len(selected)) as pool:
+            requests = {
+                pool.submit(
+                    copy_context().run,
+                    shared_observation,
+                    ["market_index_trend", market, index, sessions],
+                    lambda code=index: index_history(market, code, int(sessions)),
+                    max_age_seconds=policy()["market_refresh_cache_seconds"],
+                ): index
+                for index in selected
+            }
+            series, missing = {}, []
+            for future in as_completed(requests):
+                index = requests[future]
+                check()
+                try:
+                    rows = future.result()
+                except (ValueError, RuntimeError, OSError):
+                    rows = []
+                if rows:
+                    series[index] = rows
+                else:
+                    missing.append(supported[index])
+        if not series:
+            return empty_figure("大盘走势", "当前来源未返回指数历史"), "当前来源未返回指数历史，可重试查询。"
+        chart = _base_figure("主要指数走势", 360)
+        compare = len(selected) > 1
+        common_start = max(rows[0]["date"] for rows in series.values())
+        for index in selected:
+            rows = [row for row in series.get(index, []) if row["date"] >= common_start]
+            if not rows:
+                if index in series:
+                    missing.append(supported[index])
+                continue
+            base = rows[0]["close"]
+            chart.add_scatter(
+                x=[row["date"] for row in rows],
+                y=[100 * (row["close"] / base - 1) if compare else row["close"] for row in rows],
+                name=supported[index],
+                mode="lines",
+            )
+        chart.update_yaxes(title="区间涨跌幅 (%)" if compare else "指数点位")
+        chart.update_xaxes(tickformat="%Y-%m-%d", hoverformat="%Y-%m-%d")
+        if compare:
+            chart.update_yaxes(ticksuffix="%")
+        latest = " · ".join(f"{supported[index]} {rows[-1]['date']}" for index, rows in series.items())
+        status = f"腾讯行情 · 最近收盘 {latest}"
+        if missing:
+            status += " · 暂缺 " + "、".join(missing)
+        return chart, status
+
     def market_overview(self, board: str, limit: Any, selection="balanced") -> tuple[Any, Any, go.Figure]:
         quotes = QuoteService()
         limit_value = max(1, min(int(limit or 20), 100))

@@ -7,6 +7,14 @@ modes:
 timezone: Asia/Shanghai
 window_days: {day: 1, week: 7, month: 30}
 news_center_scope: week
+news_center_methods: [[加权 TF-IDF, tfidf], [报道词频, frequency], [BGE 语义提取, semantic]]
+importance:
+  channel_weight: 12
+  freshness_weight: 25
+  source_weight: 8
+  source_limit: 3
+  highlight_threshold: 50
+  channel_labels: {monetary_policy: 货币政策, fiscal_policy: 财政, regulation_trade: 监管与贸易, supply_energy: 供给与能源, markets_companies: 市场与公司}
 limits:
   sample: 100
   news_center_page_size: 30

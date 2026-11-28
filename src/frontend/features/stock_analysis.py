@@ -1,6 +1,7 @@
 """Single-security research tabs and page-owned graph construction."""
 
 from html import escape
+from urllib.parse import urlsplit
 
 import gradio as gr
 
@@ -38,7 +39,17 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
         values = service.stock_profile(symbol)
         details = dict(zip(values["指标"], values["数值"], strict=True))
         code = details["证券代码"]
-        return values, escape(f"{details['公司名称'] or code} · {code} · {details['市场']}")
+        overview = []
+        for field in ("公司简介", "业务描述", "经营范围"):
+            if text := details.get(field):
+                overview.append(f"<h3>{field}</h3><p>{escape(str(text))}</p>")
+        source = str(details.get("公司资料来源") or "")
+        if source and urlsplit(source).scheme == "https":
+            overview.append(
+                f'<a href="{escape(source, quote=True)}" target="_blank" rel="noopener noreferrer">公司资料原文</a>'
+            )
+        rows = values.loc[~values["指标"].isin(["公司简介", "业务描述", "经营范围", "公司资料来源"])]
+        return rows, escape(f"{details['公司名称'] or code} · {code} · {details['市场']}"), "".join(overview)
 
     def rule_jobs():
         from src.engine.market.rule_graph_jobs import RuleGraphJobs
@@ -47,7 +58,7 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
 
     def enqueue_rules(symbol, depth, types):
         row = rule_jobs().start(symbol, depth, types)
-        return row["run_id"], f"{row['run_id']} · {row['status']}", gr.update(active=True)
+        return row["run_id"], f"{row['run_id']} · {row['status']}", *graph_initial_values, gr.update(active=True)
 
     def poll_rules(key):
         page = CURRENT_PAGE.get()
@@ -74,17 +85,22 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
     with research_panels("stock"):
         with research_panel("fundamentals"):
             read_profile = gr.Button("读取上市公司概况", variant="primary", elem_id="stock-profile-load")
+            introduction = gr.HTML(elem_id="stock-company-introduction")
             profile = _table("上市公司概况", 340)
-            read_profile.click(_safe(load_profile), inputs=stock_symbol, outputs=[profile, security_title])
+            read_profile.click(
+                _safe(load_profile, cancel_outputs=3),
+                inputs=stock_symbol,
+                outputs=[profile, security_title, introduction],
+            )
         with research_panel("technical"):
             stock_period = gr.Dropdown(["daily", "weekly", "monthly"], value="daily", label="K 线周期")
             stock_count = gr.Slider(20, 240, value=80, step=20, label="K 线数量")
             stock_query = gr.Button(
-                "分析",
+                "分析技术指标",
                 variant="primary",
                 scale=0,
                 min_width=120,
-                elem_classes=["page-refresh-btn", "route-control"],
+                elem_classes=["page-refresh-btn"],
                 elem_id="stock-technical-load",
             )
             stock_summary = gr.Markdown(elem_classes=["status-strip"])
@@ -185,31 +201,30 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
                 relation_fit.click(
                     _safe(service.relation_fit), inputs=relation_plot, outputs=relation_plot, queue=False
                 )
-                relation_analysis = _table("图谱分析", 300)
-                relation_paths = _table("层级链路", 300)
-                with gr.Row():
-                    relation_nodes = _table("节点", 400)
-                    relation_edges = _table("关系", 400)
-                rule_run_id.change(
-                    lambda: ([], [], [], [], None, "", "", None),
-                    outputs=[
-                        relation_analysis,
-                        relation_paths,
-                        relation_nodes,
-                        relation_edges,
-                        relation_plot,
-                        relation_export_status,
-                        relation_export_file,
-                        rule_download,
-                    ],
-                    queue=False,
-                )
+                with gr.Accordion("节点、关系与层级明细", open=False):
+                    relation_analysis = _table("图谱分析", 300)
+                    relation_paths = _table("层级链路", 300)
+                    with gr.Row():
+                        relation_nodes = _table("节点预览", 400)
+                        relation_edges = _table("关系预览", 400)
+                graph_outputs = [
+                    relation_analysis,
+                    relation_paths,
+                    relation_nodes,
+                    relation_edges,
+                    relation_plot,
+                    relation_export_status,
+                    relation_export_file,
+                    rule_download,
+                ]
+                graph_initial_values = ([], [], [], [], None, "", "", None)
                 relation_query.click(
-                    _safe(enqueue_rules),
+                    _safe(enqueue_rules, cancel_outputs=len(graph_outputs) + 3),
                     inputs=[stock_symbol, relation_depth, relation_types],
                     outputs=[
                         rule_run_id,
                         relation_summary,
+                        *graph_outputs,
                         rule_timer,
                     ],
                     queue=False,
@@ -233,7 +248,7 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
                     queue=False,
                 )
                 rule_timer.tick(
-                    _safe(poll_rules),
+                    _safe(poll_rules, cancel_outputs=7),
                     inputs=rule_run_id,
                     outputs=[
                         relation_summary,
@@ -288,6 +303,7 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
         (stock_news, []),
         (stock_reports, []),
         (profile, []),
+        (introduction, ""),
         (stock_watch_status, ""),
         (stock_watchlist, []),
         (saved_relation_rows, []),

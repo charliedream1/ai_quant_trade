@@ -10,6 +10,7 @@ from src.agent.providers.config import backend_names
 from src.data import current_market
 from src.engine.economics.config import economics_config
 from src.engine.market.news_policy import news_policy
+from src.engine.market.news_topics import policy as news_topics_policy
 from src.strategy import StrategyStore
 
 from ..common.callbacks import safe as _safe
@@ -32,26 +33,26 @@ from .stock_analysis import render_stock_analysis
 
 def _render_quotes(service):
     with gr.Row():
-        market_board = gr.Dropdown(["industry", "concept"], value="industry", label="板块类型")
+        market_board = gr.Dropdown([("行业", "industry"), ("概念", "concept")], value="industry", label="板块类型")
         market_limit = gr.Slider(5, 100, value=20, step=5, label="展示数量")
         market_ranking = gr.Dropdown(
             [
-                ("Gainers and decliners", "balanced"),
-                ("Top gainers", "gainers"),
-                ("Top decliners", "decliners"),
+                ("涨跌幅榜", "balanced"),
+                ("涨幅榜", "gainers"),
+                ("跌幅榜", "decliners"),
             ],
             value="balanced",
-            label="Sector ranking",
+            label="板块榜单",
         )
         market_refresh = gr.Button(
-            "刷新规则数据",
+            "查询行情与板块",
             elem_id="market-quotes-refresh",
             variant="primary",
             scale=0,
-            min_width=120,
-            elem_classes=["page-refresh-btn", "route-control"],
+            min_width=155,
+            elem_classes=["page-refresh-btn"],
         )
-    gr.Markdown("点击刷新规则数据查看指数和板块。各区结果独立更新。", elem_classes=["compact-note"])
+    gr.Markdown("指数与板块结果独立更新。", elem_classes=["compact-note"])
     market_indices = _table(
         "指数行情",
         280,
@@ -60,6 +61,34 @@ def _render_quotes(service):
         value=pd.DataFrame(columns=INDEX_COLUMNS),
         compact=True,
     )
+    history = economics_config()["market_history"]
+    benchmarks = history.get(current_market().lower(), {})
+    with gr.Row():
+        trend_indices = gr.Dropdown(
+            [(label, code) for code, label in benchmarks.items()],
+            value=list(benchmarks)[:1],
+            multiselect=True,
+            label="走势指数",
+            interactive=True,
+            elem_id="market-index-selection",
+        )
+        trend_window = gr.Dropdown(
+            [tuple(window) for window in history["windows"]],
+            value=history["windows"][1][1],
+            label="走势区间",
+            interactive=True,
+        )
+        trend_query = gr.Button("查询大盘走势", scale=0, elem_id="market-index-trend-query")
+    trend = _plot(label="大盘走势", elem_id="market-index-trend", elem_classes=["chart-panel"])
+    trend_status = gr.Markdown(elem_id="market-index-trend-status")
+    for event in (trend_query.click, market_refresh.click):
+        event(
+            _safe(service.market_index_trend, cancel_outputs=2),
+            inputs=[trend_indices, trend_window],
+            outputs=[trend, trend_status],
+            trigger_mode="always_last",
+            concurrency_limit=None,
+        )
     with gr.Row():
         market_sectors = _table(
             "板块行情",
@@ -140,33 +169,65 @@ def _render_news(service):
             elem_id="market-news-query",
         )
         news_refresh = gr.Button("同步最新")
-    news_status = gr.Markdown("设置筛选条件后查询新闻。", elem_classes=["compact-note"])
+    with gr.Row():
+        news_order = gr.Dropdown(
+            [("最新发布", "latest"), ("市场重要性", "importance"), ("来源阅读量", "reads")],
+            label="新闻排序",
+            value="latest",
+            elem_id="market-news-order",
+        )
+        keyword_method = gr.Dropdown(
+            news_topics_policy()["news_center_methods"],
+            value="tfidf",
+            label="热词统计方法",
+            elem_id="market-news-keyword-method",
+        )
+    gr.Markdown("重要性按市场影响、发布时间和报道来源计算。阅读量按来源提供的数据展示。")
+    news_status = gr.Markdown("设置筛选条件后查询新闻。", elem_classes=["compact-note"], elem_id="market-news-status")
     news_table = _table(
         "新闻列表",
         360,
         elem_id="market-news-results",
         compact=True,
-        value=pd.DataFrame(columns=["title", "source", "published_at", "region", "topics", "id"]),
+        column_widths=[220, 300, 90, 80, 195, 100, 130, 165, 110, 105, 90, 70],
+        value=pd.DataFrame(
+            columns=[
+                "title",
+                "summary",
+                "importance_level",
+                "importance",
+                "importance_reason",
+                "original",
+                "source",
+                "published_at",
+                "region",
+                "topics",
+                "read_count",
+                "id",
+            ]
+        ),
+        datatype=["str", "str", "str", "number", "str", "markdown", "str", "str", "str", "str", "number", "number"],
     )
     news_detail = gr.HTML(elem_id="market-news-detail")
     news_cloud = _plot(
         label="关键词强度",
+        elem_id="market-news-keyword-strength",
         elem_classes=["chart-panel"],
     )
     news_search.click(
         _safe(
-            lambda category, keyword, source, region, topic: service.news(
-                category, keyword, source, force_refresh=True, region=region, topic=topic
+            lambda category, keyword, source, region, topic, order, method: service.news(
+                category, keyword, source, force_refresh=True, region=region, topic=topic, order=order, method=method
             ),
             section_styles=False,
         ),
-        inputs=[news_category, news_keyword, news_source, news_region, news_topic],
+        inputs=[news_category, news_keyword, news_source, news_region, news_topic, news_order, keyword_method],
         outputs=[news_table, news_cloud, news_status],
         queue=False,
     )
     news_refresh.click(
         _safe(service.refresh_news, section_styles=False),
-        inputs=[news_category, news_keyword, news_source, news_region, news_topic],
+        inputs=[news_category, news_keyword, news_source, news_region, news_topic, news_order, keyword_method],
         outputs=[news_table, news_cloud, news_status],
     )
 

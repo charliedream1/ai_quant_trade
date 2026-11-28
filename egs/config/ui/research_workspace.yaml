@@ -28,6 +28,7 @@ logging:
     home_news: 读取总览新闻
     home_news_bundle: 读取总览新闻并计算关键词
     home_themes: 提取总览关键词
+    market_index_trend: 查询大盘走势
     market_overview: 刷新行业与概念行情
     news: 查询新闻和关键词
     refresh_news: 同步新闻和关键词

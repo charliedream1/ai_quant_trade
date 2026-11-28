@@ -20,11 +20,27 @@ Use **Market Research** in the sidebar to choose **Market Analysis** or
 selection within the workspace. Existing links to the earlier market views open
 the corresponding tab directly.
 
+In **Quotes and sectors**, select benchmarks and a period, then choose
+**Query benchmark trends**. A single index displays closing levels. Multiple
+indices display returns rebased to a shared start date. The panel lists its
+source and latest close. Use **Query quotes and sectors** to refresh the quote,
+history, and sector sections independently.
+
+Market News shows publisher summaries and original links when supplied. Sort
+by publication time, market importance, or publisher-reported read counts.
+Highlighted stories include the reasons for their score. With no read counts,
+the list follows publication time and the status explains the fallback. Choose
+article frequency, weighted TF-IDF, or BGE semantic extraction for keywords.
+The status identifies the method used. Open older economic and financial
+reports from the Report Library.
+
 **Stock Analysis** shares one security between **Fundamentals**, **Technical
 analysis**, **Financial analysis**, **News and disclosures**, **Relationships**,
 and **Events and risk**. Enter the company once, then load the relevant section.
-The company overview includes the sector and valuation fields reported by the
-quote provider. The risk view reports daily volatility, maximum drawdown over
+The company overview includes business details, listing date, sector, and a
+source link for covered mainland and Hong Kong listings. Financial statements
+color the difference from the same period in the prior year. The peer table
+uses a blue scale within each comparable metric. The risk view reports daily volatility, maximum drawdown over
 the available history, and the latest reported turnover. The relationships
 view contains rule-based and CLI-assisted graphs, history scoped to the
 selected security, evidence and exports.
@@ -33,7 +49,8 @@ financial statements and shows the source for each date.
 Switching sections cancels unfinished transient reads. Existing fundamentals
 URLs open the financial section. Macroeconomic research remains independent.
 Financial coverage restrictions, such as unavailable HK statements, still apply.
-The technical view shows moving averages, RSI, MACD and recent volume with a
+Select **Analyze technical indicators** in the technical view to see
+moving averages, RSI, MACD and recent volume with a
 short interpretation for each reading. A-shares can display 20- and 60-bar
 performance relative to the Shanghai Composite when both endpoint dates match.
 The price chart and related news or research publish independently when their
@@ -46,7 +63,7 @@ their data independently.
 
 The news list and keyword strength chart use the selected filters and the same
 seven-day window. The status shows the window and the size of the bounded
-keyword sample. The chart uses TF-IDF with title, source and recency weighting.
+keyword sample.
 The factor progress pane scrolls within a fixed height.
 
 Stock recommendations open on the candidate list. **Candidate comparison**

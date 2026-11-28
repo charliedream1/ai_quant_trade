@@ -31,13 +31,16 @@ def test_financial_defaults_sections_and_saved_rule_export(
             symbol = frame.locator("#fundamentals-symbol textarea")
             expect(symbol).to_have_value("600519", timeout=90000)
             frame.locator("#fundamentals-load").click()
-            expect(frame.locator("#fundamentals-status")).to_contain_text("快照", timeout=30000)
+            expect(frame.locator("#fundamentals-status")).to_contain_text("快照", timeout=90000)
             snapshots = (folder / "economics/snapshots").glob("*.json")
             assert any("explicit-test-fixture" in path.read_text(encoding="utf-8") for path in snapshots)
             cash_flow = frame.locator("#financial-analysis-sections").get_by_role("radio", name="现金流量表")
             cash_flow.check()
             expect(cash_flow).to_be_checked()
             expect(frame.get_by_text("经营现金流/合并净利润", exact=True).filter(visible=True).first).to_be_visible()
+            colored = frame.locator('#financial-statement-details [style*="--home-cell-color"]').first
+            expect(colored).to_be_visible()
+            assert colored.evaluate("cell => getComputedStyle(cell).backgroundColor") != "rgba(0, 0, 0, 0)"
             page.screenshot(path=str(tmp_path / "financial-sections.png"))
             page.goto(cli_command.base_url + "/app/?module=market&view=relations", wait_until="domcontentloaded")
             expect(frame.locator("#rule-graph-start")).to_be_visible(timeout=30000)

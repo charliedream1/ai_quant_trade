@@ -4,14 +4,14 @@ from __future__ import annotations
 
 from html import escape
 from typing import cast
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import gradio as gr
 
 from src.core.panel_updates import OBSERVATION_READY, panel_ready, panel_values
 from src.core.work_progress import progress
+from src.engine.market.news_topics import market_importance, ranked_keywords, time_range
 from src.engine.market.news_topics import policy as news_topic_policy
-from src.engine.market.news_topics import ranked_keywords, time_range
 
 from .contracts import CrossDomainCallbacks
 from .dashboard_views import (
@@ -98,6 +98,22 @@ from .visuals import (
     relation_summary_markdown,
     score_figure,
 )
+
+
+def _news_address(value):
+    url = str(value or "").strip()
+    try:
+        parts = urlsplit(url)
+        if parts.scheme in {"http", "https"} and parts.hostname and parts.username is None:
+            return url
+    except ValueError:
+        pass
+    return ""
+
+
+def _news_source_link(value):
+    address = _news_address(value)
+    return f"[查看原文](<{quote(address, safe=':/?&=#%+,;@!$*')}>)" if address else "暂无原文链接"
 
 
 class MarketServiceMixin(StockResearchMixin, MarketQuotesMixin):
@@ -409,16 +425,22 @@ class MarketServiceMixin(StockResearchMixin, MarketQuotesMixin):
         force_refresh: bool = False,
         region="all",
         topic="all",
+        order="latest",
+        method="tfidf",
     ) -> tuple[pd.DataFrame, go.Figure, str]:
-        cache_parts = ("news_window_v1", category or "", keyword or "", source or "", region, topic)
+        cache_parts = ("news_window_v2", category or "", keyword or "", source or "", region, topic, order, method)
         if not refresh:
             payload, cache_hit, refreshed_at = _daily_cached(
                 cache_parts,
-                lambda: self._build_news(category, keyword, source, refresh=False, region=region, topic=topic),
+                lambda: self._build_news(
+                    category, keyword, source, refresh=False, region=region, topic=topic, order=order, method=method
+                ),
                 force_refresh=force_refresh,
             )
             return payload[0], payload[1], f"{payload[2]}  ·  {_cache_badge(cache_hit, refreshed_at)}"
-        payload = self._build_news(category, keyword, source, refresh=True, region=region, topic=topic)
+        payload = self._build_news(
+            category, keyword, source, refresh=True, region=region, topic=topic, order=order, method=method
+        )
         return payload[0], payload[1], f"{payload[2]}  ·  最后刷新 `{_display_now()}`  ·  已同步最新"
 
     def _build_news(
@@ -429,6 +451,8 @@ class MarketServiceMixin(StockResearchMixin, MarketQuotesMixin):
         refresh: bool = False,
         region="all",
         topic="all",
+        order="latest",
+        method="tfidf",
     ) -> tuple[pd.DataFrame, go.Figure, str]:
         category_value = None if category in (None, "", "全部") else category
         source_value = str(source or "").strip() or None
@@ -447,36 +471,66 @@ class MarketServiceMixin(StockResearchMixin, MarketQuotesMixin):
             start_time=start,
             end_time=end,
         )
+        rows = market_importance(result["items"])
+        if order == "importance":
+            rows.sort(key=lambda item: -item["importance"])
+        elif order == "reads":
+            rows.sort(key=lambda item: -item.get("read_count", -1))
+        for item in rows:
+            item["summary"] = item.get("summary") or "暂无摘要"
+            item["original"] = _news_source_link(item.get("url"))
         frame = to_frame(
-            result["items"][:page_size],
-            ["title", "source", "published_at", "region", "topics", "id"],
+            rows[:page_size],
+            [
+                "title",
+                "summary",
+                "importance_level",
+                "importance",
+                "importance_reason",
+                "original",
+                "source",
+                "published_at",
+                "region",
+                "topics",
+                "read_count",
+                "id",
+            ],
         )
         status = result.get("availability") or f"共找到 {result['total']} 条新闻 · {start[:10]} — {end[:10]}"
+        if order == "reads" and rows and not any("read_count" in item for item in rows):
+            status += " · 本批来源未提供阅读量，按发布时间显示"
+        elif order == "reads" and any("read_count" not in item for item in rows):
+            status += " · 缺少阅读量的新闻按发布时间排在后面"
         panel_ready(0, frame)
         panel_ready(2, status)
         progress("Extracting keywords")
-        cloud = ranked_keywords(result["items"], page_size, tfidf=True)
+        label = {value: title for title, value in news_topic_policy()["news_center_methods"]}.get(method)
+        cloud = ranked_keywords(
+            result["items"], page_size, tfidf=method != "frequency", frequency_only=method == "frequency"
+        )
+        if method == "semantic":
+            from src.engine.market.news_bge import extract_phrases
+
+            cloud, label = extract_phrases(cloud, lexical_label="加权 TF-IDF")
+            cloud = [{**item, "weight": item.get("semantic_weight", item["weight"])} for item in cloud]
         if result["items"]:
-            status += f" · 关键词样本 {len(result['items'])} 条 · TF-IDF"
+            status += f" · 关键词样本 {len(result['items'])} 条 · {label or '加权 TF-IDF'}"
         return frame, keyword_figure(cloud), status
 
     def refresh_news(
-        self, category: str, keyword: str, source: str, region="all", topic="all"
+        self, category: str, keyword: str, source: str, region="all", topic="all", order="latest", method="tfidf"
     ) -> tuple[pd.DataFrame, go.Figure, str]:
-        return self.news(category, keyword, source, refresh=True, region=region, topic=topic)
+        return self.news(
+            category, keyword, source, refresh=True, region=region, topic=topic, order=order, method=method
+        )
 
     def news_detail(self, news_id: Any) -> str:
         row = Repository().get("news_items", require_id(news_id, "新闻 ID"))
         keywords = json_loads(row.get("keywords"), [])
-        address = str(row.get("url") or "")
-        try:
-            parsed = urlsplit(address)
-            external = parsed.scheme in {"http", "https"} and bool(parsed.hostname)
-        except ValueError:
-            external = False
+        address = _news_address(row.get("url"))
         link = (
             f'<a href="{escape(address, quote=True)}" target="_blank" rel="noopener noreferrer">查看原文</a>'
-            if external
+            if address
             else ""
         )
         return (

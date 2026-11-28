@@ -39,7 +39,7 @@ def rule_graph_view(graph):
         status,
         relation_analysis_frame(summary),
         to_frame(summary.get("layer_paths", []), RELATION_PATH_COLUMNS),
-        to_frame(nodes, RELATION_NODE_COLUMNS),
-        to_frame(edges, RELATION_EDGE_COLUMNS),
+        to_frame(nodes_preview, RELATION_NODE_COLUMNS),
+        to_frame(edges_preview, RELATION_EDGE_COLUMNS),
         figure,
     )

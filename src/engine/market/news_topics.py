@@ -102,29 +102,30 @@ def _shingles(title):
     return normalized, numeric_facts, {normalized[i : i + 3] for i in range(len(normalized) - 2)}
 
 
+def _similar_story(left, right, threshold):
+    title, facts, grams = left
+    other_title, other_facts, other_grams = right
+    return bool(
+        title
+        and facts == other_facts
+        and (title == other_title or (grams and len(grams & other_grams) / len(grams | other_grams) >= threshold))
+    )
+
+
 def deduplicate(rows):
-    seen = set()
-    fingerprints: list[tuple[tuple[str, ...], set[str]]] = []
+    fingerprints: list[tuple[str, tuple[str, ...], set[str]]] = []
     threshold = policy()["limits"]["near_duplicate_similarity"]
     unique = []
     for row in rows:
-        title, facts, grams = _shingles(row.get("title"))
-        if (
-            not title
-            or (title, facts) in seen
-            or any(
-                grams and facts == other_facts and len(grams & other) / len(grams | other) >= threshold
-                for other_facts, other in fingerprints
-            )
-        ):
+        fingerprint = _shingles(row.get("title"))
+        if not fingerprint[0] or any(_similar_story(fingerprint, prior, threshold) for prior in fingerprints):
             continue
-        seen.add((title, facts))
-        fingerprints.append((facts, grams))
+        fingerprints.append(fingerprint)
         unique.append(row)
     return unique
 
 
-def ranked_keywords(rows, top_n, *, now=None, tfidf=False):
+def ranked_keywords(rows, top_n, *, now=None, tfidf=False, frequency_only=False):
     cfg = policy()
     limits, weights = cfg["limits"], cfg["weights"]
     samples = deduplicate(rows[: limits["sample"]])
@@ -146,9 +147,12 @@ def ranked_keywords(rows, top_n, *, now=None, tfidf=False):
             sources.setdefault(word, set()).add(str(row.get("source") or ""))
             evidence.setdefault(word, title)
     for word in scores:
-        scores[word] *= 1 + log(len(sources[word]))
-        if tfidf:
-            scores[word] *= cfg["modes"]["idf_floor"] + log((1 + len(samples)) / (1 + counts[word]))
+        if frequency_only:
+            scores[word] = float(counts[word])
+        else:
+            scores[word] *= 1 + log(len(sources[word]))
+            if tfidf:
+                scores[word] *= cfg["modes"]["idf_floor"] + log((1 + len(samples)) / (1 + counts[word]))
     total = sum(scores.values()) or 1
     return [
         {
@@ -161,6 +165,53 @@ def ranked_keywords(rows, top_n, *, now=None, tfidf=False):
         }
         for word in sorted(scores, key=lambda word: (-scores[word], word))[:top_n]
     ]
+
+
+def market_importance(rows, *, now=None):
+    cfg = policy()
+    weights = cfg["importance"]
+    now = now or utc_now()
+    threshold = cfg["limits"]["near_duplicate_similarity"]
+    groups: list[tuple[tuple[str, tuple[str, ...], set[str]], set[str]]] = []
+    story_sources: list[set[str]] = []
+    for row in rows:
+        fingerprint = _shingles(row.get("title"))
+        sources = next((sources for prior, sources in groups if _similar_story(fingerprint, prior, threshold)), None)
+        if sources is None:
+            sources = set()
+            groups.append((fingerprint, sources))
+        if row.get("source"):
+            sources.add(str(row["source"]))
+        story_sources.append(sources)
+    result = []
+    for row, sources in zip(rows, story_sources, strict=True):
+        channels = sorted(set(row.get("relevance_reasons") or ()) & weights["channel_labels"].keys())
+        stamp = source_time(row.get("published_at"))
+        freshness = 0.0
+        if stamp:
+            hours = max(0.0, (now - stamp).total_seconds() / 3600)
+            freshness = 0.5 ** (hours / cfg["weights"]["fresh_half_life_hours"])
+        count = len(sources)
+        score = (
+            len(channels) * weights["channel_weight"]
+            + freshness * weights["freshness_weight"]
+            + min(max(0, count - 1), weights["source_limit"]) * weights["source_weight"]
+        )
+        score = round(min(100, score))
+        reasons = [weights["channel_labels"][channel] for channel in channels]
+        if stamp:
+            reasons.append("按发布时间衰减")
+        if count > 1:
+            reasons.append(f"{count} 家来源报道相同事件")
+        result.append(
+            {
+                **row,
+                "importance": score,
+                "importance_level": "高" if score >= weights["highlight_threshold"] else "一般",
+                "importance_reason": "、".join(reasons) or "暂无评分依据",
+            }
+        )
+    return result
 
 
 def grouped_topics(rows):

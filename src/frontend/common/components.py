@@ -29,6 +29,7 @@ def table(
     value: Any | None = None,
     elem_id: str | None = None,
     compact: bool = False,
+    column_widths: list[int] | None = None,
 ) -> gr.Dataframe:
     height_parameter = "height" if supports_parameter(gr.Dataframe, "height") else "max_height"
     display_height = height if compact else max(height, 520 if height_parameter == "height" else 640)
@@ -48,6 +49,8 @@ def table(
         options["buttons"] = ["fullscreen", "copy"]
     if datatype is not None and supports_parameter(gr.Dataframe, "datatype"):
         options["datatype"] = datatype
+    if column_widths is not None and supports_parameter(gr.Dataframe, "column_widths"):
+        options["column_widths"] = column_widths
     return gr.Dataframe(**options)
 
 

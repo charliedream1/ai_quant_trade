@@ -193,10 +193,20 @@
   };
   const waitFor = (action, ticket) => {
     if (ticket !== epoch || action()) return;
+    let scheduled = 0;
     const observer = new MutationObserver(() => {
-      if (ticket !== epoch || action()) cleanup();
+      if (scheduled) return;
+      scheduled = requestAnimationFrame(() => {
+        scheduled = 0;
+        if (ticket !== epoch || action()) cleanup();
+      });
     });
-    const cleanup = () => { observer.disconnect(); clearTimeout(timer); cleanups.delete(cleanup); };
+    const cleanup = () => {
+      observer.disconnect();
+      cancelAnimationFrame(scheduled);
+      clearTimeout(timer);
+      cleanups.delete(cleanup);
+    };
     const timer = setTimeout(cleanup, config.route_wait_ms);
     cleanups.add(cleanup);
     observer.observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"]});

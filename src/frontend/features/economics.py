@@ -52,7 +52,7 @@ def render_economics(service, kind, shared_symbol=None, *, show_report=True):
             label="财务明细",
             elem_id="financial-analysis-sections",
         )
-        statement = table("财务明细", 360, elem_id="financial-statement-details")
+        statement = table("财务明细", 360, elem_id="financial-statement-details", elem_classes=["home-semantic-table"])
         finance_note = gr.Markdown()
     overview = table(ui["overview"], 420, elem_id=kind + "-overview", elem_classes=["home-semantic-table"])
     chart = plot(label=ui["history"])
@@ -66,7 +66,12 @@ def render_economics(service, kind, shared_symbol=None, *, show_report=True):
             return sections[int(index or 0)], note
 
         for event in (raw.change, section.input):
-            event(safe(show_statement), inputs=[raw, section], outputs=[statement, finance_note], queue=False)
+            event(
+                safe(show_statement, cancel_outputs=2),
+                inputs=[raw, section],
+                outputs=[statement, finance_note],
+                queue=False,
+            )
     with gr.Accordion("模型报告设置与历史", open=False):
         with gr.Row():
             model = gr.Dropdown(service.economic_models(), value=0, label=ui["model"])

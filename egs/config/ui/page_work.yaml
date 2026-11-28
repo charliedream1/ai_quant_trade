@@ -85,6 +85,7 @@ read_methods:
   - dashboard_strategy
   - dashboard_trade_history
   - market_overview
+  - market_index_trend
   - stock
   - stock_profile
   - stock_disclosures

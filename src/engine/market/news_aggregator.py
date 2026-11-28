@@ -52,6 +52,14 @@ class NewsAggregator:
                     0.3 if item["sentiment"] == "positive" else 0.0,
                 ),
             )
+            reads = item.get("read_count")
+            if type(reads) is int and 0 <= reads < 2**63:
+                self.repo.db.execute(
+                    "INSERT INTO news_engagement(news_id,read_count) "
+                    "SELECT id,? FROM news_items WHERE dedup_hash=? "
+                    "ON CONFLICT(news_id) DO UPDATE SET read_count=excluded.read_count",
+                    (reads, dedup_hash),
+                )
 
     def list_news(
         self,
@@ -124,15 +132,29 @@ class NewsAggregator:
             result: dict[str, Any] = {"items": items, "page": 1, "page_size": page_size, "total": len(items)}
         else:
             result = self.repo.page("news_items", page, page_size, where, params, order_by="published_at DESC")
+        identifiers = [item["id"] for item in result["items"]]
+        details = {}
+        if identifiers:
+            placeholders = ",".join("?" for _ in identifiers)
+            details = {
+                row["id"]: row
+                for row in self.repo.db.query(
+                    "SELECT n.id, e.read_count, c.metadata FROM news_items n "
+                    "LEFT JOIN news_engagement e ON e.news_id = n.id "
+                    "LEFT JOIN news_classification c ON c.news_id = n.id "
+                    f"WHERE n.id IN ({placeholders})",
+                    identifiers,
+                )
+            }
         for item in result["items"]:
+            detail = details.get(item["id"], {})
+            if detail.get("read_count") is not None:
+                item["read_count"] = detail["read_count"]
             if balanced_groups:
                 metadata = item.pop("classification")
                 item.pop("group_rank")
             else:
-                record = self.repo.db.query_one(
-                    "SELECT metadata FROM news_classification WHERE news_id=?", (item["id"],)
-                )
-                metadata = record["metadata"] if record else None
+                metadata = detail.get("metadata")
             if metadata:
                 item.update(json.loads(metadata))
             item["keywords"] = json.loads(item["keywords"] or "[]")

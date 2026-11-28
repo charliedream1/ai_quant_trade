@@ -18,6 +18,7 @@ class MarketHandler(DomainHandler):
             "add_watchlist_symbols",
             "create_resource_pool",
             "create_watchlist_group",
+            "market_index_trend",
             "market_overview",
             "news",
             "news_detail",

@@ -5,11 +5,14 @@ from html import escape
 import pandas as pd
 
 from src.data import DataSourceManager, current_market
+from src.data.market_reference import company_disclosure
 from src.data.symbols import parse_symbol
+from src.engine.economics.config import economics_config
 from src.engine.market.model_graph.store import GraphStore
 
 from .foundation import NEWS_COLUMNS, resolve_stock_symbol, to_frame
 from .home_data import number
+from .shared_observations import shared_observation
 
 
 def matches_security(request, symbol, market):
@@ -28,18 +31,37 @@ def matches_security(request, symbol, market):
 class StockResearchMixin:
     def stock_profile(self, symbol):
         code = resolve_stock_symbol(symbol, "股票代码/名称")
-        quote = DataSourceManager().stock_quote(code)
+        manager = DataSourceManager()
+        market = current_market()
+        disclosure, source = {}, ""
+        if manager.mode != "mock":
+            try:
+                disclosure, source = shared_observation(
+                    ["company_disclosure", market, code],
+                    lambda: company_disclosure(code, market),
+                    max_age_seconds=economics_config()["defaults"]["cache_seconds"],
+                )
+            except (ValueError, RuntimeError, OSError):
+                pass
+        try:
+            quote = manager.stock_quote(code)
+        except (ValueError, RuntimeError, OSError):
+            quote = {}
         fields = {
             "证券代码": code,
-            "公司名称": quote.get("name"),
-            "市场": current_market(),
-            "行业": quote.get("industry"),
+            "公司名称": disclosure.get("公司全称") or quote.get("name"),
+            "市场": market,
+            "行业": disclosure.get("所属行业") or quote.get("industry"),
+            **disclosure,
             "市盈率": quote.get("pe"),
             "市净率": quote.get("pb"),
             "总市值（报价币种）": quote.get("market_cap"),
             "报价时间": quote.get("updated_at") or quote.get("timestamp"),
             "来源": quote.get("data_source"),
         }
+        if not disclosure:
+            fields["公司简介"] = "模拟数据源未提供" if manager.mode == "mock" else "来源暂未提供"
+        fields["公司资料来源"] = source
         return to_frame([{"指标": key, "数值": value} for key, value in fields.items()])
 
     def stock_disclosures(self, symbol):

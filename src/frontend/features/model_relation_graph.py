@@ -157,7 +157,7 @@ def render_model_graph_panel(symbol=None):
                 return row["run_id"], row["status"], gr.update(active=True)
 
             generate.click(
-                safe(start),
+                safe(start, cancel_outputs=3),
                 inputs=[symbol, backend, model, effort, as_of, lookback, depth, urls, library, document_ids, session],
                 outputs=[identifier, status, polling],
             )
@@ -179,7 +179,9 @@ def render_model_graph_panel(symbol=None):
                     gr.update(active=row["status"] in {"queued", "running"}),
                 )
 
-            polling.tick(safe(poll), inputs=identifier, outputs=[status, events, polling], queue=False)
+            polling.tick(
+                safe(poll, cancel_outputs=3), inputs=identifier, outputs=[status, events, polling], queue=False
+            )
             check.click(safe(availability), outputs=providers)
 
             def cancel_run(key):

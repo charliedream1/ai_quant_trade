@@ -208,7 +208,37 @@ AI 分析: Analyze with AI
 刷新策略选项: Refresh strategies
 公司新闻: Company news
 历史财报公告: Historical financial disclosures
-点击刷新规则数据查看指数和板块。各区结果独立更新。: Refresh rule data to load indices and sectors. Each section updates as results arrive.
+查询行情与板块: Load quotes and sectors
+涨跌幅榜: Gainers and decliners
+涨幅榜: Top gainers
+跌幅榜: Top decliners
+查询大盘走势: Query benchmark trends
+大盘走势: Benchmark trends
+主要指数走势: Major benchmark trends
+走势指数: Benchmarks
+走势区间: Lookback
+近一个月: One month
+近三个月: Three months
+近半年: Six months
+近一年: One year
+区间涨跌幅 (%): Period return (%)
+指数点位: Index level
+新闻排序: Sort stories by
+最新发布: Latest publication
+市场重要性: Market importance
+来源阅读量: Publisher read count
+热词统计方法: Keyword method
+报道词频: Article frequency
+加权 TF-IDF: Weighted TF-IDF
+BGE 语义提取: BGE semantic extraction
+重要性按市场影响、发布时间和报道来源计算。阅读量按来源提供的数据展示。: Importance uses market relevance, publication time, and source coverage. Read counts come from the publisher.
+公司简介: Company introduction
+业务描述: Business description
+经营范围: Business scope
+公司资料原文: Original company profile
+与上年同期差值: Change from prior-year period
+分析技术指标: Analyze technical indicators
+指数与板块结果独立更新。: Index and sector results update independently.
 设置筛选条件后查询新闻。: Select filters and search for news.
 公司新闻与研报按来源展示。发行人公告覆盖见下方说明。: Company news and research show their sources. See the coverage note for issuer disclosures.
 当前页面提供新闻与研报。已收录财报公告日期可在「事件与风险」查看。: This view includes news and research. See Events and Risk for available financial announcement dates.

@@ -34,3 +34,19 @@ def test_other_market_news_does_not_prevent_seeding_current_market(client):
     for market in ("CN", "US"):
         result = NewsAggregator(data=DataSourceManager(mode="mock", market=market)).list_news(None, None, None, 1, 20)
         assert result["total"] > 0
+
+
+def test_news_preserves_provider_reads_and_missing_values(client, monkeypatch):
+    source = DataSourceManager(mode="mock", market="CN")
+    stories = source.list_news()[:3]
+    stories[0]["read_count"] = 0
+    stories[1]["read_count"] = 42
+    monkeypatch.setattr(source, "list_news", lambda: stories)
+
+    def counts(refresh=False):
+        rows = NewsAggregator(data=source).list_news(None, None, None, 1, 20, refresh, market_relevant=False)["items"]
+        return {row["title"]: row.get("read_count") for row in rows}
+
+    assert counts() == {row["title"]: row.get("read_count") for row in stories}
+    stories[1]["read_count"] = 105
+    assert counts(refresh=True)[stories[1]["title"]] == 105

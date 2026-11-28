@@ -31,6 +31,11 @@
         sentiment REAL
     );
 
+    CREATE TABLE IF NOT EXISTS news_engagement (
+        news_id INTEGER PRIMARY KEY REFERENCES news_items(id) ON DELETE CASCADE,
+        read_count INTEGER NOT NULL CHECK(read_count >= 0)
+    );
+
     CREATE TABLE IF NOT EXISTS watchlist_group (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL UNIQUE,

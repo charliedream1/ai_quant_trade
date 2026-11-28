@@ -149,7 +149,7 @@ def extract_phrases(rows, *, lexical_label):
         while available and len(result) < cfg["runtime"]["keyword_limit"]:
             index = max(available, key=lambda i: (scores[i], -i))
             available.remove(index)
-            result.append(rows[index])
+            result.append({**rows[index], "semantic_weight": float(np.exp(scores[index]))})
             scores -= penalty * np.maximum(vectors[: len(phrases)] @ vectors[index], 0)
         return result, cfg["labels"][f"semantic_{mode}"]
     except Exception as exc:

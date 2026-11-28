@@ -103,13 +103,22 @@
       anchor.setAttribute("rel", "noopener noreferrer");
     });
   };
+  document.addEventListener("click", (event) => {
+    const anchor = event.target.closest?.("#market-news-results a");
+    if (!anchor || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const url = new URL(anchor.href, location.href);
+    if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) return;
+    event.preventDefault();
+    event.stopPropagation();
+    window.open(url.href, "_blank", "noopener,noreferrer");
+  }, true);
   const colorizeTables = () => {
     const tables = Array.from(document.querySelectorAll(".data-table"))
       .filter((table) => table.getClientRects().length && !table.parentElement?.closest(".data-table"));
-    tables.flatMap((table) => Array.from(table.querySelectorAll("tr"))).forEach((row) => {
+    tables.flatMap((table) => Array.from(table.querySelectorAll("tr, .virtual-row"))).forEach((row) => {
       const rowText = (row.textContent || "").trim();
       const riskMetric = /回撤|波动|VaR|夏普|索提诺|Calmar|超额收益|亏损|手续费|风险/.test(rowText);
-      row.querySelectorAll("td").forEach((cell) => {
+      row.querySelectorAll("td, [data-col][data-row]").forEach((cell) => {
         const text = (cell.textContent || "").trim();
         cell.classList.remove("value-positive", "value-negative", "value-warning", "value-strong", "value-safe");
         if (!text) return;
@@ -119,7 +128,7 @@
           if (numeric < 0) cell.classList.add(riskMetric ? "value-positive" : "value-negative");
           return;
         }
-        if (/高风险|异常|失败|错误|降级|停用/.test(text)) {
+        if ((["高", "High"].includes(text) && cell.closest("#market-news-results")) || /高风险|异常|失败|错误|降级|停用/.test(text)) {
           cell.classList.add("value-warning");
         } else if (/关注|待配置|可选配置|待启动/.test(text)) {
           cell.classList.add("value-strong");
@@ -354,11 +363,12 @@
       const label = normalizeText(modelValue.value ?? modelValue.textContent);
       if (label && !["CLI 默认模型", I18N_DICT["CLI 默认模型"]].includes(label)) return true;
     }
-    return Boolean(element.closest("pre, .no-i18n, .cm-editor, .monaco-editor, #ai-console-chat-history .message"));
+    return Boolean(element.closest("pre, code, .no-i18n, .cm-editor, .monaco-editor, #ai-console-chat-history .message"));
   };
   const isTranslatableText = (text) => {
     if (!text || text.length > I18N_MAX_TEXT) return false;
     if (/^[-+,.:%\s\d￥$()（）/]+$/.test(text)) return false;
+    if (/^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(text)) return false;
     if (/https?:\/\/|[A-Za-z]:\\|[/\\][\w.-]+\.(py|md|yaml|yml|json|toml|csv|txt)\b/.test(text)) return false;
     return true;
   };

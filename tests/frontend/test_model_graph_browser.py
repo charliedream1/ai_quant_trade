@@ -133,5 +133,14 @@ def test_browser_starts_and_cancels_research(client, cli_command, monkeypatch):
             frame.locator("#model-graph-cancel").click()
             assert wait(service, pending)["status"] == "cancelled"
             expect(frame.locator("#model-graph-status")).to_contain_text("cancelled", timeout=10000)
+
+            entered.clear()
+            frame.locator("#model-graph-generate").click()
+            expect(key).not_to_have_value(pending, timeout=30000)
+            leaving = key.input_value()
+            assert entered.wait(5)
+            frame.locator("#stock-research-tabs").get_by_role("tab", name="基本面", exact=True).click()
+            expect(frame.locator("#stock-profile-load")).to_be_visible(timeout=5000)
+            assert wait(service, leaving)["status"] == "cancelled"
         finally:
             browser.close()

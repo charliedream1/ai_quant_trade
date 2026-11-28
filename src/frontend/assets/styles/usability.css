@@ -107,7 +107,13 @@ html.gradio-embedded .research-standalone-nav { display: none; }
 #stock-analysis-security:has(#stock-security-resolved .prose:not(:empty)) #stock-security-initial { display: none; }
 #research-workspace-actions[data-security-pending] button { pointer-events: none; opacity: .55; }
 .block.factor-event-log { max-height: 18rem; overflow-y: auto; overflow-wrap: anywhere; scrollbar-gutter: stable; }
-#main-navigation .home-semantic-table td[style*="--home-cell-color"] {
+#main-navigation .home-semantic-table [style*="--home-cell-color"] {
   background: color-mix(in srgb, var(--home-cell-color) var(--home-cell-strength), var(--surface)) !important;
   color: var(--ink) !important;
 }
+#market-news-results .value-warning {
+  background: color-mix(in srgb, #e9ab3b 24%, var(--surface)) !important;
+  color: var(--ink) !important;
+  font-weight: 650;
+}
+#stock-company-introduction p { white-space: pre-wrap; overflow-wrap: anywhere; }

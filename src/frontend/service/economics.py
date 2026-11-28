@@ -18,6 +18,7 @@ from src.engine.economics.config import economics_config
 from src.engine.economics.service import EconomicAnalysis
 from src.engine.insights.service import InsightReportService
 
+from .financial_views import color_financial_peers
 from .home_tables import home_styled_frame
 
 
@@ -172,6 +173,10 @@ class EconomicUIMixin:
         overview = economic_table(snapshot)
         if kind == "macro" and isinstance(overview, pd.DataFrame):
             overview = home_styled_frame(overview, extra_signed_columns=("较上期",), scale_group="单位")
+        elif kind == "fundamentals":
+            overview = color_financial_peers(
+                overview, [snapshot["name"], *(peer["symbol"] for peer in snapshot["peers"])]
+            )
         panel_ready(1, overview)
         panel_ready(3, snapshot)
         panel_ready(4, snapshot["snapshot_id"])
