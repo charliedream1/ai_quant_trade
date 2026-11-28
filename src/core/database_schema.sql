@@ -7,6 +7,7 @@
         status TEXT NOT NULL DEFAULT 'running', PRIMARY KEY(kind, task_key)
     );
     CREATE INDEX IF NOT EXISTS idx_task_leases_active ON task_leases(kind,status,expires);
+    CREATE INDEX IF NOT EXISTS idx_task_leases_capacity ON task_leases(expires) WHERE status='running';
 
     CREATE TABLE IF NOT EXISTS settings (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

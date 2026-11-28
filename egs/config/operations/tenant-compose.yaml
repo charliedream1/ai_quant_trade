@@ -1,0 +1,38 @@
+# File format: YAML; encoding: UTF-8
+services:
+  aiquant:
+    image: ${AIQUANT_TENANT_IMAGE:?Select a built AIQuant image}
+    ports:
+      - "127.0.0.1:${AIQUANT_TENANT_PORT:?Select a tenant port}:8000"
+    cpus: ${AIQUANT_TENANT_CPUS:?Set a CPU allowance}
+    mem_limit: ${AIQUANT_TENANT_MEMORY:?Set a memory allowance}
+    pids_limit: ${AIQUANT_TENANT_PIDS:?Set a process allowance}
+    init: true
+    environment:
+      FORWARDED_ALLOW_IPS: ${AIQUANT_TENANT_TRUSTED_PROXIES:?Set trusted proxy addresses}
+      ALL_IN_ONE_ACCESS_MODE: token
+      ALL_IN_ONE_ENV_FILE: /var/lib/aiquant/credentials/.env
+      ALL_IN_ONE_MAX_ACTIVE_TASKS: ${AIQUANT_TENANT_TASKS:?Set an active task allowance}
+      ALL_IN_ONE_TENANT_ID: ${AIQUANT_TENANT_ID:?Select a tenant}
+      ALL_IN_ONE_DATA_DIR: /var/lib/aiquant/data
+      ALL_IN_ONE_DB_PATH: /var/lib/aiquant/data/all_in_one.db
+      ALL_IN_ONE_DOCUMENT_STORAGE_DIR: /var/lib/aiquant/data/knowledge/documents
+      ALL_IN_ONE_MARKET_PARQUET_DIR: /var/lib/aiquant/data/market_lake/parquet
+      ALL_IN_ONE_DUCKDB_PATH: /var/lib/aiquant/data/market_lake/market.duckdb
+      ALL_IN_ONE_HELP_DOCS_SITE_DIR: /var/lib/aiquant/data/help_site
+      GRADIO_TEMP_DIR: /var/lib/aiquant/data/gradio_uploads
+    volumes:
+      - tenant-data:/var/lib/aiquant/data
+      - type: bind
+        source: ${AIQUANT_TENANT_CREDENTIALS:?Select a private credential directory}
+        target: /var/lib/aiquant/credentials
+        bind:
+          create_host_path: false
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: [CMD, /opt/aiquant/.venv/bin/python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/_health', timeout=3).close()"]
+    restart: unless-stopped
+
+volumes:
+  tenant-data:

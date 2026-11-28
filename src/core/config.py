@@ -13,7 +13,7 @@ from typing import Any
 import yaml
 from dotenv import dotenv_values
 
-from .paths import PROJECT_ROOT
+from .paths import PROJECT_ROOT, runtime_env_path
 
 
 @dataclass
@@ -43,13 +43,14 @@ class Settings:
     data_http_backoff_seconds: float = 0.2
     data_cache_ttl_seconds: int = 300
     api_prefix: str = "/api/v1"
+    max_active_tasks: int = 0
     app_name: str = "AIQuant智投"
     version: str = "0.1.0"
 
     @classmethod
     def load(cls, config_file: Path | None = None) -> "Settings":
         payload: dict[str, Any] = {}
-        dotenv = dotenv_values(PROJECT_ROOT / ".env")
+        dotenv = dotenv_values(runtime_env_path())
 
         def env(name: str, fallback: Any) -> Any:
             return os.environ.get(name, dotenv.get(name, fallback))
@@ -136,6 +137,7 @@ class Settings:
             scheduler_executors_path=scheduler_executors_path,
             trading_calendar_path=trading_calendar_path,
             data_mode=str(env("ALL_IN_ONE_DATA_MODE", payload.get("data_mode", "real"))),
+            max_active_tasks=max(0, int(env("ALL_IN_ONE_MAX_ACTIVE_TASKS", payload.get("max_active_tasks", 0)))),
             data_timeout_seconds=float(
                 env(
                     "ALL_IN_ONE_DATA_TIMEOUT_SECONDS",

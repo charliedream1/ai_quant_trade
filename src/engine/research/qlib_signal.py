@@ -15,7 +15,7 @@ import yaml
 from dotenv import dotenv_values
 
 from src.core.config import PROJECT_ROOT
-from src.core.paths import SOURCE_ROOT
+from src.core.paths import SOURCE_ROOT, runtime_env_path
 from src.core.process_env import process_environment
 from src.strategy.factors.research import forward_labels
 from src.strategy.factors.statistics import information_ratio
@@ -31,7 +31,7 @@ def configuration() -> dict[str, Any]:
 def interpreter(config: dict[str, Any] | None = None) -> Path:
     value = (
         os.environ.get("ALL_IN_ONE_QLIB_PYTHON")
-        or dotenv_values(PROJECT_ROOT / ".env").get("ALL_IN_ONE_QLIB_PYTHON")
+        or dotenv_values(runtime_env_path()).get("ALL_IN_ONE_QLIB_PYTHON")
         or (config or configuration())["qlib_python"]
     )
     path = Path(value)

@@ -316,6 +316,8 @@ egs/config/operations/mkdocs.publish.example.yaml
 egs/config/operations/quality.yaml
 egs/config/operations/runtime_environments.yaml
 egs/config/operations/scheduler_executors.example.yaml
+egs/config/operations/tenant-compose.yaml
+egs/config/operations/tenants.example.yaml
 egs/config/platform/ai_workbench_presets.yaml
 egs/config/platform/cli.example.yaml
 egs/config/platform/config.example.yaml
@@ -366,6 +368,7 @@ egs/entrypoints/setup_file_preview.py
 egs/entrypoints/setup_knowledge_search.py
 egs/entrypoints/skills.py
 egs/entrypoints/strategy_worker.py
+egs/entrypoints/tenant.py
 egs/examples/agent_strategy_examples/study.yaml
 egs/examples/alpha_mining_examples/documents.csv
 egs/examples/alpha_mining_examples/macro.csv

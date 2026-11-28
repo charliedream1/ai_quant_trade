@@ -18,7 +18,7 @@ else:
     import tomli as tomllib
 
 from .config import PROJECT_ROOT
-from .paths import INSTALLED, RESOURCE_ROOT
+from .paths import INSTALLED, RESOURCE_ROOT, runtime_env_path
 
 
 def _requirements(cfg: dict[str, Any]) -> list[str]:
@@ -99,7 +99,7 @@ def _installed_requirement(line: str, prefix: Path) -> tuple[dict[str, Any] | No
 
 def _runtime_mode(config: dict[str, Any], mode: str | None = None) -> str:
     """Resolve explicit, process, local dotenv, then YAML mode selection."""
-    local_env = dotenv_values(PROJECT_ROOT / ".env")
+    local_env = dotenv_values(runtime_env_path())
     selected = mode or os.environ.get("ALL_IN_ONE_RUNTIME_MODE") or local_env.get("ALL_IN_ONE_RUNTIME_MODE")
     selected = selected or config["startup"]["mode"]
     if selected == "warn":
@@ -118,7 +118,7 @@ def inspect_runtime(role: str = "web", mode: str | None = None) -> dict[str, Any
         raise ValueError("Unknown runtime role")
     cfg = {**config.get("isolation", {}), **config["environments"][role]}
     if cfg.get("directory_env"):
-        local_env = dotenv_values(PROJECT_ROOT / ".env")
+        local_env = dotenv_values(runtime_env_path())
         selected = os.environ.get(cfg["directory_env"]) or local_env.get(cfg["directory_env"])
         if selected:
             cfg = {**cfg, "directory": selected, "explicit_directory": True}
@@ -178,7 +178,7 @@ def enforce_startup_runtime() -> dict[str, Any]:
     config = yaml.safe_load(
         (PROJECT_ROOT / "egs/config/operations/runtime_environments.yaml").read_text(encoding="utf-8")
     )
-    env = dotenv_values(PROJECT_ROOT / ".env")
+    env = dotenv_values(runtime_env_path())
     role = os.environ.get("ALL_IN_ONE_RUNTIME_ROLE", env.get("ALL_IN_ONE_RUNTIME_ROLE") or config["startup"]["role"])
     try:
         mode = _runtime_mode(config)

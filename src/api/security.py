@@ -4,6 +4,8 @@ import hashlib
 import hmac
 import html
 import ipaddress
+import os
+import re
 import time
 from collections import deque
 from urllib.parse import parse_qs, urlsplit
@@ -33,7 +35,18 @@ def access_options(settings) -> dict:
         raise ValueError("访问主机不能使用通配符")
     if settings.data_mode == "mock":
         hosts.add(cfg["test_host"])
-    return {**cfg, "mode": mode, "token": token, "hosts": hosts, "mock": settings.data_mode == "mock"}
+    tenant = os.environ.get("ALL_IN_ONE_TENANT_ID", "")
+    if tenant and not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,39}", tenant):
+        raise ValueError("Invalid tenant session namespace")
+    cookie_name = f"{cfg['cookie_name']}_{tenant}" if tenant else cfg["cookie_name"]
+    return {
+        **cfg,
+        "mode": mode,
+        "token": token,
+        "hosts": hosts,
+        "mock": settings.data_mode == "mock",
+        "cookie_name": cookie_name,
+    }
 
 
 class AccessControl:

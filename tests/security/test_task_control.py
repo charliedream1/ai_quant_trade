@@ -12,6 +12,7 @@ from unittest.mock import patch
 import pytest
 
 from src.api.event_stream import sse_events
+from src.core.config import get_settings
 from src.core.repository import Repository
 from src.core.stream_control import stream_pause
 from src.core.task_control import TaskLease, cancel_lease, lease_alive
@@ -32,6 +33,32 @@ def test_lease_prevents_duplicate_owner_and_cancel_is_shared(client):
     finally:
         first.close()
     assert not lease_alive("test-task", "same")
+
+
+def test_instance_task_quota_applies_across_independent_processes(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "max_active_tasks", 1)
+    monkeypatch.setenv("ALL_IN_ONE_MAX_ACTIVE_TASKS", "1")
+    infra = TaskLease("leader", "quota-fixture")
+    first = TaskLease("backtest", "quota-fixture")
+    script = """
+from loguru import logger
+from src.core.task_control import TaskLease
+try:
+    task = TaskLease('qlib_lab', 'quota-fixture')
+except ValueError:
+    raise SystemExit(3)
+else:
+    task.close()
+    logger.info('Research task admitted')
+"""
+    try:
+        denied = subprocess.run([sys.executable, "-B", "-c", script], capture_output=True, timeout=30, check=False)
+        assert denied.returncode == 3
+    finally:
+        first.close()
+        infra.close()
+    admitted = subprocess.run([sys.executable, "-B", "-c", script], capture_output=True, timeout=30, check=False)
+    assert admitted.returncode == 0
 
 
 def test_failed_heartbeat_start_does_not_reserve_capacity(client):

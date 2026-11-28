@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 import yaml
 from dotenv import dotenv_values
 
-from src.core.paths import PROJECT_ROOT
+from src.core.paths import PROJECT_ROOT, runtime_env_path
 
 from .errors import CliError
 
@@ -18,7 +18,7 @@ EXAMPLE_PATH = PROJECT_ROOT / "egs" / "config" / "platform" / "cli.example.yaml"
 
 
 def load_config(options: Any) -> dict[str, Any]:
-    env = {**dotenv_values(PROJECT_ROOT / ".env"), **os.environ}
+    env = {**dotenv_values(runtime_env_path()), **os.environ}
     path = Path(
         options.config or env.get("ALL_IN_ONE_CLI_CONFIG") or (CONFIG_PATH if CONFIG_PATH.exists() else EXAMPLE_PATH)
     )

@@ -62,6 +62,11 @@ def workspace_root():
 PROJECT_ROOT = workspace_root()
 
 
+def runtime_env_path() -> Path:
+    path = Path(os.environ.get("ALL_IN_ONE_ENV_FILE") or ".env").expanduser()
+    return path if path.is_absolute() else PROJECT_ROOT / path
+
+
 def project_file(relative):
     """Resolve a logical project path without copying installed Python code."""
     path = Path(relative)

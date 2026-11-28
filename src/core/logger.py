@@ -17,8 +17,8 @@ from typing import Any
 from dotenv import dotenv_values
 from loguru import logger
 
-from src.core.config import PROJECT_ROOT
 from src.core.diagnostics_config import diagnostics_config
+from src.core.paths import runtime_env_path
 from src.core.redaction import redact, redact_text
 
 _CONFIGURED = False
@@ -151,7 +151,7 @@ class LoguruStdout:
 def _file_log_level(default):
     selected = (
         os.environ.get("ALL_IN_ONE_LOG_FILE_LEVEL")
-        or dotenv_values(PROJECT_ROOT / ".env").get("ALL_IN_ONE_LOG_FILE_LEVEL")
+        or dotenv_values(runtime_env_path()).get("ALL_IN_ONE_LOG_FILE_LEVEL")
         or diagnostics_config()["console"]["file_level"]
         or default
     )

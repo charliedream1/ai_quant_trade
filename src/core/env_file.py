@@ -11,12 +11,12 @@ from uuid import uuid4
 
 from dotenv import dotenv_values
 
-from src.core.config import PROJECT_ROOT
 from src.core.crypto import mask_secret
 from src.core.file_lock import file_lock
+from src.core.paths import runtime_env_path
 from src.core.security_config import security_config
 
-ENV_FILE = PROJECT_ROOT / ".env"
+ENV_FILE = runtime_env_path()
 ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 MAX_ENV_FILE_BYTES = 128 * 1024
 

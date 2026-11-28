@@ -17,6 +17,7 @@ from pypdf import PdfReader
 from src.core.config import PROJECT_ROOT
 from src.core.exceptions import BusinessError, ErrorCode
 from src.core.page_work import finish_run, own_run
+from src.core.paths import runtime_env_path
 from src.core.process_control import stop_process_tree
 from src.core.process_env import process_environment
 
@@ -41,7 +42,7 @@ def executable() -> str:
         raise BusinessError(ErrorCode.INVALID_PARAM, "当前文件预览仅接入LibreOffice转换器")
     candidate = (
         os.environ.get("ALL_IN_ONE_PREVIEW_OFFICE")
-        or dotenv_values(PROJECT_ROOT / ".env").get("ALL_IN_ONE_PREVIEW_OFFICE")
+        or dotenv_values(runtime_env_path()).get("ALL_IN_ONE_PREVIEW_OFFICE")
         or config["windows_executable" if os.name == "nt" else "linux_executable"]
     )
     path = Path(candidate)

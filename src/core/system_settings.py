@@ -13,6 +13,7 @@ from dotenv import dotenv_values
 import src.core.config as config_module
 from src.core.config import PROJECT_ROOT, Settings
 from src.core.logger import get_logger
+from src.core.paths import runtime_env_path
 
 LOG = get_logger("system.settings")
 CONFIG_PATH = PROJECT_ROOT / "egs/config/platform/config.yaml"
@@ -125,7 +126,7 @@ def global_settings_payload(config_path: Path = CONFIG_PATH) -> dict[str, Any]:
         else Settings.load(config_file=config_path)
     )
     yaml_payload = _read_yaml(config_path)
-    dotenv = dotenv_values(PROJECT_ROOT / ".env")
+    dotenv = dotenv_values(runtime_env_path())
     values = {field.key: _display_value(getattr(runtime, field.key)) for field in GLOBAL_SETTING_FIELDS}
     rows = []
     for field in GLOBAL_SETTING_FIELDS:

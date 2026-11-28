@@ -1,0 +1,17 @@
+# File format: YAML; encoding: UTF-8
+image: ai-quant-trade:0.1.0
+tenants:
+  research:
+    port: 8101
+    credentials: private/research/.env
+    cpus: 2
+    memory_mib: 4096
+    pids: 256
+    active_tasks: 2
+  execution:
+    port: 8102
+    credentials: private/execution/.env
+    cpus: 2
+    memory_mib: 4096
+    pids: 256
+    active_tasks: 2

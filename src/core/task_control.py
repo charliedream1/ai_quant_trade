@@ -6,9 +6,12 @@ import time
 from threading import Event, Thread
 from uuid import uuid4
 
+from src.core.config import get_settings
 from src.core.logger import get_logger
 from src.core.repository import Repository
 from src.core.security_config import security_config
+
+INFRASTRUCTURE_KINDS = ("leader", "messaging", "scheduler_job", "scheduler_mutex")
 
 
 class TaskLease:
@@ -19,8 +22,8 @@ class TaskLease:
         self.policy = security_config()["tasks"]
         self.stop = Event()
         self.poll_at, self.was_cancelled = 0.0, False
-        now = time.time()
-        with self.repo.db.transaction():
+        with self.repo.db.transaction(immediate=True):
+            now = time.time()
             previous = self.repo.db.query_one("SELECT * FROM task_leases WHERE kind=? AND task_key=?", (kind, self.key))
             if previous and previous["status"] == "running" and previous["expires"] > now:
                 raise ValueError("该任务已有活动执行进程")
@@ -32,6 +35,15 @@ class TaskLease:
                 >= limit
             ):
                 raise ValueError("任务队列已满，请等待现有任务完成")
+            capacity = get_settings().max_active_tasks
+            if capacity and kind not in INFRASTRUCTURE_KINDS:
+                placeholders = ",".join("?" for _ in INFRASTRUCTURE_KINDS)
+                running = self.repo.db.scalar(
+                    f"SELECT COUNT(*) FROM task_leases WHERE status='running' AND expires>? AND kind NOT IN ({placeholders})",
+                    (now, *INFRASTRUCTURE_KINDS),
+                )
+                if running >= capacity:
+                    raise ValueError("工作台并发任务已达上限，请等待现有任务完成")
             self.repo.db.execute(
                 "INSERT INTO task_leases(kind,task_key,owner,expires,cancel_requested,status) VALUES(?,?,?,?,0,'running') "
                 "ON CONFLICT(kind,task_key) DO UPDATE SET owner=excluded.owner,expires=excluded.expires,cancel_requested=0,status='running'",

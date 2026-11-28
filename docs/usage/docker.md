@@ -21,6 +21,27 @@ channel. Compose loads that file when it exists; it is ignored by Git. For a
 remote deployment, set `ALL_IN_ONE_ACCESS_MODE=token` and provide a long local
 token behind HTTPS.
 
+## Isolated tenant deployments
+
+Create a local manifest from `egs/config/operations/tenants.example.yaml` and
+give each tenant a unique loopback port and a dedicated directory containing its
+own `.env` and access token. The credential path is relative to the manifest.
+Set CPU, memory, process, and active task ceilings for the host's capacity.
+
+```bash
+docker compose build
+python egs/entrypoints/tenant.py --config path/to/tenants.yaml validate
+python egs/entrypoints/tenant.py --config path/to/tenants.yaml up research
+python egs/entrypoints/tenant.py --config path/to/tenants.yaml status research
+python egs/entrypoints/tenant.py --config path/to/tenants.yaml stop research
+```
+
+The installed CLI is `aiquant-tenant`. Each tenant gets an independent Compose
+project and a persistent data volume. Route distinct tenant hostnames through
+an HTTPS reverse proxy. Set `trusted_proxies` to the source IP addresses the
+container sees from the proxy. Provider credentials are stored in the mounted
+tenant `.env`. [Docker Compose project names](https://docs.docker.com/compose/how-tos/project-name/)
+
 ## Direct Docker commands
 
 ```bash

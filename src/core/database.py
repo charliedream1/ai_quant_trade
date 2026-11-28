@@ -102,20 +102,28 @@ class Database:
                 conn.commit()
 
     @contextmanager
-    def transaction(self):
+    def transaction(self, *, immediate: bool = False):
         """Serialize a complete batch; nested failures roll back their savepoint."""
         with self._lock:
             conn = self._connection()
             name = f"application_batch_{self._transaction_depth}"
-            conn.execute(f"SAVEPOINT {name}")
+            writer = immediate and self._transaction_depth == 0
+            conn.execute("BEGIN IMMEDIATE" if writer else f"SAVEPOINT {name}")
             self._transaction_depth += 1
             try:
                 yield
             except BaseException:
-                conn.execute(f"ROLLBACK TO {name}")
+                if writer:
+                    conn.rollback()
+                else:
+                    conn.execute(f"ROLLBACK TO {name}")
                 raise
+            else:
+                if writer:
+                    conn.commit()
             finally:
-                conn.execute(f"RELEASE {name}")
+                if not writer:
+                    conn.execute(f"RELEASE {name}")
                 self._transaction_depth -= 1
 
     def executescript(self, sql: str) -> None:

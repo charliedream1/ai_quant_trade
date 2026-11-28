@@ -58,6 +58,7 @@ dependencies = [
 [project.scripts]
 aiquant = "src.cli.app:main"
 aiquant-server = "src.startup:main"
+aiquant-tenant = "src.cli.tenant_deployment:main"
 aiquant-news-bge = "src.engine.market.news_bge_install:main"
 
 [tool.setuptools]

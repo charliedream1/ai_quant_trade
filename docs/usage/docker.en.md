@@ -21,6 +21,37 @@ channel. Compose loads that file when it exists; it is ignored by Git. For a
 remote deployment, set `ALL_IN_ONE_ACCESS_MODE=token` and provide a long local
 token behind HTTPS.
 
+## Isolated tenant deployments
+
+Copy `egs/config/operations/tenants.example.yaml` to a local manifest and set
+the image tag, loopback port, CPU, memory, process, and active task ceilings for
+each tenant. Resolve the `credentials` entry relative to the manifest directory.
+Place each `.env` in a dedicated private directory with a distinct
+`ALL_IN_ONE_ACCESS_TOKEN`. Add each tenant's provider credentials and allowed
+proxy hosts to the corresponding file. The application persists provider key
+changes made through the tenant workspace in the mounted credential directory.
+
+Build the image once. Then validate the manifest and start the named tenant.
+
+```bash
+docker compose build
+python egs/entrypoints/tenant.py --config path/to/tenants.yaml validate
+python egs/entrypoints/tenant.py --config path/to/tenants.yaml up research
+python egs/entrypoints/tenant.py --config path/to/tenants.yaml status research
+python egs/entrypoints/tenant.py --config path/to/tenants.yaml stop research
+```
+
+Installed distributions offer the same commands through `aiquant-tenant`.
+Tenant projects use separate Docker data volumes. HTTPS reverse proxies can
+forward distinct tenant hostnames to the selected loopback ports and preserve
+the original Host and HTTPS scheme. Set `trusted_proxies` to the exact source
+IP addresses the container sees from that proxy, such as the Docker bridge
+gateway for a host proxy. The default trusts the loopback addresses. The application uses `/_health` for
+container liveness. Docker's resource limits apply to the tenant's container.
+`active_tasks` counts leases for foreground and background research work across
+job types. Infrastructure leases use their existing limits. The sum of tenant
+capacity should reflect the resources available on the Docker host.
+
 ## Direct Docker commands
 
 ```bash
