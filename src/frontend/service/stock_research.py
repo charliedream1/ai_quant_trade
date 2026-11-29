@@ -1,15 +1,19 @@
 """On-demand company profile, source coverage and historical risk."""
 
+from datetime import date, datetime, timedelta
 from html import escape
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 
+from src.core.exceptions import BusinessError
 from src.data import DataSourceManager, current_market
 from src.data.market_reference import company_disclosure
 from src.data.quote_depth import LEVELS
 from src.data.symbols import parse_symbol
 from src.engine.economics.config import economics_config
 from src.engine.market.model_graph.store import GraphStore
+from src.engine.market.news_topics import source_time
 
 from .foundation import NEWS_COLUMNS, resolve_stock_symbol, to_frame
 from .home_data import number
@@ -88,15 +92,37 @@ class StockResearchMixin:
         fields["公司资料来源"] = source
         return to_frame([{"指标": key, "数值": value} for key, value in fields.items()])
 
-    def stock_disclosures(self, symbol):
+    def stock_disclosures(self, symbol, days=None, start="", end=""):
         code = resolve_stock_symbol(symbol, "股票代码/名称")
         data = DataSourceManager()
-        detail = data.stock_detail(code)
-        rows = detail.get("news") or []
-        reports = detail.get("reports") or []
-        status = f"**{escape(code)}** · {len(rows)} 条资讯 / {len(reports)} 份研报"
-        if not rows and not reports:
-            status += " · 当前来源无覆盖记录"
+        policy = economics_config()["stock_news"]
+        days = int(days or policy["default_days"])
+        if days not in policy["day_choices"] or bool(start) != bool(end):
+            raise ValueError("请选择日期范围，或同时填写开始与结束日期")
+        timezone = ZoneInfo("Asia/Shanghai")
+        today = datetime.now(timezone).date()
+        last = date.fromisoformat(end) if end else today
+        first = date.fromisoformat(start) if start else today - timedelta(days=days - 1)
+        if first > last or last > today:
+            raise ValueError("新闻日期必须按顺序且不能晚于今天")
+        if hasattr(data, "stock_news_items"):
+            rows = data.stock_news_items(code)
+            try:
+                reports = data.reports(symbol=code)[:3]
+            except BusinessError:
+                reports = []
+        else:
+            detail = data.stock_detail(code)
+            rows, reports = detail.get("news") or [], detail.get("reports") or []
+        filtered = []
+        for item in rows:
+            stamp = source_time(item.get("published_at"))
+            if stamp and first <= stamp.astimezone(timezone).date() <= last:
+                filtered.append((stamp, item))
+        rows = [item for _, item in sorted(filtered, key=lambda entry: entry[0], reverse=True)]
+        status = f"**{escape(code)}** · {first} – {last} · {len(rows)} 条资讯 / {len(reports)} 份近期研报"
+        if not rows:
+            status += " · 来源在所选时段未返回带日期的新闻"
         return status, to_frame(rows, NEWS_COLUMNS), to_frame(reports)
 
     def stock_relationships(self, symbol):
@@ -119,6 +145,24 @@ class StockResearchMixin:
                     }
                 )
         return to_frame(sorted(rows, key=lambda row: row["时间"], reverse=True))
+
+    def stock_relationship_preview(self, symbol):
+        code = resolve_stock_symbol(symbol, "股票代码/名称")
+        store = GraphStore("rule_graph_runs")
+        mode = DataSourceManager().mode
+        for run in store.history():
+            request = run["request"]
+            if (
+                run["status"] not in {"completed", "partial"}
+                or request.get("data_mode") != mode
+                or not matches_security(request, code, current_market())
+            ):
+                continue
+            graph = store.result(run["run_id"])
+            from .rule_graph_view import relationship_preview
+
+            return relationship_preview(graph, request.get("date"), run["status"])
+        return "该标的暂无已保存的规则证据。运行一次规则查询后即可快速查看。", [], None
 
     def stock_risk(self, symbol):
         code = resolve_stock_symbol(symbol, "股票代码/名称")
@@ -148,23 +192,6 @@ class StockResearchMixin:
         from src.engine.economics.service import EconomicAnalysis
 
         code = resolve_stock_symbol(symbol, "股票代码/名称")
-        snapshot = EconomicAnalysis().fundamentals(code)
-        rows = []
-        for period in reversed(snapshot["periods"]):
-            dates = {
-                (item["statement"], item["announcement_date"])
-                for item in period["origins"].values()
-                if item.get("announcement_date")
-            }
-            for statement, announced in sorted(dates, key=lambda entry: entry[1], reverse=True):
-                source = snapshot["sources"].get(statement, {})
-                rows.append(
-                    {
-                        "报告期": period["report_period"],
-                        "公告日期": announced,
-                        "类型": statement,
-                        "来源": source.get("source"),
-                        "来源链接": source.get("url"),
-                    }
-                )
-        return "以下为来源提供的历史公告日期。" if rows else "当前来源未提供公告日期。", to_frame(rows)
+        from .financial_views import financial_disclosures
+
+        return financial_disclosures(EconomicAnalysis().fundamentals(code))

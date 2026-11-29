@@ -4,7 +4,7 @@
 
 ## 本地与远程访问
 
-本机通过`http://127.0.0.1:8000/app/`访问。默认`local`模式只接受回环客户端，允许的Host为localhost、127.0.0.1和IPv6回环；外部网页的跨站请求也会拒绝。已有配置即使监听0.0.0.0，也不等于向局域网开放功能。
+本机通过`http://127.0.0.1:8000/app/`访问。默认`local`模式只接受回环客户端，允许的Host为localhost、127.0.0.1和IPv6回环。顶栏「登录」打开本机入口，可直接进入工作台。外部网页的跨站请求也会拒绝。已有配置即使监听0.0.0.0，也不等于向局域网开放功能。
 
 需要远程使用时，由本机操作员在项目`.env`设置下列变量后重启；访问令牌不要填进YAML、URL或提交到Git。
 
@@ -15,7 +15,7 @@
 | `ALL_IN_ONE_ACCESS_HOSTS` | 逗号分隔的实际域名/IP，不含协议、路径或通配符 |
 | `ALL_IN_ONE_HOST` | 需要监听的接口；仅在有远程部署需求时调整 |
 
-远程客户端必须通过HTTPS/WSS接入；反向代理需正确转发Host及协议，应用服务器仅信任实际代理来源。浏览器打开`/access/login`输入令牌，登录cookie为HttpOnly、SameSite=Strict，有效8小时；POST `/access/logout`后退出。登录页有次数限制。`/_health`仅返回最小存活状态，业务健康和资料接口仍受保护。
+远程客户端必须通过 HTTPS/WSS 接入。反向代理需正确转发 Host 及协议，应用服务器仅信任实际代理来源。浏览器访问工作台会在需要时进入 `/access/login`。输入访问令牌后，登录 cookie 有效 8 小时，使用 HttpOnly 和 SameSite=Strict。使用顶栏「退出登录」结束浏览器会话。登录页有次数限制。`/_health` 仅返回最小存活状态，业务健康和资料接口仍受保护。
 
 ![浏览器访问验证入口](assets/screenshots/95-access-login.jpg)
 
@@ -64,9 +64,7 @@ Windows已实际验证工作进程、拒绝越界写入、结束和资源释放�
 
 ## 已知限制和排障
 
-2026-10-31重扫更新：Web环境合计46条公告，包含原Pillow39条与pypdf6.21.2新增命中的7条。pypdf修复版本覆盖到6.21.4，需先用项目内候选环境验证PDF解析、Office转PDF与阅读后再同步锁定版本；当前依赖没有被擅自替换。最新计数以`docs/audit/code_health_e2e_2026-10-31/`为准，以下Pillow说明仍适用。
-
-主Gradio环境Pillow12.3.0仍有39条已知公告，独立Pillow13图片校验环境不消除这些公告；当前Gradio候选仍约束pillow小于13，因此本轮未强行覆盖依赖。图形构建链deepmerge仍有一个无补丁公告，对应两个低危包条目。具体日期与结果见项目正式验收记录。
+The Web dependency locks select Gradio 6.32.0 with Pillow 13.0.0 on Python 3.11–3.14. Python 3.10 retains Pillow 12.3.0, which is affected by existing advisories. Use Python 3.11 or newer for production or untrusted image input. The independent Pillow 13 attachment validator still checks format, dimensions, frame count, and byte limits. [Pillow 13.0.0 security release](https://pillow.readthedocs.io/en/stable/releasenotes/13.0.0.html#security)
 
 后台任务支持跨进程租约、取消及有界队列。取消在安全检查点生效，已经发出的HTTP请求/远端计费可能要等受限调用结束；线程软超时不会伪装成线程已停止。研究报告保留失败和缺口，不能把被阻断或缺历史资料的流程说成成功投资验证。
 

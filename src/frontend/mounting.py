@@ -9,6 +9,7 @@ from time import perf_counter
 from typing import Any
 from urllib.parse import parse_qs, urlencode
 
+from starlette.datastructures import Headers
 from starlette.responses import RedirectResponse
 from starlette.types import Receive, Scope, Send
 
@@ -145,6 +146,19 @@ class LazyGradioASGI:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         from .page_reads import start
 
+        if self._module_key == SHELL_MODULE_KEY and scope["type"] == "http" and scope.get("method") == "GET":
+            path = scope.get("path", "").rstrip("/")
+            headers = Headers(scope=scope)
+            if path.endswith("/app") and headers.get("sec-fetch-dest") == "iframe":
+                query = parse_qs(scope.get("query_string", b"").decode())
+                module_key = query.pop("module", [""])[0]
+                module = next((item for item in MODULES if item.key == module_key), None)
+                if module is not None:
+                    query["embedded"] = ["1"]
+                    await RedirectResponse(path + f"/{module.slug}/?" + urlencode(query, doseq=True))(
+                        scope, receive, send
+                    )
+                    return
         start(warm=True)
         app = self._app if self._app is not None else await blocking_call(self._ensure_app, group="ui_build")
         await self._ensure_started()

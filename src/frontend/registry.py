@@ -41,6 +41,7 @@ MODULES: tuple[GradioModule, ...] = (
         (
             ("analysis", "市场分析"),
             ("stock", "个股分析"),
+            ("watchlist", "自选池与选股"),
         ),
     ),
     GradioModule(
@@ -51,9 +52,8 @@ MODULES: tuple[GradioModule, ...] = (
         40,
         (
             ("workshop", "图形策略工坊"),
-            ("management", "策略管理"),
-            ("factors", "因子研究与监控"),
-            ("alpha", "Alpha研究"),
+            ("management", "策略库"),
+            ("factors", "因子研究"),
             ("qlib", "Qlib实验"),
         ),
     ),

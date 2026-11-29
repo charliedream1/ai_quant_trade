@@ -100,7 +100,9 @@ class PipelineService:
             raise fail("invalid", "market")
         if request.get("resource_pool_id"):
             request["symbols"] = [
-                row["symbol"] for row in ResourcePoolService().list_items(int(request["resource_pool_id"]))
+                row["symbol"]
+                for row in ResourcePoolService().list_items(int(request["resource_pool_id"]))
+                if row["market"] == request["market"]
             ]
             if not request["symbols"]:
                 raise fail("invalid", "resource pool is empty")

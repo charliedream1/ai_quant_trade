@@ -5,9 +5,13 @@ import pandas as pd
 import yaml
 
 from src.agent.composer_config import cli_choices
+from src.core.research_periods import research_periods
+from src.data import current_market
+from src.engine.market.resource_pool import ResourcePoolService
 from src.frontend.common.callbacks import safe
 from src.frontend.common.composer_catalog import bind_cli_catalog
 from src.strategy.composition.config import config, templates
+from src.strategy.research_data.config import research_config
 
 from .agent_strategy_controls import render_agent_controls
 from .composition_editor import render_editor
@@ -48,6 +52,19 @@ def render_composition(service):
     with gr.Accordion("运行策略", open=False, elem_id="strategy-workshop-run") as run_panel:
         with gr.Row():
             mode = gr.Dropdown([tuple(row) for row in ui["modes"]], value="screen", label=ui["mode"], interactive=True)
+            market_options = [
+                (label, key) for key, label in (("CN", "A 股"), ("US", "美股")) if key in cfg["defaults"]["instruments"]
+            ]
+            run_market = gr.Dropdown(
+                market_options,
+                value=current_market() if current_market() in dict(market_options).values() else None,
+                label="运行市场",
+                elem_id="workshop-run-market",
+                interactive=True,
+            )
+            pool = gr.Dropdown([], label="运行股票池", elem_id="workshop-run-pool", interactive=True)
+            refresh_pools = gr.Button("刷新股票池", scale=0)
+        with gr.Row():
             symbols = gr.Textbox(label=ui["symbols"], interactive=True)
             backend = gr.Dropdown(
                 cli_choices({row[1] for row in ui["backends"]}, api="api"),
@@ -55,11 +72,34 @@ def render_composition(service):
                 label=ui["backend"],
                 interactive=True,
             )
+        with gr.Row():
+            start = gr.DateTime(label=ui["start"], include_time=False, type="string", interactive=True,
+                                elem_id="workshop-range-start")
+            end = gr.DateTime(label=ui["end"], include_time=False, type="string", interactive=True,
+                              elem_id="workshop-range-end")
+        with gr.Accordion("训练、验证与测试区间", open=False):
+            gr.Markdown("分阶段评估会用同一策略版本运行所选区间。模型训练在 Qlib 实验完成。")
+            phase = gr.Dropdown(
+                [("单次日期范围", "range"), ("训练期", "train"), ("验证期", "validation"), ("测试期", "test")],
+                value="range",
+                label="评估阶段",
+                interactive=True,
+            )
+            split_dates = []
+            for phase_name, name in (("train", "训练"), ("validation", "验证"), ("test", "测试")):
+                with gr.Row():
+                    split_dates.extend(
+                        gr.DateTime(
+                            label=f"{name}{label}",
+                            include_time=False,
+                            type="string",
+                            elem_id=f"workshop-{phase_name}-{point}",
+                        )
+                        for point, label in (("start", "开始"), ("end", "结束"))
+                    )
         execution_costs = render_execution_controls(service, definition=definition)
         agent_controls = render_agent_controls()
         with gr.Accordion("日期、模型与模拟账户", open=False):
-            start = gr.Textbox(label=ui["start"], interactive=True)
-            end = gr.Textbox(label=ui["end"], interactive=True)
             snapshot_id = gr.Textbox(label="行情快照ID（可选；重用已归档真实行情）", interactive=True)
             model_id = gr.Number(label=ui["model_id"], value=0, precision=0, interactive=True)
             with gr.Row():
@@ -76,6 +116,19 @@ def render_composition(service):
             monitor = gr.Checkbox(label=ui["monitor"], value=False, interactive=True)
             enable = gr.Button("保存监控状态")
             reset = gr.Button(ui["risk_reset"])
+        with gr.Accordion(research_config()["ui"]["title"], open=False):
+            gr.Markdown(research_config()["ui"]["intro"])
+            gr.Markdown("[资料格式与策略原理](/help-docs/usage/strategy_extensions/)")
+            research_file = gr.File(
+                label=research_config()["ui"]["file"], file_types=[".json"], elem_id="pipeline-research-file"
+            )
+            import_research = gr.Button(research_config()["ui"]["import"], elem_id="pipeline-research-import")
+            research_coverage = gr.JSON(label=research_config()["ui"]["inspect"], elem_id="pipeline-research-coverage")
+            import_research.click(
+                safe(service.pipeline_research_import),
+                inputs=research_file,
+                outputs=[snapshot_id, research_coverage],
+            )
         with gr.Row():
             run = gr.Button(ui["run"], variant="primary")
             cancel = gr.Button(ui["cancel"])
@@ -112,6 +165,14 @@ def render_composition(service):
         queue=False,
     )
     outputs = [status, process, html, report, run_id, account_id, version_id]
+
+    def pools_for_market(value):
+        pools = ResourcePoolService().list_pools(value)
+        choices = [(row["name"], row["id"]) for row in pools if row["symbol_count"]]
+        return gr.update(choices=choices, value=None)
+
+    for action in (refresh_pools.click, run_market.input, run_panel.expand):
+        action(safe(pools_for_market), inputs=run_market, outputs=pool, queue=False)
 
     def _open_saved_backtest(selected_version):
         if not selected_version:
@@ -156,12 +217,33 @@ def render_composition(service):
         outputs=[status, pipeline_id, version_id],
     )
 
+    scope_inputs = [run_market, pool, phase, *split_dates]
+
     def _pipeline_run(*values):
-        yield from service.pipeline_run(
-            *values[:17],
-            **agent_controls.parse(values[17:23]),
-            execution_costs=execution_costs.parse(values[23:]),
-        )
+        core = list(values[:17])
+        offset = len(core) + len(scope_inputs)
+        market, resource_pool, selected_phase, *period_values = values[len(core) : offset]
+        split = offset + len(agent_controls.inputs)
+        try:
+            if market not in dict(market_options).values():
+                raise ValueError("请选择策略引擎支持的运行市场")
+            periods = None
+            if selected_phase != "range":
+                if core[5] not in {"backtest", "replay"}:
+                    raise ValueError("分阶段评估仅支持回测与回放")
+                periods = research_periods(period_values)
+                core[10], core[11] = periods[selected_phase]
+            yield from service.pipeline_run(
+                *core,
+                **agent_controls.parse(values[offset:split]),
+                execution_costs=execution_costs.parse(values[split:]),
+                market=market,
+                resource_pool_id=resource_pool,
+                evaluation_phase=selected_phase,
+                experiment_periods=periods,
+            )
+        except (ValueError, TypeError) as exc:
+            yield str(exc), *(gr.skip() for _ in outputs[1:])
 
     for action in (run, open_history):
         action.click(
@@ -190,6 +272,7 @@ def render_composition(service):
             replay_ids,
             snapshot_id,
             graph_control,
+            *scope_inputs,
             *agent_controls.inputs,
             *execution_costs.inputs,
         ],

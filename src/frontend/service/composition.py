@@ -2,17 +2,21 @@
 
 import json
 from html import escape
+from pathlib import Path
 from typing import Any
 
 import gradio as gr
 import yaml
 
+from src.core.config import PROJECT_ROOT
 from src.data.manager import current_market
 from src.engine.market.resource_pool import ResourcePoolService
 from src.strategy.composition.accounts import PipelineAccounts
 from src.strategy.composition.config import config, fail, merge, template, templates
 from src.strategy.composition.service import PipelineService, component_catalog
 from src.strategy.composition.validation import compile_plan, digest
+from src.strategy.research_data.config import research_config
+from src.strategy.research_data.store import ResearchDataStore
 
 from . import composition_editor as editor
 from .composition_graph import CompositionGraphMixin
@@ -61,6 +65,17 @@ def _view(service: PipelineService, run: dict[str, Any], events: list[dict[str, 
 
 
 class CompositionServiceMixin(CompositionGraphMixin):
+    def pipeline_research_import(self, filename):
+        if not filename:
+            raise ValueError("Select a research JSON upload")
+        path = Path(filename).resolve()
+        if not path.is_relative_to(PROJECT_ROOT.resolve()):
+            raise ValueError("Research files must come from project-managed uploads")
+        if path.suffix.lower() != ".json" or path.stat().st_size > research_config()["limits"]["max_bytes"]:
+            raise ValueError("Research upload must be a bounded JSON file")
+        result = ResearchDataStore().import_bundle(json.loads(path.read_text(encoding="utf-8-sig")))
+        return result["snapshot_id"], result
+
     pipeline_editor_state = staticmethod(editor.state)
     pipeline_node_detail = staticmethod(editor.detail)
     pipeline_edit_node = staticmethod(editor.apply_node)
@@ -157,9 +172,13 @@ class CompositionServiceMixin(CompositionGraphMixin):
         agent_documents_dataset_id=None,
         agent_strategy_options=None,
         agent_mode=None,
+        market=None,
+        resource_pool_id=None,
+        evaluation_phase=None,
+        experiment_periods=None,
     ):
-        definition, params = _inputs(text, overrides)
-        if isinstance(graph_value, dict) and graph_value.get("document"):
+        definition, params = ({}, {}) if version_id else _inputs(text, overrides)
+        if not version_id and isinstance(graph_value, dict) and graph_value.get("document"):
             if digest(compile_plan(graph_value["document"], params, variant)) != digest(
                 compile_plan(definition, params, variant)
             ):
@@ -169,7 +188,7 @@ class CompositionServiceMixin(CompositionGraphMixin):
             "overrides": params,
             "variant": variant,
             "mode": mode,
-            "market": current_market(),
+            "market": market or current_market(),
             "symbols": [s.strip() for s in (symbols or "").split(",") if s.strip()] or None,
             "backend": backend,
             "model_id": int(model_id) if model_id else None,
@@ -186,11 +205,13 @@ class CompositionServiceMixin(CompositionGraphMixin):
             "agent_strategy_options": agent_strategy_options or {},
             "agent_mode": agent_mode,
         }
+        if resource_pool_id:
+            request["resource_pool_id"] = int(resource_pool_id)
+        if experiment_periods:
+            request.update(evaluation_phase=evaluation_phase, experiment_periods=experiment_periods)
         service = PipelineService()
         if version_id:
-            version = service.store.version(int(version_id), True)
-            if digest(compile_plan(definition, params, variant)) != version["digest"]:
-                raise fail("immutable")
+            request.pop("definition")
             request.update(version_id=int(version_id), variant="baseline", overrides={})
         run = service.start(request)
         events = []

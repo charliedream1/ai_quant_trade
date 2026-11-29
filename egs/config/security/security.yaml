@@ -56,8 +56,12 @@ tasks:
   heartbeat_seconds: 2
   cancel_poll_seconds: 0.25
 ui:
-  title: AIQuant访问验证
+  title: 登录 AIQuant
   description: 输入管理员在项目环境中配置的访问令牌。
+  local_description: 当前启用了本机访问，可直接进入工作台。
+  login_error: 访问令牌无效，请重新输入。
+  login: 登录
+  logout: 退出登录
   token: 访问令牌
   submit: 进入工作台
 messages:

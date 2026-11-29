@@ -7,8 +7,12 @@ aliases:
   - {module: market, view: quotes, target: market, target_view: analysis, tab: quotes}
   - {module: market, view: news, target: market, target_view: analysis, tab: news}
   - {module: market, view: macro, target: market, target_view: analysis, tab: macro}
-  - {module: market, view: recommendations, target: market, target_view: analysis, tab: recommendations}
-  - {module: market, view: resources, target: market, target_view: analysis, tab: resources}
+  - {module: market, view: recommendations, target: market, target_view: watchlist, tab: recommendations}
+  - {module: market, view: screening, target: market, target_view: watchlist, tab: recommendations}
+  - {module: market, view: resources, target: market, target_view: watchlist}
+  - {module: market, view: analysis, from_tab: recommendations, target: market, target_view: watchlist, tab: recommendations}
+  - {module: market, view: analysis, from_tab: resources, target: market, target_view: watchlist}
+  - {module: strategy, view: alpha, target: strategy, target_view: factors, tab: 因子挖掘}
   - {module: market, view: fundamentals, target: market, target_view: stock, tab: financials}
   - {module: market, view: relations, target: market, target_view: stock, tab: relationships}
   - {module: strategy, view: etf, target: strategy, target_view: management, tab: ETF研究}
@@ -28,9 +32,10 @@ context_fields:
   analysis_mode: route-analysis-mode
   symbol: fundamentals-symbol
   graph_mode: relation-graph-mode
+  pool_id: route-screening-pool
 context_values:
   analysis_mode: [simulation, live]
-  graph_mode: [model, rules]
+  graph_mode: [model, rules, quick]
 context_patterns:
   symbol: '^[A-Za-z0-9][A-Za-z0-9._-]{0,19}$'
 context_targets:
@@ -38,6 +43,7 @@ context_targets:
   simulation/attribution: [analysis_strategy_id, analysis_backtest_id, analysis_account_id, live_run_id, analysis_mode]
   live/attribution: [analysis_strategy_id, analysis_backtest_id, analysis_account_id, live_run_id, analysis_mode]
   market/stock: [symbol, graph_mode]
+  market/watchlist: [pool_id]
 tab_groups:
   market/analysis:
     id: market-analysis-tabs
@@ -46,8 +52,13 @@ tab_groups:
       quotes: {label: 行情与板块, action: market-quotes-refresh}
       macro: {label: 宏观经济, action: macro-load}
       news: {label: 市场新闻, action: market-news-query}
-      resources: {label: 资源池}
-      recommendations: {label: 选股与验证}
+  market/watchlist:
+    id: market-watchlist-tabs
+    default: resources
+    tabs:
+      resources: {label: 当前自选池}
+      recommendations: {label: 策略筛选}
+      pool-transfer: {label: Excel 导入导出}
   market/stock:
     id: stock-research-tabs
     default: fundamentals
@@ -60,9 +71,10 @@ tab_groups:
       relationships: {label: 关系图谱}
       events-risk: {label: 事件与风险, action: stock-risk-load}
 stock_search: {debounce_ms: 160, limit: 8}
+legacy_tabs: {预制策略: 预制模板, 策略库: 我的策略}
 pipeline_target: strategy/workshop
 report_library:
   catalog_height: 280
   sources: [[全部来源, all], [Skill报告, skill], [Alpha研究, alpha], [Agent策略, agent_strategy], [旧版模板报告, model]]
   statuses: [[全部状态, all], [完成, completed], [有缺口, partial], [运行中, running], [失败, failed], [旧模板完成, finished]]
-tabs: [Technical analysis, Financial analysis, ETF研究, 研报检索, 论文检索, 模型报告, 系统设置, 环境变量, 模型管理, MCP 服务, Skill 配置, 策略库, 预制策略, CLI 工作台, 回测, 模拟交易]
+tabs: [Technical analysis, Financial analysis, ETF研究, 研报检索, 论文检索, 模型报告, 系统设置, 环境变量, 模型管理, MCP 服务, Skill 配置, 我的策略, 预制模板, 因子监控, 因子挖掘, CLI 工作台, 回测, 模拟交易]

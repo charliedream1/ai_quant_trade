@@ -1235,6 +1235,8 @@
       "src.frontend.service.market",
       "MarketServiceMixin"
     ],
+    "resource_pool_export": ["src.frontend.service.market", "MarketServiceMixin"],
+    "watchlist_group_quotes": ["src.frontend.service.market", "MarketServiceMixin"],
     "resource_pool_to_universe": [
       "src.frontend.service.market",
       "MarketServiceMixin"
@@ -1284,6 +1286,7 @@
       "MarketServiceMixin"
     ],
     "stock_profile": ["src.frontend.service.stock_research", "StockResearchMixin"],
+    "stock_relationship_preview": ["src.frontend.service.stock_research", "StockResearchMixin"],
     "stock_order_book": ["src.frontend.service.stock_research", "StockResearchMixin"],
     "market_index_trend": ["src.frontend.service.market_quotes", "MarketQuotesMixin"],
     "stock_disclosures": ["src.frontend.service.stock_research", "StockResearchMixin"],

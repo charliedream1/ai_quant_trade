@@ -1,5 +1,6 @@
 """One access boundary around REST, Gradio, static data and WebSocket mounts."""
 
+import base64
 import hashlib
 import hmac
 import html
@@ -8,6 +9,7 @@ import os
 import re
 import time
 from collections import deque
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from starlette.datastructures import Headers
@@ -17,6 +19,9 @@ from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from src.core.env_file import resolve_env_value
 from src.core.security_config import security_config
+
+LOGIN_STYLE = Path(__file__).with_name("login.css").read_text(encoding="utf-8").strip()
+LOGIN_STYLE_HASH = base64.b64encode(hashlib.sha256(LOGIN_STYLE.encode()).digest()).decode()
 
 
 def access_options(settings) -> dict:
@@ -106,9 +111,13 @@ class AccessControl:
         if path == self.options["health_path"] and scope["type"] == "http":
             await JSONResponse({"status": "ok"})(scope, receive, send)
             return
-        if scope["type"] == "http" and path == self.options["login_path"] and self.options["mode"] == "token":
-            await self._login(scope, receive, send)
-            return
+        if scope["type"] == "http" and path == self.options["login_path"]:
+            if self.options["mode"] == "token":
+                await self._login(scope, receive, send)
+                return
+            if scope["method"] == "GET" and self._authorized(scope, headers):
+                await self._form()(scope, receive, send)
+                return
         if not self._authorized(scope, headers):
             await self._deny(scope, receive, send, 401)
             return
@@ -158,43 +167,74 @@ class AccessControl:
         if scope["type"] == "websocket":
             await send({"type": "websocket.close", "code": 1008})
             return
+        headers = Headers(scope=scope)
+        path = scope.get("path", "")
+        is_document = headers.get("sec-fetch-dest", "document") == "document"
+        if (
+            status == 401
+            and self.options["mode"] == "token"
+            and scope.get("method") == "GET"
+            and (path == "/" or path == "/app" or path.startswith("/app/"))
+            and is_document
+            and "text/html" in headers.get("accept", "")
+        ):
+            await RedirectResponse(self.options["login_path"], status_code=303)(scope, receive, send)
+            return
         message = security_config()["messages"]["unauthorized" if status == 401 else "forbidden"]
         response = (
             self._form(status)
-            if status == 401 and "text/html" in Headers(scope=scope).get("accept", "")
+            if status == 401
+            and self.options["mode"] == "token"
+            and is_document
+            and "text/html" in headers.get("accept", "")
             else JSONResponse({"code": status, "message": message, "data": None}, status_code=status)
         )
         await response(scope, receive, send)
 
     def _form(self, status=200):
         ui = security_config()["ui"]
+        title = html.escape(ui["title"])
+        submit = html.escape(ui["submit"])
+        if self.options["mode"] == "token":
+            description = ui["description"]
+            notice = f'<p role="alert">{html.escape(ui["login_error"])}</p>' if status == 401 else ""
+            action = html.escape(self.options["login_path"], quote=True)
+            controls = (
+                f'{notice}<form method="post" action="{action}"><label for="token">{html.escape(ui["token"])}</label>'
+                f'<input type="password" id="token" name="token" autocomplete="current-password" required>'
+                f'<button type="submit">{submit}</button></form>'
+            )
+        else:
+            description = ui["local_description"]
+            controls = f'<a class="action" href="/app/">{submit}</a>'
         text = (
-            "<!doctype html><html lang='zh-CN'><meta charset='utf-8'><title>"
-            + html.escape(ui["title"])
-            + "</title><body><h1>"
-            + html.escape(ui["title"])
-            + "</h1><p>"
-            + html.escape(ui["description"])
-            + "</p><form method='post' action='"
-            + self.options["login_path"]
-            + "'><label>"
-            + html.escape(ui["token"])
-            + "<input type='password' name='token' autocomplete='current-password'></label><button>"
-            + html.escape(ui["submit"])
-            + "</button></form></body></html>"
+            '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            f"<title>{title}</title><style>{LOGIN_STYLE}</style></head>"
+            f"<body><main><h1>{title}</h1><p>{html.escape(description)}</p>{controls}</main></body></html>"
         )
         return HTMLResponse(
             text,
             status_code=status,
             headers={
                 "Cache-Control": "no-store",
-                "Content-Security-Policy": "default-src 'none'; form-action 'self'; frame-ancestors 'none'",
+                "Content-Security-Policy": f"default-src 'none'; style-src 'sha256-{LOGIN_STYLE_HASH}'; form-action 'self'; frame-ancestors 'none'",
             },
         )
 
     async def _login(self, scope, receive, send):
         if scope["method"] == "GET":
-            await self._form()(scope, receive, send)
+            response = (
+                RedirectResponse("/app/", status_code=303)
+                if self._authorized(scope, Headers(scope=scope))
+                else self._form()
+            )
+            await response(scope, receive, send)
+            return
+        if scope["method"] != "POST":
+            await JSONResponse(
+                {"code": 405, "message": "Method not allowed"}, status_code=405, headers={"Allow": "GET, POST"}
+            )(scope, receive, send)
             return
         peer = (scope.get("client") or ("", 0))[0]
         if peer not in self.attempts and len(self.attempts) >= self.options["max_attempt_peers"]:

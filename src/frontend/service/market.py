@@ -316,6 +316,9 @@ class MarketServiceMixin(StockResearchMixin, MarketQuotesMixin):
         rows = ResourcePoolService().list_items(value)
         return to_frame(rows, RESOURCE_POOL_ITEM_COLUMNS)
 
+    def resource_pool_export(self, pool_id):
+        return ResourcePoolService().export(require_id(pool_id, "资源池 ID"))
+
     def create_resource_pool(self, name: str, description: str) -> tuple[str, pd.DataFrame, pd.DataFrame]:
         service = ResourcePoolService()
         pool = service.create_pool(name, description, "manual")
@@ -415,6 +418,9 @@ class MarketServiceMixin(StockResearchMixin, MarketQuotesMixin):
             self.watchlist_groups(),
             to_frame(service.watchlist_quotes(value), WATCHLIST_COLUMNS),
         )
+
+    def watchlist_group_quotes(self, group_id):
+        return to_frame(QuoteService().watchlist_quotes(require_id(group_id, "分组 ID")), WATCHLIST_COLUMNS)
 
     def news(
         self,

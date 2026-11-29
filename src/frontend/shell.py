@@ -376,8 +376,9 @@ _SHELL_JS_TEMPLATE = r"""
 () => {
   const modules = __MODULES__;
   const routing = __ROUTING__;
-  const resolveTarget = (module, view = "") => {
-    const row = routing.aliases.find((item) => item.module === module && item.view === (view || ""));
+  const resolveTarget = (module, view = "", tab = "") => {
+    const row = routing.aliases.find((item) => item.module === module && item.view === (view || "")
+      && (!item.from_tab || item.from_tab === tab));
     return row ? {module: row.target, view: row.target_view, tab: row.tab || ""} : {module, view: view || "", tab: ""};
   };
   const cacheLimit = __CACHE_LIMIT__;
@@ -407,7 +408,8 @@ _SHELL_JS_TEMPLATE = r"""
     const initialUrl = new URL(window.location.href);
     const readMarket = (value) => ["cn", "hk", "us"].includes(String(value).toLowerCase()) ? String(value).toLowerCase() : "";
     let currentMarket = readMarket(initialUrl.searchParams.get("market")) || readMarket(localStorage.getItem(marketStorageKey)) || "cn";
-    const initial = resolveTarget(initialUrl.searchParams.get("module") || modules[0]?.key, initialUrl.searchParams.get("view"));
+    const initial = resolveTarget(initialUrl.searchParams.get("module") || modules[0]?.key,
+      initialUrl.searchParams.get("view"), initialUrl.searchParams.get("tab"));
     const initialKey = initial.module;
     const initialView = initial.view;
     const validContext = (key, value) => routing.context_values?.[key]
@@ -419,9 +421,9 @@ _SHELL_JS_TEMPLATE = r"""
     const targetState = (module, view) => targets.get(targetKey(module, view)) || {context: {}, tab: "", pipeline_version: "", nonce: `plain:${module}/${view}`};
     const validTab = (key, tab) => {
       const group = routing.tab_groups[key];
-      const name = group?.aliases?.[tab] || tab;
+      const name = group?.aliases?.[tab] || routing.legacy_tabs?.[tab] || tab;
       if (group) return Object.hasOwn(group.tabs, name) ? name : group.default;
-      return routing.tabs.includes(tab) ? tab : "";
+      return routing.tabs.includes(name) ? name : "";
     };
     const scopedView = (module, view) => {
       const key = targetKey(module, view);
@@ -446,7 +448,8 @@ _SHELL_JS_TEMPLATE = r"""
     let activeKey = "";
     let activeView = "";
     let requestedReportRevision = 0;
-    const pageOwner = crypto.randomUUID().replaceAll("-", "");
+    const pageOwner = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte =>
+      byte.toString(16).padStart(2, "0")).join("");
     let pageRevision = 0;
     const lifetimeUrl = "__LIFETIME_URL__";
     const lifetime = (action, scope) => fetch(lifetimeUrl, {
@@ -547,6 +550,12 @@ _SHELL_JS_TEMPLATE = r"""
       frame.src = moduleUrl(item);
       frame.addEventListener("load", () => {
         if (activeKey === item.key) {
+          if (new URL(frame.src).pathname.replace(/\/$/, "") === appBase.replace(/\/$/, "")) {
+            advancePage(item.key, scopedView(item.key, activeView), true);
+            delete frame.dataset.routesReady;
+            frame.src = moduleUrl(item);
+            return;
+          }
           frame.contentWindow.postMessage({ type: "aiquant:theme", theme: currentTheme }, window.location.origin);
           postView(frame, item);
         }
@@ -813,7 +822,7 @@ _SHELL_JS_TEMPLATE = r"""
       }
       if (event.data?.type === "aiquant:navigate") {
         if (sender.dataset.moduleKey !== activeKey) return;
-        const destination = resolveTarget(event.data.module, event.data.view);
+        const destination = resolveTarget(event.data.module, event.data.view, event.data.tab);
         if (!known.has(destination.module)) return;
         if (destination.module === "market") applyMarket(readMarket(event.data.market));
         const requested = String(destination.view || "");
@@ -826,7 +835,8 @@ _SHELL_JS_TEMPLATE = r"""
     });
     window.addEventListener("popstate", () => {
       const url = new URL(window.location.href);
-      const destination = resolveTarget(url.searchParams.get("module") || modules[0]?.key, url.searchParams.get("view"));
+      const destination = resolveTarget(url.searchParams.get("module") || modules[0]?.key,
+        url.searchParams.get("view"), url.searchParams.get("tab"));
       applyMarket(readMarket(url.searchParams.get("market")));
       const key = destination.module;
       const view = destination.view;
@@ -920,6 +930,19 @@ def _theme_button() -> str:
 
 def shell_html(theme_mode: str = "light") -> str:
     """Return the persistent shell markup with a flat global module rail."""
+    from src.api.security import access_options
+    from src.core.security_config import security_config
+
+    access = access_options(get_settings())
+    access_ui = security_config()["ui"]
+    login_path = escape(access["login_path"], quote=True)
+    logout_path = escape(access["logout_path"], quote=True)
+    access_action = (
+        f'<form method="post" action="{logout_path}"><button type="submit" class="workspace-icon-button">'
+        f"{escape(access_ui['logout'])}</button></form>"
+        if access["mode"] == "token"
+        else f'<a href="{login_path}" class="workspace-icon-button">{escape(access_ui["login"])}</a>'
+    )
     navigation_items: list[str] = []
     for module in MODULES:
         button = (
@@ -969,7 +992,7 @@ def shell_html(theme_mode: str = "light") -> str:
         "<button id='app-market-hk' type='button' data-workspace-market='hk'>港股</button>"
         "<button id='app-market-us' type='button' data-workspace-market='us'>美股</button></div>"
         "<button type='button' id='workspace-page-report' class='workspace-page-report' hidden>AI 分析</button>"
-        f"{language}{_theme_button()}{refresh}{standalone}</div></header>"
+        f"{language}{_theme_button()}{refresh}{standalone}{access_action}</div></header>"
         "<div class='workspace-body'><aside id='workspace-sidebar' class='workspace-sidebar'>"
         f"<div class='workspace-sidebar-tools'>{sidebar_toggle}</div>"
         f"<nav class='workspace-nav' aria-label='主功能导航'>{navigation}</nav></aside>"

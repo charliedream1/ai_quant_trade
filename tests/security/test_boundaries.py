@@ -37,10 +37,20 @@ def test_localhost_and_token_access_modes(monkeypatch):
     app.add_middleware(AccessControl, options=options)
     with TestClient(app) as client:
         assert client.get("/private").status_code == 401
+        browser = {"Accept": "text/html", "Sec-Fetch-Dest": "document"}
+        redirect = client.get("/app/", headers=browser, follow_redirects=False)
+        assert redirect.status_code == 303 and redirect.headers["location"] == "/access/login"
+        form = client.get("/access/login", headers=browser)
+        assert form.status_code == 200 and 'type="password"' in form.text
+        assert token not in form.text and form.headers["cache-control"] == "no-store"
+        invalid = client.post("/access/login", data={"token": "incorrect"}, headers=browser)
+        assert invalid.status_code == 401 and 'role="alert"' in invalid.text
         assert client.get("/private", headers={"Authorization": "Bearer " + token}).status_code == 200
         assert client.post("/access/login", data={"token": token}, follow_redirects=False).status_code == 303
         assert client.get("/private").status_code == 200
         assert client.get("/private", headers={"Host": "attacker.invalid"}).status_code == 403
+        assert client.post("/access/logout", follow_redirects=False).status_code == 303
+        assert client.get("/private").status_code == 401
 
 
 def test_mcp_configuration_redacts_credentials_and_preserves_usage(client):

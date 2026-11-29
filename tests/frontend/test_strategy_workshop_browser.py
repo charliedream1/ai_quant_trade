@@ -75,14 +75,7 @@ def test_workshop_opens_canvas_and_groups_actions(cli_command, tmp_path):
             browser.close()
 
 
-def test_workshop_execution_opens_results_and_history(cli_command, monkeypatch):
-    from src.core.config import get_settings
-    from src.engine.composition import data
-    from src.strategy.composition import model_artifacts
-
-    # Keep archived inputs in the isolated fixture workspace.
-    monkeypatch.setattr(data, "PROJECT_ROOT", get_settings().data_dir.parent)
-    monkeypatch.setattr(model_artifacts, "PROJECT_ROOT", get_settings().data_dir.parent)
+def test_workshop_execution_opens_results_and_history(cli_command):
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True)
         try:
@@ -108,3 +101,20 @@ def test_workshop_execution_opens_results_and_history(cli_command, monkeypatch):
             expect(run_id).to_have_value(identifier)
         finally:
             browser.close()
+
+
+def test_workshop_recovers_from_shell_url_in_frame(cli_command, tmp_path):
+    with sync_playwright() as playwright, playwright.chromium.launch() as browser:
+        page = browser.new_page(viewport={"width": 1440, "height": 1000})
+        url = cli_command.base_url + "/app/?module=strategy&view=workshop"
+        page.goto(url, wait_until="domcontentloaded")
+        active = page.locator("iframe.workspace-frame.active")
+        frame = active.content_frame
+        expect(frame.locator(".strategy-graph-app")).to_be_visible(timeout=90000)
+        active.evaluate("(element, url) => element.src = url", url)
+        page.wait_for_function(
+            "document.querySelector('iframe.workspace-frame.active')?.contentDocument?.location.pathname === '/app/strategy/'"
+        )
+        expect(frame.locator(".strategy-graph-app")).to_be_visible(timeout=90000)
+        expect(frame.locator("#quant-workspace-shell")).to_have_count(0)
+        page.screenshot(path=str(tmp_path / "workshop-recovered.png"))

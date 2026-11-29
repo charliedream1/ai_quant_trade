@@ -191,6 +191,29 @@ WorkBuddy 已返回报告内容: WorkBuddy returned report content
 默认模型可用性取决于 CLI 的安装和登录状态。: The default model depends on the CLI installation and sign-in.
 生成 HTML 报告: Generate HTML report
 AI 分析: Analyze with AI
+自选池与选股: Watchlists and Screening
+当前自选池: Current Watchlists
+策略筛选: Strategy Screening
+Excel 导入导出: Excel Import and Export
+导出当前资源池 Excel: Export selected pool to Excel
+财报披露记录: Disclosure records
+新闻时间范围: News date range
+自定义开始日期: Custom start date
+自定义结束日期: Custom end date
+快速证据: Quick evidence
+查看直接关系: Show direct relationships
+训练模型: Model training
+信号回测: Signal backtest
+开始训练: Start training
+运行回测: Run backtest
+退出登录: Sign out
+实验市场: Experiment market
+实验股票池: Experiment universe
+应用数据集: Apply dataset
+运行市场: Run market
+运行股票池: Run universe
+评估阶段: Evaluation segment
+训练、验证与测试区间: Train, validation, and test ranges
 市场分析: Market Analysis
 行情与板块: Quotes and Sectors
 市场新闻: Market News

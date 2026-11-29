@@ -10,16 +10,20 @@ import shutil
 import subprocess
 import time
 from pathlib import Path
+from threading import Thread
 from typing import Any
 
 import yaml
 
 from src.core.logger import get_logger
-from src.core.paths import PROJECT_ROOT
+from src.core.paths import PROJECT_ROOT, SOURCE_ROOT
+from src.core.process_control import stop_process_tree
 from src.core.process_env import process_environment
 from src.core.repository import Repository, json_loads
+from src.core.task_control import TaskEvent, lease_alive
 from src.core.timeutil import utc_now_iso
 from src.engine.backtest.engines import qlib_diagnostic
+from src.engine.research.qlib_signal import interpreter, signal_status
 
 USER_CONFIG_PATH = PROJECT_ROOT / "egs/config/models/qlib.yaml"
 EXAMPLE_CONFIG_PATH = PROJECT_ROOT / "egs" / "config" / "models" / "qlib.example.yaml"
@@ -28,6 +32,7 @@ DEFAULT_RUN_TYPE = "workflow"
 RUN_TYPES = {"workflow", "backtest", "factor"}
 READY_STATUS = "planned"
 RUNNING_STATUS = "running"
+QLIB_TASK = "qlib_lab"
 FINISHED_STATUS = "finished"
 FAILED_STATUS = "failed"
 BLOCKED_STATUS = "blocked"
@@ -83,10 +88,10 @@ class QlibWorkflowService:
 
     def status(self) -> dict[str, Any]:
         config = self.config()
-        diagnostic = qlib_diagnostic().to_dict()
+        diagnostic = _diagnostic()
         workflow_path = str(config.get("workflow_path") or "")
         provider_uri = str(config.get("provider_uri") or "")
-        blocker = _execution_blocker(diagnostic, workflow_path, provider_uri, str(config.get("qrun_path") or ""))
+        blocker = _execution_blocker(diagnostic, workflow_path, provider_uri, _runner(config.get("qrun_path")))
         ready = not blocker
         return {
             "ready": ready,
@@ -104,10 +109,10 @@ class QlibWorkflowService:
             raise ValueError("Qlib 配置必须是 YAML 对象")
         return payload
 
-    def create_run(self, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    def create_run(self, payload: dict[str, Any] | None = None, *, background: bool = False) -> dict[str, Any]:
         payload = payload or {}
         config = self.config()
-        diagnostic = qlib_diagnostic().to_dict()
+        diagnostic = _diagnostic()
         run_type = _normalize_run_type(payload.get("run_type"))
         workflow_path = str(payload.get("workflow_path") or config.get("workflow_path") or "").strip()
         provider_uri = str(payload.get("provider_uri") or config.get("provider_uri") or "").strip()
@@ -119,10 +124,9 @@ class QlibWorkflowService:
         for artifact_key in ARTIFACT_PARAM_KEYS:
             if config.get(artifact_key):
                 params.setdefault(artifact_key, config.get(artifact_key))
-        if config.get("qrun_path"):
-            params.setdefault("qrun_path", config.get("qrun_path"))
+        params["qrun_path"] = _runner(config.get("qrun_path"), prefer_isolated=background)
         timeout_seconds = _normalize_timeout(payload.get("timeout_seconds"), config)
-        blocker = _execution_blocker(diagnostic, workflow_path, provider_uri, str(config.get("qrun_path") or ""))
+        blocker = _execution_blocker(diagnostic, workflow_path, provider_uri, params["qrun_path"])
         status = BLOCKED_STATUS if blocker else RUNNING_STATUS
         now = utc_now_iso()
         run = self.repo.insert(
@@ -153,7 +157,32 @@ class QlibWorkflowService:
                 "finished_at": None,
             },
         )
-        if not blocker:
+        if not blocker and background:
+            try:
+                task = TaskEvent(QLIB_TASK, run["id"], self.repo, limit=2)
+            except ValueError as exc:
+                return self._public_run(
+                    self.repo.update(
+                        "qlib_runs",
+                        run["id"],
+                        {
+                            "status": BLOCKED_STATUS,
+                            "error_msg": str(exc),
+                            "finished_at": utc_now_iso(),
+                        },
+                    )
+                )
+
+            def execute():
+                try:
+                    self._execute_registered_run(
+                        int(run["id"]), workflow_path, provider_uri, params, timeout_seconds, diagnostic, task
+                    )
+                finally:
+                    task.close()
+
+            Thread(target=execute, daemon=True, name=QLIB_TASK).start()
+        elif not blocker:
             run = self._execute_registered_run(
                 int(run["id"]),
                 workflow_path=workflow_path,
@@ -179,6 +208,7 @@ class QlibWorkflowService:
         params: dict[str, Any],
         timeout_seconds: int,
         diagnostic: dict[str, str],
+        task=None,
     ) -> dict[str, Any]:
         started = time.monotonic()
         qrun_path = str(params.get("qrun_path") or os.environ.get("ALL_IN_ONE_QLIB_QRUN") or "").strip()
@@ -198,25 +228,36 @@ class QlibWorkflowService:
 
         workflow_file = _resolve_project_path(workflow_path)
         command = [qrun_path, str(workflow_file)]
+        if task:
+            command = [
+                str(interpreter()),
+                "-B",
+                str(SOURCE_ROOT / "src/engine/research/qlib_lab_worker.py"),
+                str(workflow_file),
+                str(params["experiment_name"]),
+            ]
         env = process_environment("model")
         env["PYTHONIOENCODING"] = "utf-8"
+        existing_pythonpath = env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = os.pathsep.join(filter(None, (str(PROJECT_ROOT), existing_pythonpath)))
         env["QLIB_PROVIDER_URI"] = provider_uri
         env["QLIB_EXPERIMENT_NAME"] = str(params.get("experiment_name") or "")
-        self.log.info(
-            "qlib qrun started | run_id={} command={} provider_uri={}",
-            run_id,
-            command,
-            provider_uri,
-        )
+        if task:
+            env["MLFLOW_ALLOW_FILE_STORE"] = "true"
+        self.log.info("qlib qrun started | run_id={}", run_id)
         try:
-            completed = subprocess.run(
-                command,
-                cwd=str(PROJECT_ROOT),
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=timeout_seconds,
-                check=False,
+            completed = (
+                _run_guided(command, workflow_file.parent, env, timeout_seconds, task)
+                if task
+                else subprocess.run(
+                    command,
+                    cwd=str(PROJECT_ROOT),
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=timeout_seconds,
+                    check=False,
+                )
             )
             execution = {
                 "command": command,
@@ -225,6 +266,18 @@ class QlibWorkflowService:
                 "stdout_tail": _tail_output(completed.stdout),
                 "stderr_tail": _tail_output(completed.stderr),
             }
+            if task and task.is_set():
+                return self._finish_run(
+                    run_id,
+                    status="cancelled",
+                    diagnostic=diagnostic,
+                    error_msg="已取消",
+                    registered_only=False,
+                    runner="qrun",
+                    timeout_seconds=timeout_seconds,
+                    execution=execution,
+                    params=params,
+                )
             if completed.returncode == 0:
                 self.log.info("qlib qrun finished | run_id={} duration_ms={}", run_id, execution["duration_ms"])
                 return self._finish_run(
@@ -370,7 +423,14 @@ class QlibWorkflowService:
         return result
 
     def detail(self, run_id: int) -> dict[str, Any]:
-        return self._public_run(self.repo.get("qlib_runs", run_id))
+        row = self._public_run(self.repo.get("qlib_runs", run_id))
+        if (
+            row["status"] == RUNNING_STATUS
+            and row["params"].get("guided")
+            and not lease_alive(QLIB_TASK, run_id, self.repo)
+        ):
+            row.update(status="interrupted", error_msg="实验进程已中止")
+        return row
 
     @staticmethod
     def _public_run(row: dict[str, Any]) -> dict[str, Any]:
@@ -388,6 +448,54 @@ class QlibWorkflowService:
         item["portfolio_metrics"] = metrics.get("portfolio_metrics") or {}
         item["artifact_count"] = metrics.get("artifact_count") or len(item.get("artifacts") or [])
         return item
+
+
+def _diagnostic():
+    diagnostic = qlib_diagnostic().to_dict()
+    if diagnostic["status"] == "available":
+        return diagnostic
+    isolated = signal_status()
+    return {**diagnostic, **{key: isolated[key] for key in ("status", "version", "next_step")}}
+
+
+def _runner(configured, *, prefer_isolated=True) -> str:
+    selected = str(configured or os.environ.get("ALL_IN_ONE_QLIB_QRUN") or "").strip()
+    if selected:
+        return selected
+    isolated = interpreter().with_name("qrun.exe" if os.name == "nt" else "qrun")
+    system = shutil.which("qrun")
+    if system and not prefer_isolated:
+        return system
+    return str(isolated) if isolated.is_file() else system or ""
+
+
+def _run_guided(command, directory, env, timeout, task):
+    def tail(path):
+        with path.open("rb") as stream:
+            stream.seek(max(0, path.stat().st_size - MAX_OUTPUT_CHARS * 4))
+            return stream.read().decode("utf-8", errors="replace")
+
+    stdout = directory / "stdout.log"
+    stderr = directory / "stderr.log"
+    with stdout.open("wb") as output, stderr.open("wb") as errors:
+        with subprocess.Popen(
+            command,
+            cwd=directory,
+            env=env,
+            stdout=output,
+            stderr=errors,
+            start_new_session=os.name != "nt",
+        ) as child:
+            deadline = time.monotonic() + timeout
+            while child.poll() is None:
+                if task.is_set() or time.monotonic() >= deadline:
+                    stop_process_tree(child)
+                    child.wait()
+                    if not task.is_set():
+                        raise subprocess.TimeoutExpired(command, timeout, tail(stdout), tail(stderr))
+                    break
+                time.sleep(0.25)
+    return subprocess.CompletedProcess(command, child.returncode, tail(stdout), tail(stderr))
 
 
 def _normalize_run_type(value: Any) -> str:

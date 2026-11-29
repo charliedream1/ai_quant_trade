@@ -11,6 +11,35 @@ from .home_data import number
 from .home_tables import _cell_style, home_styled_frame
 
 
+def financial_disclosures(snapshot):
+    columns = ["报告期", "公告日期", "类型", "已收录指标", "来源", "来源链接"]
+    if not snapshot or snapshot.get("kind") != "fundamentals":
+        return "读取财务数据后显示披露记录。", pd.DataFrame(columns=columns)
+    config = economics_config()
+    definitions = config["fields"]
+    rows = []
+    for period in reversed(snapshot["periods"]):
+        groups: dict[tuple[str, str], list[str]] = {}
+        for key, item in period["origins"].items():
+            if key in definitions:
+                pair = item["statement"], item.get("announcement_date") or ""
+                groups.setdefault(pair, []).append(definitions[key]["label"])
+        for (statement, announced), fields in sorted(groups.items(), key=lambda pair: pair[0][1], reverse=True):
+            source = snapshot["sources"].get(statement, {})
+            rows.append(
+                (
+                    period["report_period"],
+                    announced or "未提供",
+                    config["statements"].get(statement, {}).get("label", statement),
+                    "、".join(fields),
+                    source.get("source"),
+                    source.get("url"),
+                )
+            )
+    dates = sum(row[1] != "未提供" for row in rows)
+    return f"收录 {len(rows)} 条报表记录，其中 {dates} 条附有来源公告日期。", pd.DataFrame(rows, columns=columns)
+
+
 def _prior_period(current, periods):
     def same_period(value):
         try:

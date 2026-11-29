@@ -1,0 +1,266 @@
+# Research workspace controls
+
+The floating assistant lists enabled real HTTP model profiles. Missing model
+configuration produces a setup error; explicit market-data test mode does not
+authorize a simulated assistant answer. Native CLI choices retain their existing
+installation and authorization checks. Model keys stay in the local environment.
+
+Drag the assistant header to move it, or its bottom corner to resize it. The
+corner also accepts arrow keys. Size persists in browser storage and is bounded
+again when the viewport changes, including while the panel is closed.
+
+Knowledge Q&A separates the answer from **Sources and full citation**. Retrieval
+settings collapse independently. Select a source title to open its full chunk
+and original-file preview; large answers and references scroll separately.
+
+## Company and sector research
+
+Use **Market Research** in the sidebar to choose **Market Analysis**,
+**Stock Analysis**, or **Watchlist Pools and Screening**. The combined page
+contains **Current Watchlists**, **Strategy Screening**, and **Excel Import and
+Export**. Choose the pool above the tabs. Excel transfer applies to the active
+market. Use **Screen with this pool** to carry the selection into screening.
+Earlier links resolve to the corresponding tab.
+
+Type part of a name or code in **Stock Analysis** and choose a suggestion with
+the mouse or arrow keys and Enter. The suggestions use the selected market's
+local security catalogue. A complete code can also be entered directly. Sections
+stay visible while editing. Open **Five-level order book** above the tabs and
+select **Refresh order book** to view the published bids and asks. The panel
+shows the source, timestamp, currency, and quantity unit. Missing levels or
+quantities appear as dashes.
+
+In **Quotes and sectors**, select benchmarks and a period, then choose
+**Query benchmark trends**. A single index displays closing levels. Multiple
+indices display returns rebased to a shared start date. The panel lists its
+source and latest close. Use **Query quotes and sectors** to refresh the quote,
+history, and sector sections independently.
+
+Market News shows publisher summaries and original links when supplied. Sort
+by publication time, market importance, or publisher-reported read counts.
+Highlighted stories include the reasons for their score. With no read counts,
+the list follows publication time and the status explains the fallback. Choose
+article frequency, weighted TF-IDF, or BGE semantic extraction for keywords.
+The status identifies the method used. Open older economic and financial
+reports from the Report Library.
+
+**Stock Analysis** shares one security between **Fundamentals**, **Technical
+analysis**, **Financial analysis**, **News and disclosures**, **Relationships**,
+and **Events and risk**. Enter the company once, then load the relevant section.
+The company overview includes business details, listing date, sector, and a
+source link for covered mainland and Hong Kong listings. Financial statements
+color the difference from the same period in the prior year. The peer table
+uses a blue scale within each comparable metric. The risk view reports daily volatility, maximum drawdown over
+the available history, and the latest reported turnover. The relationships
+view contains rule-based and CLI-assisted graphs, history scoped to the
+selected security, evidence and exports.
+Company news defaults to the latest 30 calendar days. Select a preset or
+enter both dates to narrow the source's available coverage. In **Financial
+analysis**, expand **Disclosure records** after reading the statements to see
+report periods, announcement dates, covered metrics, and data sources.
+**Quick evidence** reopens direct relationships from a saved rule result.
+Open **Relationships** to choose a mode. Submit a query or start a Skill run
+to see the current worker stage and elapsed time. Use the cancel action to
+stop the run, or switch tabs, modes, or securities to release work owned by
+the previous view. A completed graph opens automatically, and saved runs remain
+available through history or export.
+The events view uses the announcement dates supplied with available mainland
+financial statements and shows the source for each date.
+Switching sections cancels unfinished transient reads. Existing fundamentals
+URLs open the financial section. Macroeconomic research remains independent.
+Financial coverage restrictions, such as unavailable HK statements, still apply.
+Set the chart period and bar count in the technical view and select
+**Analyze technical indicators**. The results show moving averages, RSI, MACD and recent volume with a
+short interpretation for each reading. A-shares can display 20- and 60-bar
+performance relative to the Shanghai Composite when both endpoint dates match.
+The price chart and related news or research publish independently when their
+respective sources finish.
+
+Use **Analyze with AI** at the top of an eligible page, select a CLI and model,
+and choose **Run AI analysis**. The panel shows progress and opens the saved
+HTML for preview and download. The quote, financial and news controls load
+their data independently.
+
+## Factor research and execution
+
+In the Qlib lab, choose a market and registered dataset. Applying the dataset
+lists its instrument pools and suggests chronological train, validation, and
+test dates from its calendar. Edit the dates before training. A portfolio
+backtest uses a completed training run and a range inside its test signals.
+
+The strategy workshop accepts a market, a named pool or manual symbols, and
+an evaluation interval. The segmented evaluation controls let you compare
+train, validation, and test intervals using the same strategy version.
+
+Open **Strategy Construction → Factor Research → Monitoring** to track known
+factors on a chosen universe. In **Mining**, select data, register a study,
+generate candidates, inspect their evidence, freeze the set, and run validation.
+The Strategy Library contains **My Strategies** and **Preset Templates**. Save
+a named copy of a template to customize it.
+
+In the graphical workshop, select a saved version and use **Backtest saved
+version** to open the run controls. Set the symbols and period, then start the
+run. The results identify the selected version. Portfolio methods such as HRP
+and minimum variance require SciPy from the models profile.
+
+## Workbench workflows
+
+Open **AI Workbench → Workflow Center → Edit and Run**. Name the recipe, add
+registered research steps, fill the fields in the step editor, and adjust their
+order with the move controls. Validate and save a version. Choose that version
+to run it. History shows step outcomes and links to each result. Cancellation
+stops remaining steps and requests cancellation of the running step.
+
+The news list and keyword strength chart use the selected filters and the same
+seven-day window. The status shows the window and the size of the bounded
+keyword sample. The chart uses TF-IDF with title, source and recency weighting.
+The factor progress pane scrolls within a fixed height.
+
+Stock recommendations open on the candidate list. **Candidate comparison**
+compares factors and configurations. **Backtesting** uses the current
+recommendation results and displays performance, attribution and trades.
+
+Set the board, ranking, and row count, then select **Load quotes and sectors**.
+The index and sector results update independently.
+The homepage **Sector performance overview** shows the count, source and time of
+the returned observations. Partial coverage is not fake data, but it also does
+not establish full-market breadth. Configured development data remains labelled.
+
+The **Market Sentiment Radar** shows three readings: intraday index momentum,
+sector breadth and sector consistency. A zero has a numeric label. Sector
+readings require a complete provider-reported universe, and the ranking card
+can still show a partial list. A flat sector counts in the breadth denominator.
+Use the market controls to select coverage and the language control to switch
+the interface independently.
+
+Sector tables use market-specific gain and loss colors, with one zero-centered
+scale per signed metric and a separate magnitude scale for traded amount.
+The macro table colors changes from the previous observation within unit groups.
+The Overview also shows scheduled Chinese releases in Beijing time and links to
+the official calendar when the included schedule is exhausted.
+
+## News and notifications
+
+News geography and topic are independent filters. A cross-border item can affect
+several markets. Only items matching an explicit transmission channel enter the
+default list: monetary/fiscal policy, regulation/trade, supply/energy or material
+market/company events. Ordinary unrelated politics and entertainment are excluded.
+Unknown locations and source times stay unknown. Each item includes inclusion
+reasons and affected asset tags; these rules are not price predictions or a claim
+that every relevant original has been found. Original news records are retained.
+Policy and word lists live in `egs/config/data/market_news.yaml`.
+
+Overview presents up to 16 distinct headlines from the latest seven calendar
+days, grouped by geography and subject. Expand a headline summary or open
+the News Center for filtering. News Center keywords use the selected
+market, geography, subject and current calendar day in Asia/Shanghai.
+The API also accepts `scope=week`, `month` or `all`. Unknown publication times
+remain available in unbounded news listings. Time-bounded results use verified
+source times.
+
+Overview offers **Tokenization and TF-IDF** and **Lightweight BERT extraction**.
+The default combines Jieba, the finance dictionary, TF-IDF, headline weight,
+distinct stories, source diversity and freshness. Keyword chips carry their
+supporting headline. Topic rows group related stories and show a representative
+headline and count. The dictionary and ranking policy live in
+`egs/config/data/news_topics.yaml`.
+
+### Optional BGE phrase extraction
+
+Choose the BERT mode to use a local quantized CPU model or an OpenAI-compatible
+embedding endpoint. The model compares phrases with a bounded set of headline
+embeddings and reduces duplication among the selected phrases. The interface
+displays the effective method and uses the lexical result if BGE is unavailable.
+
+For local inference, install the `news-bge` extra with `uv sync --locked --extra news-bge`
+or install `egs/requirements/news-bge.lock.txt` with pip in the intended environment.
+Run the setup module from a source checkout or use the installed console command
+`aiquant-news-bge`.
+
+```text
+python -m src.engine.market.news_bge_install --target ./data/news_models/bge-small-zh-v1.5
+```
+
+The command previews the fixed repository revision, download size and target.
+Type `y` when you approve. For automation, pass `--confirm-download` after the
+operator has approved the download. The installer verifies the pinned ONNX and
+tokenizer files, runs a CPU embedding probe and publishes the model directory.
+It then selects local mode in the current workspace's `.env`. Use
+`--download-only` to keep the existing ranking settings. The default download
+is about 24.45 MB. The model comes from the pinned
+[Xenova ONNX conversion](https://huggingface.co/Xenova/bge-small-zh-v1.5/tree/75c43b069aac4d136ba6bc1122f995fedcfd2781).
+
+An existing trusted ONNX model directory needs `tokenizer.json` and either
+`onnx/model_quantized.onnx` or `model.onnx`. Configure the mode and directory
+in the workspace's private `.env`. For a remote service, supply the base URL
+through the same file and store the API key there. Refresh Overview after
+changing the configuration.
+
+| Setting | Use |
+| --- | --- |
+| `ALL_IN_ONE_NEWS_BGE_MODE` | `auto` detects a local model, `local` requires the configured directory, `remote` connects to an endpoint and `off` uses lexical ranking |
+| `ALL_IN_ONE_NEWS_BGE_DIRECTORY` | Path to the local ONNX model directory |
+| `ALL_IN_ONE_NEWS_BGE_URL` | OpenAI-compatible API base URL including `/v1` when required by the service |
+| `ALL_IN_ONE_NEWS_BGE_API_KEY` | Optional endpoint bearer key |
+| `ALL_IN_ONE_NEWS_BGE_MODEL` | Model identifier reported by the remote service |
+
+Remote authorization uses a bearer header and requires HTTPS for non-loopback
+endpoints. An administrator should use an endpoint approved to receive public
+headlines. Provider errors are shown as a fallback state without credential or
+URL details in the interface.
+
+The inbox defaults to **today in Asia/Shanghai**. Choose a date or **View history**
+to inspect earlier records. The badge and mark-as-read action use the displayed
+scope. Dates use original occurrence time, not the time an old task was imported.
+Repeated successes collapse into an expandable group. History is not replayed as
+toasts; unresolved critical events retain a compact carryover summary. Reading
+or dismissing a card never changes the business source or deletes its history.
+
+## Operation logs
+
+The floating assistant can use [active-page context](floating_assistant_context.md)
+for model, CLI and knowledge questions. Preview the scope and evidence or turn it
+off before sending; stale or unavailable data is explicitly excluded.
+
+INFO logs identify page selection, explicit actions, queued/started reads,
+meaningful source stages, cancellation and completion. They include operation
+identifiers and elapsed times without prompts or uploaded contents. Heartbeats,
+polling and repeated automatic callbacks stay at DEBUG. Progress reports stages,
+not invented percentages. Model requests can consume time before returning a
+response; changing pages cancels eligible page-owned work as described in
+[navigation cancellation](page_navigation.md).
+
+Interaction limits and copy are configured in `egs/config/ui/research_workspace.yaml`;
+daily inbox configuration remains in `egs/config/ui/notifications.yaml`.
+
+## Loading performance
+
+Homepage operations use a small service facade. Domain exports and feature renderers
+load on demand, one lightweight worker warms initially, and independent account,
+market and news callbacks no longer queue behind each other. Raw observations
+share a runtime-scoped JSON cache; stored source times remain unchanged. Worker
+logs distinguish assignment, readiness and business stages. Cached navigation and
+first data completion are separate timings; real source gates and network delays
+still apply. A hard cancellation may require a replacement worker on the next action.
+
+## Sections appear as they become ready
+
+Suitable research views also offer explicit [CLI + Skill analysis](page_skill_analysis.md)
+with frozen page evidence, process events, cancellation and saved HTML reports.
+Overview serves account and market observations through the floating assistant.
+
+The active page and its controls appear first. The homepage loads account,
+market, local-task, headlines and keyword sections independently. Stored NAV
+can appear before live holdings valuation, and index or sector results appear
+while the other request is pending. Board refreshes can reuse a short-lived
+provider observation. The page keeps its eight account metrics and six plots.
+
+Pending tables can show stages such as fetching data and building charts. A
+failed section offers retry while completed content remains visible. Switching
+pages cancels unfinished work. Financial tables and charts use one saved
+snapshot per selection.
+
+The application uses cumulative streamed updates for eligible read callbacks.
+Ordinary service/API return values and independent accepted-job lifecycles remain
+compatible. Writes retain their atomic behavior, and single-result forms/readers
+keep their existing independent request boundaries.

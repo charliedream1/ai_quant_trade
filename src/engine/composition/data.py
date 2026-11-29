@@ -7,14 +7,17 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from src.core.config import PROJECT_ROOT, get_settings
+from src.core.config import get_settings
 from src.core.timeutil import utc_now_iso
 from src.data import DataSourceManager
 from src.data.backtest_history import load_history
+from src.data.etf import ETFUniverseService
 from src.engine.backtest.engines import _mock_events_in_range
 from src.engine.market.resource_pool import ResourcePoolService
 from src.strategy.composition.config import config, fail
 from src.strategy.composition.validation import digest
+from src.strategy.research_data.config import policy_digest
+from src.strategy.research_data.validation import validate_bundle
 
 
 def plan_symbols(plan: dict[str, Any]) -> list[str]:
@@ -27,9 +30,17 @@ def plan_symbols(plan: dict[str, Any]) -> list[str]:
 def load_snapshot(payload: dict[str, Any], plan: dict[str, Any], emit, data: Any = None) -> dict[str, Any]:
     cfg = config()
     archive_id = payload.get("snapshot_id")
-    root = (get_settings().data_dir / "pipeline_snapshots").resolve()
-    if not root.is_relative_to(PROJECT_ROOT.resolve()):
-        raise fail("invalid", "snapshot root")
+    data_root = get_settings().data_dir.resolve()
+    root = (data_root / "pipeline_snapshots").resolve()
+    if not root.is_relative_to(data_root):
+        raise fail("invalid", "snapshot directory escapes configured data storage")
+
+    def snapshot_path(name):
+        path = (root / name).resolve()
+        if not path.is_relative_to(root):
+            raise fail("invalid", "snapshot file escapes its archive")
+        return path
+
     if archive_id:
         if (
             not isinstance(archive_id, str)
@@ -37,21 +48,37 @@ def load_snapshot(payload: dict[str, Any], plan: dict[str, Any], emit, data: Any
             or any(c not in "0123456789abcdef" for c in archive_id)
         ):
             raise fail("invalid", "snapshot id")
-        path = root / (archive_id[:24] + ".json")
+        path = snapshot_path(archive_id[:24] + ".json")
         snapshot = json.loads(path.read_text(encoding="utf-8"))
         if digest(snapshot) != archive_id:
             raise fail("invalid", "snapshot digest")
+        if snapshot.get("research_contract") == 1:
+            if snapshot.get("research_policy_digest") != policy_digest():
+                raise fail(
+                    "invalid", "research timing/accounting policy changed; import a new explicit snapshot version"
+                )
+            validate_bundle({**snapshot, "price_basis": "raw"})
         if payload.get("symbols") and set(payload["symbols"]) - set(snapshot["history"]):
             raise fail("no_history", "archive does not contain the requested universe")
         emit("data", "archive", {"snapshot_id": archive_id, "source": snapshot["source"]})
         return snapshot
     provider = data or DataSourceManager(market=payload["market"])
+    pool = (
+        ETFUniverseService(data=provider).universe(plan["universe"]["etf_pool"])
+        if plan["universe"].get("etf_pool")
+        else {}
+    )
+    pool_rows = {str(row["symbol"]): row for row in pool.get("symbols", [])}
     symbols = payload.get("symbols") or plan_symbols(plan)
-    if payload.get("resource_pool_id"):
-        symbols = [row["symbol"] for row in ResourcePoolService(data=provider).list_items(payload["resource_pool_id"])]
+    if payload.get("resource_pool_id") and not payload.get("symbols"):
+        symbols = [
+            row["symbol"]
+            for row in ResourcePoolService(data=provider).list_items(payload["resource_pool_id"])
+            if row["market"] == payload["market"]
+        ]
     if not symbols or len(symbols) > cfg["defaults"]["max_symbols"]:
         raise fail("invalid", "symbol count")
-    pointer = root / (
+    pointer = snapshot_path(
         "last-"
         + digest({"market": payload["market"], "symbols": sorted(symbols), "source": provider.source_name})[:16]
         + ".json"
@@ -119,6 +146,14 @@ def load_snapshot(payload: dict[str, Any], plan: dict[str, Any], emit, data: Any
             item["fresh_quote"] = not quote["is_stale"]
             if quote["is_stale"]:
                 item["tradable"] = False
+        if pool_rows.get(symbol, {}).get("asset_class"):
+            item = metadata.setdefault(symbol, {"available_at": utc_now_iso(), "source": provider.source_name})
+            item.update(
+                asset_class=pool_rows[symbol]["asset_class"],
+                asset_type="etf",
+                classification_source=pool_rows[symbol].get("source_url"),
+                classification_available_at=pool.get("classification_available_at", utc_now_iso()),
+            )
         old = previous.get("metadata", {}).get(symbol)
         if (
             old
@@ -158,7 +193,7 @@ def load_snapshot(payload: dict[str, Any], plan: dict[str, Any], emit, data: Any
     }:
         emit("data", "unchanged_snapshot", {"snapshot_id": digest(previous)})
         return previous
-    (root / (key[:24] + ".json")).write_text(
+    snapshot_path(key[:24] + ".json").write_text(
         json.dumps(snapshot, ensure_ascii=False, allow_nan=False), encoding="utf-8"
     )
     pointer.write_text(json.dumps(snapshot, ensure_ascii=False, allow_nan=False), encoding="utf-8")

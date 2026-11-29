@@ -1,228 +1,103 @@
-# Research workspace controls
+# 投研工作台操作
 
-The floating assistant lists enabled real HTTP model profiles. Missing model
-configuration produces a setup error; explicit market-data test mode does not
-authorize a simulated assistant answer. Native CLI choices retain their existing
-installation and authorization checks. Model keys stay in the local environment.
+## 悬浮助手与知识问答
 
-Drag the assistant header to move it, or its bottom corner to resize it. The
-corner also accepts arrow keys. Size persists in browser storage and is bounded
-again when the viewport changes, including while the panel is closed.
+悬浮助手只列出已启用的真实模型和可用命令行工具。请在系统配置中登记模型，将凭据保存在本地环境。拖动标题可移动助手，拖动下角或用方向键可调整大小。浏览器会保存尺寸，并在窗口变化时重新限位。
 
-Knowledge Q&A separates the answer from **Sources and full citation**. Retrieval
-settings collapse independently. Select a source title to open its full chunk
-and original-file preview; large answers and references scroll separately.
+知识问答把回答和引用放在不同区域。点引用标题即可查看完整片段和原文。长回答和引用可分别滚动，检索设置也可单独收起。
 
-## Company and sector research
+## 市场与个股研究 {#company-and-sector-research}
 
-Use **Market Research** in the sidebar to choose **Market Analysis** or
-**Stock Analysis**. Each page has its own row of tabs and restores the last
-selection within the workspace. Existing links to the earlier market views open
-the corresponding tab directly.
+在「市场研究」侧栏，可打开「市场分析」「个股分析」以及「自选池与选股」。合并页分为「当前自选池」「策略筛选」「Excel 导入导出」。在页首选择资源池，导入导出采用当前市场。点击「用此资源池选股」可带入标的，旧链接会打开对应页签。
 
-In **Quotes and sectors**, select benchmarks and a period, then choose
-**Query benchmark trends**. A single index displays closing levels. Multiple
-indices display returns rebased to a shared start date. The panel lists its
-source and latest close. Use **Query** to refresh the quote,
-history, and sector sections independently.
+在「行情与板块」选择指数和区间，再点击「查询大盘走势」。单个指数显示收盘点位，多个指数从共同起点比较涨跌幅。图下标出来源和最近收盘日期。「查询行情与板块」同时刷新指数行情、走势和板块，各区域独立显示结果。
 
-Market News shows publisher summaries and original links when supplied. Sort
-by publication time, market importance, or publisher-reported read counts.
-Highlighted stories include the reasons for their score. With no read counts,
-the list follows publication time and the status explains the fallback. Choose
-article frequency, weighted TF-IDF, or BGE semantic extraction for keywords.
-The status identifies the method used. Open older economic and financial
-reports from the Report Library.
+市场新闻显示来源摘要和原文。可按发布时间、市场重要性或来源阅读量排序。高重要性新闻会高亮，评分依据列出影响渠道、时效和同类报道来源。当前数据源未提供阅读量时，页面提示并按发布时间排序。热词支持报道词频、加权 TF-IDF 和 BGE 语义提取，BGE 不可用时会显示回退方法。旧宏观与财务报告可在「报告库」打开。
 
-Type part of a name or code in **Stock Analysis** and choose a suggestion with
-the mouse or arrow keys and Enter. The suggestions use the selected market's
-local security catalogue. A complete code can also be entered directly. Sections
-stay visible while editing. Open **Five-level order book** above the tabs and
-select **Refresh order book** to view the published bids and asks. The panel
-shows the source, timestamp, currency, and quantity unit. Missing levels or
-quantities appear as dashes.
+个股分析各页签共用同一证券。「新闻与公告」默认查询最近 30 个日历日，可切换预设或填写起止日期。加载财务数据后，展开「财报披露记录」可查看报告期、公告日期、已收录指标和来源。风险页展示日波动率、区间最大回撤和最新换手率。港股财务覆盖以当前数据源为准。
 
-**Stock Analysis** shares one security between **Fundamentals**, **Technical
-analysis**, **Financial analysis**, **News and disclosures**, **Relationships**,
-and **Events and risk**. Enter the company once, then load the relevant section.
-The company overview includes business details, listing date, sector, and a
-source link for covered mainland and Hong Kong listings. Financial statements
-color the difference from the same period in the prior year. The peer table
-uses a blue scale within each comparable metric. The risk view reports daily volatility, maximum drawdown over
-the available history, and the latest reported turnover. The relationships
-view contains rule-based and CLI-assisted graphs, history scoped to the
-selected security, evidence and exports.
-Open **Relationships** to choose a mode. Submit a query or start a Skill run
-to see the current worker stage and elapsed time. Use the cancel action to
-stop the run, or switch tabs, modes, or securities to release work owned by
-the previous view. A completed graph opens automatically, and saved runs remain
-available through history or export.
-The events view uses the announcement dates supplied with available mainland
-financial statements and shows the source for each date.
-Switching sections cancels unfinished transient reads. Existing fundamentals
-URLs open the financial section. Macroeconomic research remains independent.
-Financial coverage restrictions, such as unavailable HK statements, still apply.
-Select **Analyze technical indicators** in the technical view to see
-moving averages, RSI, MACD and recent volume with a
-short interpretation for each reading. A-shares can display 20- and 60-bar
-performance relative to the Shanghai Composite when both endpoint dates match.
-The price chart and related news or research publish independently when their
-respective sources finish.
+输入部分名称或代码，候选会按当前市场显示。可点击候选，或用方向键和回车选中，也可以直接输入完整代码。输入时仍可切换分析页签。展开顶部「五档盘口」并点击「刷新盘口」，可查看买卖价格、数量、来源和报价时间。缺失档位或未知数量用横线表示。
 
-Use **Analyze with AI** at the top of an eligible page, select a CLI and model,
-and choose **Run AI analysis**. The panel shows progress and opens the saved
-HTML for preview and download. The quote, financial and news controls load
-their data independently.
+在「基本面」点击「读取上市公司概况」，可查看内地及港股公司的简介、主营业务、上市日期、行业和资料原文。在「财务分析」中，有符号色阶标出同一指标与上年同期的差值，同行表以蓝色深浅比较同一指标的数值。零差值和缺失值留白。
 
-The news list and keyword strength chart use the selected filters and the same
-seven-day window. The status shows the window and the size of the bounded
-keyword sample.
-The factor progress pane scrolls within a fixed height.
+在技术分析页选择 K 线周期和数量，再点击「分析技术指标」。结果给出均线、RSI、MACD 和近期成交量的简短解释。A 股与上证综指在区间端点对齐时，可比较 20 和 60 根日线的表现。价格图与新闻等区域独立加载。关系图谱支持规则与命令行两种构建方式，可按证券查看历史、证据和导出文件。
 
-Stock recommendations open on the candidate list. **Candidate comparison**
-compares factors and configurations. **Backtesting** uses the current
-recommendation results and displays performance, attribution and trades.
+在「关系图谱」选择构建方式并提交后，按钮附近会显示当前阶段及已用时间。任务可以取消，切换标的、构建方式或页签也会停止由原视图发起的任务。图谱完成后自动展示。
 
-**Industry and Concept Sectors** shows sector rankings with indices for context.
-The homepage **Sector performance overview** shows the count, source and time of
-the returned observations. Partial coverage is not fake data, but it also does
-not establish full-market breadth. Configured development data remains labelled.
+「快速证据」读取同一证券最近保存的规则图谱，展示直接关系、来源和日期。首次构建可使用规则或 CLI 模式。
 
-The **Market Sentiment Radar** shows three readings: intraday index momentum,
-sector breadth and sector consistency. A zero has a numeric label. Sector
-readings require a complete provider-reported universe, and the ranking card
-can still show a partial list. A flat sector counts in the breadth denominator.
-Use the market controls to select coverage and the language control to switch
-the interface independently.
+有「AI 分析」按钮的页面可选择命令行工具和模型。运行后可查看进度、取消任务、预览或下载 HTML 报告。行情、财务和新闻数据可各自刷新。
 
-Sector tables use market-specific gain and loss colors, with one zero-centered
-scale per signed metric and a separate magnitude scale for traded amount.
-The macro table colors changes from the previous observation within unit groups.
-The Overview also shows scheduled Chinese releases in Beijing time and links to
-the official calendar when the included schedule is exhausted.
+## 因子研究与回测 {#factor-research-and-execution}
 
-## News and notifications
+在「策略构建 → Qlib 实验」选择市场和已登记数据集，应用数据集后可从其实际股票池中选择。交易日历会填入建议的训练、验证和测试日期，可用日期选择器修改。训练完成后在「信号回测」选择训练记录，回测日期限制在该记录的测试信号区间内。
 
-News geography and topic are independent filters. A cross-border item can affect
-several markets. Only items matching an explicit transmission channel enter the
-default list: monetary/fiscal policy, regulation/trade, supply/energy or material
-market/company events. Ordinary unrelated politics and entertainment are excluded.
-Unknown locations and source times stay unknown. Each item includes inclusion
-reasons and affected asset tags; these rules are not price predictions or a claim
-that every relevant original has been found. Original news records are retained.
-Policy and word lists live in `egs/config/data/market_news.yaml`.
+图形工坊的「运行策略」可选择运行市场、资源池或手工代码，以及普通起止日期。展开「训练、验证与测试区间」可设置三段日期，并使用同一策略版本分别回测所选阶段。模型训练入口位于 Qlib 实验。
 
-Overview presents up to 16 distinct headlines from the latest seven calendar
-days, grouped by geography and subject. Expand a headline summary or open
-the News Center for filtering. News Center keywords use the selected
-market, geography, subject and current calendar day in Asia/Shanghai.
-The API also accepts `scope=week`, `month` or `all`. Unknown publication times
-remain available in unbounded news listings. Time-bounded results use verified
-source times.
+在「策略构建 → 因子研究 → 因子监控」选择股票池，跟踪已有因子。在「因子挖掘」选择数据、登记研究、生成候选、核对依据，再冻结并验证候选。因子监控日志在固定高度内滚动。
 
-Overview offers **Tokenization and TF-IDF** and **Lightweight BERT extraction**.
-The default combines Jieba, the finance dictionary, TF-IDF, headline weight,
-distinct stories, source diversity and freshness. Keyword chips carry their
-supporting headline. Topic rows group related stories and show a representative
-headline and count. The dictionary and ranking policy live in
-`egs/config/data/news_topics.yaml`.
+「策略库」包含「我的策略」和「预制模板」。把模板另存为具名策略后，可以单独调整参数。在图形工坊选中已保存版本，点击「回测已保存版本」，设置证券和日期再提交。结果会标明所用版本。层次风险平价和最小方差等组合策略需要安装模型依赖中的 SciPy。
 
-### Optional BGE phrase extraction
+选股页先展示候选。「候选对比」用于比较因子和配置。「回测」使用当前候选，输出表现、归因和成交明细。
 
-Choose the BERT mode to use a local quantized CPU model or an OpenAI-compatible
-embedding endpoint. The model compares phrases with a bounded set of headline
-embeddings and reduces duplication among the selected phrases. The interface
-displays the effective method and uses the lexical result if BGE is unavailable.
+## 工作流中心 {#workbench-workflows}
 
-For local inference, install the `news-bge` extra with `uv sync --locked --extra news-bge`
-or install `egs/requirements/news-bge.lock.txt` with pip in the intended environment.
-Run the setup module from a source checkout or use the installed console command
-`aiquant-news-bge`.
+在「AI 工作台 → 工作流中心 → 编辑与运行」填写名称，添加已登记的研究步骤，填写每步参数，再用移动按钮调整顺序。校验并保存版本后，从版本列表选择运行。历史记录显示每步结果和链接。取消会请求停止当前步骤，并阻止余下步骤启动。
+
+## 行情看板
+
+在「行情与板块」设置板块类型、榜单和数量，再点击「查询行情与板块」。指数与板块结果独立更新。首页板块表现标注返回数量、来源和时间。排名可以展示部分板块，市场广度需要数据源提供完整范围。模拟行情会标明来源。
+
+市场情绪雷达展示指数日内动量、板块广度与板块一致性。零值会显示数值。平盘板块计入广度分母。市场和界面语言可以分别切换。
+
+有正负值的行情指标使用以零为中心的色阶，成交额使用独立的量级色阶。宏观表按单位分组展示相对上一期的变化。首页内地宏观日历按北京时间显示，已收录日程用完后提供官方日历链接。
+
+## 新闻与提醒 {#news-and-notifications}
+
+新闻地区和主题可分别筛选。默认列表关注货币与财政、监管与贸易、供给与能源，以及可能影响市场或公司的重要事件。地区和发布时间缺失时显示未知。新闻保留原记录、纳入原因及受影响资产标签。筛选规则位于 `egs/config/data/market_news.yaml`。
+
+首页按地区和主题展示最近七天最多 16 条去重新闻。市场新闻和关键词图使用同一筛选条件及七天窗口，状态栏显示日期和关键词样本量。带时间范围的结果使用可核验的发布时间。API 接受 `scope=week`、`month` 或 `all`，不限制时间时可查询发布时间未知的新闻。
+
+首页支持分词与 TF-IDF、轻量 BERT 提取两种模式。默认方案使用 Jieba、金融词典、标题权重、去重、来源多样性和时效性。关键词可追溯到标题，主题组显示代表新闻及数量。配置位于 `egs/config/data/news_topics.yaml`。
+
+### 可选的 BGE 关键词提取 {#optional-bge-phrase-extraction}
+
+BERT 模式可使用本地量化 CPU 模型或 OpenAI 兼容的向量接口。模型在限定的标题样本上比较候选短语。页面标明实际提取方式，BGE 不可用时展示分词结果。
+
+运行 `uv sync --locked --extra news-bge`，或用 pip 安装 `egs/requirements/news-bge.lock.txt`。在源码目录运行以下命令，安装版也可使用 `aiquant-news-bge`。
 
 ```text
 python -m src.engine.market.news_bge_install --target ./data/news_models/bge-small-zh-v1.5
 ```
 
-The command previews the fixed repository revision, download size and target.
-Type `y` when you approve. For automation, pass `--confirm-download` after the
-operator has approved the download. The installer verifies the pinned ONNX and
-tokenizer files, runs a CPU embedding probe and publishes the model directory.
-It then selects local mode in the current workspace's `.env`. Use
-`--download-only` to keep the existing ranking settings. The default download
-is about 24.45 MB. The model comes from the pinned
-[Xenova ONNX conversion](https://huggingface.co/Xenova/bge-small-zh-v1.5/tree/75c43b069aac4d136ba6bc1122f995fedcfd2781).
+命令预览固定版本、大小和目录，确认后输入 `y`。自动化在获准后可传入 `--confirm-download`。程序会校验 ONNX 和分词文件，执行一次 CPU 向量推理，再发布模型目录并在工作区 `.env` 启用本地模式。可用 `--download-only` 仅下载，默认约 24.45 MB。 [固定版本的 ONNX 转换](https://huggingface.co/Xenova/bge-small-zh-v1.5/tree/75c43b069aac4d136ba6bc1122f995fedcfd2781)
 
-An existing trusted ONNX model directory needs `tokenizer.json` and either
-`onnx/model_quantized.onnx` or `model.onnx`. Configure the mode and directory
-in the workspace's private `.env`. For a remote service, supply the base URL
-through the same file and store the API key there. Refresh Overview after
-changing the configuration.
+已有模型目录需包含 `tokenizer.json` 和 `onnx/model_quantized.onnx` 或 `model.onnx`。配置写入工作区私有 `.env`。远端连接使用 Bearer 认证，非回环连接需要 HTTPS。修改后刷新首页。失败时页面显示备用提取方式。
 
-| Setting | Use |
+| 配置项 | 用途 |
 | --- | --- |
-| `ALL_IN_ONE_NEWS_BGE_MODE` | `auto` detects a local model, `local` requires the configured directory, `remote` connects to an endpoint and `off` uses lexical ranking |
-| `ALL_IN_ONE_NEWS_BGE_DIRECTORY` | Path to the local ONNX model directory |
-| `ALL_IN_ONE_NEWS_BGE_URL` | OpenAI-compatible API base URL including `/v1` when required by the service |
-| `ALL_IN_ONE_NEWS_BGE_API_KEY` | Optional endpoint bearer key |
-| `ALL_IN_ONE_NEWS_BGE_MODEL` | Model identifier reported by the remote service |
+| `ALL_IN_ONE_NEWS_BGE_MODE` | `auto` 自动识别本地模型，`local` 使用指定目录，`remote` 连接接口，`off` 使用分词 |
+| `ALL_IN_ONE_NEWS_BGE_DIRECTORY` | 本地 ONNX 模型目录 |
+| `ALL_IN_ONE_NEWS_BGE_URL` | 向量服务地址，服务如有要求可含 `/v1` |
+| `ALL_IN_ONE_NEWS_BGE_API_KEY` | 接口访问凭据 |
+| `ALL_IN_ONE_NEWS_BGE_MODEL` | 向量服务的模型标识 |
 
-Remote authorization uses a bearer header and requires HTTPS for non-loopback
-endpoints. An administrator should use an endpoint approved to receive public
-headlines. Provider errors are shown as a fallback state without credential or
-URL details in the interface.
+提醒中心默认显示北京时间的当天消息。可选日期或查看历史，角标与已读操作按当前范围计算。消息时间按原事件记录。重复成功可折叠，未处理的关键事件保留摘要。
 
-The inbox defaults to **today in Asia/Shanghai**. Choose a date or **View history**
-to inspect earlier records. The badge and mark-as-read action use the displayed
-scope. Dates use original occurrence time, not the time an old task was imported.
-Repeated successes collapse into an expandable group. History is not replayed as
-toasts; unresolved critical events retain a compact carryover summary. Reading
-or dismissing a card never changes the business source or deletes its history.
+## 操作日志 {#operation-logs}
 
-## Operation logs
+悬浮助手可预览页面范围和已有观测，再选择是否随问题发送。过期观测会从当前证据中排除。 [悬浮助手页面上下文](floating_assistant_context.md)
 
-The floating assistant can use [active-page context](floating_assistant_context.md)
-for model, CLI and knowledge questions. Preview the scope and evidence or turn it
-off before sending; stale or unavailable data is explicitly excluded.
+INFO 日志记录页面切换、显式操作、排队、数据来源进度、取消及完成，带操作编号和耗时。心跳、轮询和重复自动回调放在 DEBUG。进度按实际阶段显示。切换页面会取消适用的页面任务。 [页面切换与任务取消](page_navigation.md)
 
-INFO logs identify page selection, explicit actions, queued/started reads,
-meaningful source stages, cancellation and completion. They include operation
-identifiers and elapsed times without prompts or uploaded contents. Heartbeats,
-polling and repeated automatic callbacks stay at DEBUG. Progress reports stages,
-not invented percentages. Model requests can consume time before returning a
-response; changing pages cancels eligible page-owned work as described in
-[navigation cancellation](page_navigation.md).
+交互配置位于 `egs/config/ui/research_workspace.yaml`，提醒配置位于 `egs/config/ui/notifications.yaml`。
 
-Interaction limits and copy are configured in `egs/config/ui/research_workspace.yaml`;
-daily inbox configuration remains in `egs/config/ui/notifications.yaml`.
+## 加载速度 {#loading-performance}
 
-## Loading performance
+系统按需加载业务模块，先预热一个轻量工作进程。账户、行情和新闻可分别更新。共享的 JSON 缓存保留来源时间。日志区分进程分配、准备和执行。缓存下的切页速度和数据首批完成时间分别测量。停止工作进程后，新操作可调度替代进程。
 
-Homepage operations use a small service facade. Domain exports and feature renderers
-load on demand, one lightweight worker warms initially, and independent account,
-market and news callbacks no longer queue behind each other. Raw observations
-share a runtime-scoped JSON cache; stored source times remain unchanged. Worker
-logs distinguish assignment, readiness and business stages. Cached navigation and
-first data completion are separate timings; real source gates and network delays
-still apply. A hard cancellation may require a replacement worker on the next action.
+## 分区加载与结果展示 {#sections-appear-as-they-become-ready}
 
-## Sections appear as they become ready
+系统先显示页面与控件。首页的账户、行情、任务、新闻与热词分别加载。已存净值可先显示，实时报价抵达后再更新估值。指数与板块可独立出现，板块刷新可复用短时行情。首页展示八项账户指标和六张图。
 
-Suitable research views also offer explicit [CLI + Skill analysis](page_skill_analysis.md)
-with frozen page evidence, process events, cancellation and saved HTML reports.
-Overview serves account and market observations through the floating assistant.
-
-The active page and its controls appear first. The homepage loads account,
-market, local-task, headlines and keyword sections independently. Stored NAV
-can appear before live holdings valuation, and index or sector results appear
-while the other request is pending. Board refreshes can reuse a short-lived
-provider observation. The page keeps its eight account metrics and six plots.
-
-Pending tables can show stages such as fetching data and building charts. A
-failed section offers retry while completed content remains visible. Switching
-pages cancels unfinished work. Financial tables and charts use one saved
-snapshot per selection.
-
-The application uses cumulative streamed updates for eligible read callbacks.
-Ordinary service/API return values and independent accepted-job lifecycles remain
-compatible. Writes retain their atomic behavior, and single-result forms/readers
-keep their existing independent request boundaries.
+等待中的表格可显示取数或绘图阶段。失败区域支持单独重试，已完成内容继续展示。财务表和图使用同一次归档快照。符合条件的页面可从归档证据生成报告，查看过程、取消并预览或下载 HTML。 [页面分析与报告](page_skill_analysis.md)

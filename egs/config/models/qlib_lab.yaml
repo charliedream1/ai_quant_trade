@@ -1,0 +1,82 @@
+# File format: YAML, UTF-8
+datasets: {}
+split_fractions: [0.6, 0.2, 0.2]
+models:
+  lightgbm:
+    label: LightGBM
+    class: LGBModel
+    module_path: qlib.contrib.model.gbdt
+    kwargs: {loss: mse, num_threads: 2}
+  linear:
+    label: Linear regression
+    class: LinearModel
+    module_path: qlib.contrib.model.linear
+    kwargs: {estimator: ridge, alpha: 0.1}
+  ols:
+    label: Ordinary least squares
+    class: LinearModel
+    module_path: qlib.contrib.model.linear
+    kwargs: {estimator: ols}
+  lasso:
+    label: Lasso regression
+    class: LinearModel
+    module_path: qlib.contrib.model.linear
+    kwargs: {estimator: lasso, alpha: 0.01}
+  double_ensemble:
+    label: Double Ensemble
+    class: DEnsembleModel
+    module_path: qlib.contrib.model.double_ensemble
+    requires: [lightgbm]
+    kwargs: {loss: mse, num_models: 3, epochs: 25, num_threads: 2}
+  xgboost:
+    label: XGBoost
+    class: XGBModel
+    module_path: qlib.contrib.model.xgboost
+    requires: [xgboost]
+    kwargs: {objective: 'reg:squarederror', nthread: 2, max_depth: 6, learning_rate: 0.05}
+  catboost:
+    label: CatBoost
+    class: CatBoostModel
+    module_path: qlib.contrib.model.catboost_model
+    requires: [catboost]
+    kwargs: {loss: RMSE, thread_count: 2, depth: 6}
+  mlp:
+    label: PyTorch MLP
+    class: DNNModelPytorch
+    module_path: qlib.contrib.model.pytorch_nn
+    requires: [torch]
+    kwargs: {input_dim: 158, GPU: -1, n_epochs: 20}
+strategies:
+  topk:
+    label: Top-K dropout
+    class: TopkDropoutStrategy
+    module_path: qlib.contrib.strategy
+    kwargs: {signal: "<PRED>", topk: 30, n_drop: 5}
+  concentrated:
+    label: Concentrated Top-K dropout
+    class: TopkDropoutStrategy
+    module_path: qlib.contrib.strategy
+    kwargs: {signal: "<PRED>", topk: 10, n_drop: 2}
+  equal_weight:
+    label: Top-K 等权
+    class: RankedPortfolioStrategy
+    module_path: src.engine.research.qlib_portfolio
+    kwargs: {signal: "<PRED>", topk: 10, weighting: equal}
+  rank_weight:
+    label: Top-K 排名加权
+    class: RankedPortfolioStrategy
+    module_path: src.engine.research.qlib_portfolio
+    kwargs: {signal: "<PRED>", topk: 10, weighting: rank}
+  weekly_equal:
+    label: Top-K 周频等权
+    class: RankedPortfolioStrategy
+    module_path: src.engine.research.qlib_portfolio
+    kwargs: {signal: "<PRED>", topk: 10, weighting: equal, frequency: weekly}
+  positive_rank:
+    label: Top-K 正分排名加权
+    class: RankedPortfolioStrategy
+    module_path: src.engine.research.qlib_portfolio
+    kwargs: {signal: "<PRED>", topk: 10, weighting: rank, minimum_score: 0}
+backtest:
+  account: 10000000
+  exchange_kwargs: {limit_threshold: 0.095, deal_price: close, open_cost: 0.0005, close_cost: 0.0015, min_cost: 5}

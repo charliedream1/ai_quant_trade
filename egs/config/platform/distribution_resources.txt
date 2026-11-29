@@ -19,6 +19,7 @@ docs/platform/index.md
 docs/platform/migration.md
 docs/principles/README.md
 docs/principles/agent_cli_skills.md
+docs/principles/agent_observability.md
 docs/principles/agent_strategies.md
 docs/principles/ai_agents.md
 docs/principles/alpha_mining.md
@@ -33,6 +34,7 @@ docs/principles/factor_research.md
 docs/principles/file_preview.md
 docs/principles/gradio_ui_principles.md
 docs/principles/knowledge_retrieval.md
+docs/principles/messaging_channels.md
 docs/principles/model_etf.md
 docs/principles/model_interfaces.md
 docs/principles/model_stock_relationships.md
@@ -69,6 +71,7 @@ docs/principles/security_concurrency.md
 docs/principles/storage.md
 docs/principles/strategy_composition.md
 docs/principles/strategy_graph.md
+docs/principles/strategy_methods.md
 docs/principles/strategy_port_principles.md
 docs/principles/testing_principles.md
 docs/stylesheets/site.css
@@ -208,7 +211,9 @@ docs/usage/hong_kong_market.md
 docs/usage/insight_reports.md
 docs/usage/installation.md
 docs/usage/knowledge.md
+docs/usage/langfuse_monitoring.md
 docs/usage/market_research.md
+docs/usage/messaging_channels.md
 docs/usage/model_interfaces.md
 docs/usage/model_stock_relationship_validation.md
 docs/usage/model_stock_relationships.md
@@ -219,6 +224,7 @@ docs/usage/notifications.md
 docs/usage/page_navigation.md
 docs/usage/page_skill_analysis.md
 docs/usage/paper_trading.md
+docs/usage/python_compatibility.md
 docs/usage/python_package.md
 docs/usage/quick_start.md
 docs/usage/remote_access.md
@@ -230,7 +236,9 @@ docs/usage/runtime_and_workspace.md
 docs/usage/runtime_market_research.md
 docs/usage/sag2_live_validation.md
 docs/usage/sag_knowledge_qa.md
+docs/usage/strategy_backtest_validation.md
 docs/usage/strategy_composition.md
+docs/usage/strategy_extensions.md
 docs/usage/strategy_import.md
 docs/usage/strategy_parameters.md
 docs/usage/troubleshooting.md
@@ -292,9 +300,9 @@ egs/config/data/exchange_announcement_profiles.example.yaml
 egs/config/data/hong_kong.yaml
 egs/config/data/hong_kong_calendar.yaml
 egs/config/data/market_news.yaml
-egs/config/data/model_relation_graph.yaml
 egs/config/data/news_bge.yaml
 egs/config/data/news_topics.yaml
+egs/config/data/model_relation_graph.yaml
 egs/config/data/provider_logging.yaml
 egs/config/data/relation_graph.yaml
 egs/config/data/resource_import.yaml
@@ -311,6 +319,7 @@ egs/config/models/model_strategies.yaml
 egs/config/models/model_validation.yaml
 egs/config/models/observability.yaml
 egs/config/models/qlib.example.yaml
+egs/config/models/qlib_lab.yaml
 egs/config/operations/channels.yaml
 egs/config/operations/mkdocs.publish.example.yaml
 egs/config/operations/quality.yaml
@@ -368,7 +377,6 @@ egs/entrypoints/setup_file_preview.py
 egs/entrypoints/setup_knowledge_search.py
 egs/entrypoints/skills.py
 egs/entrypoints/strategy_worker.py
-egs/entrypoints/tenant.py
 egs/examples/agent_strategy_examples/study.yaml
 egs/examples/alpha_mining_examples/documents.csv
 egs/examples/alpha_mining_examples/macro.csv
@@ -477,6 +485,8 @@ scripts/setup_project.py
 src/agent/providers/workbuddy_login.cjs
 src/agent_strategies/schema.sql
 src/alpha_mining/schema.sql
+src/api/login.css
+src/channels/schema.sql
 src/core/database_schema.sql
 src/engine/composition/templates/report.css
 src/engine/composition/templates/report.html

@@ -6,6 +6,27 @@ from .foundation import RELATION_EDGE_COLUMNS, RELATION_NODE_COLUMNS, RELATION_P
 from .visuals import relation_analysis_frame, relation_figure
 
 
+def relationship_preview(graph, as_of, status):
+    center = graph["symbol"]
+    nodes = {node["id"]: node for node in graph["nodes"]}
+    edges = [edge for edge in graph["edges"] if center in (edge["source"], edge["target"])]
+    limit = diagnostics_config()["rules"]["preview_edges"]
+    edges = edges[:limit]
+    keys = {center} | {edge[key] for edge in edges for key in ("source", "target")}
+    rows = [
+        {
+            "起点": nodes[edge["source"]].get("name", edge["source"]),
+            "关系": edge.get("relation_label") or edge.get("type"),
+            "终点": nodes[edge["target"]].get("name", edge["target"]),
+            "依据": edge.get("evidence") or edge.get("reason"),
+            "来源": edge.get("data_source") or graph.get("data_source"),
+        }
+        for edge in edges
+    ]
+    figure = relation_figure([nodes[key] for key in nodes if key in keys], edges, center)
+    return f"已保存规则证据 · {as_of or '日期未提供'} · {status} · {len(edges)} 条直接关系", to_frame(rows), figure
+
+
 def rule_graph_view(graph):
     nodes, edges = graph.get("nodes", []), graph.get("edges", [])
     summary = graph.get("summary", {})

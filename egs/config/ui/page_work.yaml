@@ -90,6 +90,7 @@ read_methods:
   - stock_profile
   - stock_order_book
   - stock_disclosures
+  - watchlist_group_quotes
   - stock_relationships
   - stock_risk
   - stock_events
