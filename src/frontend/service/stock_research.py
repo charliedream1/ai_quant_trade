@@ -5,9 +5,10 @@ from html import escape
 from zoneinfo import ZoneInfo
 
 import pandas as pd
+import plotly.graph_objects as go
 
 from src.core.exceptions import BusinessError
-from src.data import DataSourceManager, current_market
+from src.data import DataSourceManager, SecurityMasterService, current_market
 from src.data.market_reference import company_disclosure
 from src.data.quote_depth import LEVELS
 from src.data.symbols import parse_symbol
@@ -34,6 +35,79 @@ def matches_security(request, symbol, market):
 
 
 class StockResearchMixin:
+    def stock_trend_board(self, symbol, ranking="gainers", industry="", limit=20):
+        code = resolve_stock_symbol(symbol, "股票代码/名称")
+        market = current_market()
+        data = DataSourceManager()
+        candidates = SecurityMasterService().search("", market=market, limit=60)
+        symbols = [str(row["symbol"]) for row in candidates if row.get("symbol")]
+        if code not in symbols:
+            symbols.insert(0, code)
+        try:
+            quotes = data.stock_quotes(list(dict.fromkeys(symbols))[:60])
+        except (ValueError, RuntimeError, OSError):
+            quotes = []
+            for item in list(dict.fromkeys(symbols))[:20]:
+                try:
+                    quotes.append(data.stock_quote(item))
+                except (ValueError, RuntimeError, OSError):
+                    continue
+        filter_text = str(industry or "").strip().casefold()
+        rows = []
+        for quote in quotes:
+            item = dict(quote)
+            item["industry"] = str(item.get("industry") or "")
+            if (
+                filter_text
+                and filter_text
+                not in " ".join(
+                    [str(item.get("name") or ""), str(item.get("symbol") or ""), item["industry"]]
+                ).casefold()
+            ):
+                continue
+            rows.append(item)
+        if not rows:
+            return "当前市场没有可用的个股榜单数据。", to_frame([]), go.Figure()
+        max_amount = max(float(row.get("amount") or 0) for row in rows) or 1.0
+        for row in rows:
+            change = float(row.get("change_pct") or 0)
+            amount_score = min(float(row.get("amount") or 0) / max_amount, 1.0) * 30
+            row["trend_score"] = round(50 + change * 3 + amount_score, 2)
+            row["leader_score"] = round(change * 0.65 + amount_score * 0.35, 2)
+        if ranking == "decliners":
+            rows.sort(key=lambda row: (float(row.get("change_pct") or 0), row["trend_score"]))
+            title = "个股跌幅榜"
+        elif ranking == "leaders":
+            rows.sort(key=lambda row: row["leader_score"], reverse=True)
+            title = "个股龙头榜"
+        elif ranking == "trend":
+            rows.sort(key=lambda row: row["trend_score"], reverse=True)
+            title = "个股趋势榜"
+        else:
+            rows.sort(key=lambda row: float(row.get("change_pct") or 0), reverse=True)
+            title = "个股涨幅榜"
+        rows = rows[: max(1, min(int(limit or 20), 60))]
+        frame = to_frame(
+            rows,
+            ["symbol", "name", "industry", "latest_price", "change_pct", "amount", "trend_score", "leader_score"],
+        )
+        frame.columns = ["代码", "名称", "行业", "价格", "涨跌幅", "成交额", "趋势评分", "龙头评分"]
+        figure = go.Figure(
+            go.Bar(
+                x=[float(row.get("change_pct") or 0) for row in rows],
+                y=[str(row.get("name") or row.get("symbol")) for row in rows],
+                orientation="h",
+                marker_color=["#c94a59" if float(row.get("change_pct") or 0) >= 0 else "#2b9b77" for row in rows],
+                text=[f"{float(row.get('change_pct') or 0):+.2f}%" for row in rows],
+                textposition="outside",
+            )
+        )
+        figure.update_layout(title=title, height=max(320, min(620, 220 + len(rows) * 20)), showlegend=False)
+        figure.update_xaxes(title="涨跌幅 (%)", ticksuffix="%")
+        figure.update_yaxes(autorange="reversed", title=None)
+        status = f"{title} · {len(rows)} 条 · 行业筛选 {industry or '全部'} · 趋势评分结合涨跌幅与成交额"
+        return status, frame, figure
+
     def stock_order_book(self, symbol):
         code = resolve_stock_symbol(symbol, "股票代码/名称")
         manager = DataSourceManager()

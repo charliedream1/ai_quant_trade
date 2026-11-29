@@ -1288,6 +1288,7 @@
     "stock_profile": ["src.frontend.service.stock_research", "StockResearchMixin"],
     "stock_relationship_preview": ["src.frontend.service.stock_research", "StockResearchMixin"],
     "stock_order_book": ["src.frontend.service.stock_research", "StockResearchMixin"],
+    "stock_trend_board": ["src.frontend.service.stock_research", "StockResearchMixin"],
     "market_index_trend": ["src.frontend.service.market_quotes", "MarketQuotesMixin"],
     "stock_disclosures": ["src.frontend.service.stock_research", "StockResearchMixin"],
     "stock_relationships": ["src.frontend.service.stock_research", "StockResearchMixin"],

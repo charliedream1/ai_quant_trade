@@ -40,6 +40,7 @@ class MarketHandler(DomainHandler):
             "resource_import_commit",
             "resource_import_preview",
             "resource_pool_items",
+            "resource_pool_export",
             "resource_pool_to_universe",
             "resource_pools",
             "resource_template",
@@ -47,10 +48,13 @@ class MarketHandler(DomainHandler):
             "stock",
             "stock_profile",
             "stock_order_book",
+            "stock_trend_board",
             "stock_disclosures",
             "stock_relationships",
+            "stock_relationship_preview",
             "stock_risk",
             "stock_events",
             "watchlist_groups",
+            "watchlist_group_quotes",
         }
     )

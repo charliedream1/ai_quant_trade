@@ -89,6 +89,7 @@ read_methods:
   - stock
   - stock_profile
   - stock_order_book
+  - stock_trend_board
   - stock_disclosures
   - watchlist_group_quotes
   - stock_relationships

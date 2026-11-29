@@ -9,6 +9,7 @@ from src.core.config import get_settings
 from src.core.diagnostics_config import diagnostics_config
 from src.core.page_work import CURRENT_PAGE
 from src.data import current_market
+from src.engine.economics.config import economics_config
 from src.engine.market.model_graph.config import config as model_graph_config
 from src.frontend.service.graph_progress import READY, RULE_IDLE, RUNNING, graph_status
 from src.frontend.service.rule_graph_view import rule_graph_view
@@ -144,27 +145,69 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
                 inputs=[stock_symbol, stock_watch_group],
                 outputs=[stock_watch_status, stock_watchlist],
             )
+            with gr.Accordion("涨跌榜、龙头榜与趋势榜", open=False):
+                with gr.Row():
+                    trend_board = gr.Dropdown(
+                        [("涨幅榜", "gainers"), ("跌幅榜", "decliners"), ("龙头榜", "leaders"), ("趋势榜", "trend")],
+                        value="gainers",
+                        label="榜单类型",
+                        elem_id="stock-trend-ranking",
+                    )
+                    trend_industry = gr.Textbox(
+                        label="行业关键字", placeholder="留空显示全部行业", elem_id="stock-trend-industry"
+                    )
+                    trend_limit = gr.Slider(5, 60, value=20, step=5, label="展示数量")
+                    trend_load = gr.Button("读取趋势榜", variant="primary", elem_id="stock-trend-load")
+                trend_status = gr.Markdown(elem_id="stock-trend-status")
+                trend_table = _table("个股趋势榜", 340, elem_id="stock-trend-table", compact=True)
+                trend_plot = _plot(label="个股趋势榜", elem_id="stock-trend-plot")
+                trend_load.click(
+                    _safe(service.stock_trend_board, cancel_outputs=3),
+                    inputs=[stock_symbol, trend_board, trend_industry, trend_limit],
+                    outputs=[trend_status, trend_table, trend_plot],
+                    queue=False,
+                )
 
         with research_panel("financials"):
             financial_reset = render_economics(service, "fundamentals", shared_symbol=stock_symbol)
         with research_panel("disclosures"):
-            stock_news_status = gr.Markdown("公司新闻与研报按来源展示。发行人公告覆盖见下方说明。")
+            news_policy = economics_config()["stock_news"]
+            with gr.Row():
+                news_days = gr.Dropdown(
+                    [(f"近 {days} 天", days) for days in news_policy["day_choices"]],
+                    value=news_policy["default_days"],
+                    label="新闻时间范围",
+                )
+                news_start = gr.Textbox(label="自定义开始日期", placeholder="YYYY-MM-DD")
+                news_end = gr.Textbox(label="自定义结束日期", placeholder="YYYY-MM-DD")
+            stock_news_status = gr.Markdown("默认查询近 30 天。填写起止日期可查询指定时段。")
             stock_news_query = gr.Button("读取公司资讯", variant="primary", elem_id="stock-news-load")
             stock_news = _table("公司新闻", 300, compact=True)
             stock_reports = _table("相关研报", 300, compact=True)
-            gr.Markdown("当前页面提供新闻与研报。已收录财报公告日期可在「事件与风险」查看。")
+            gr.Markdown("财报披露记录可在「财务分析」查看。")
             stock_news_query.click(
-                _safe(service.stock_disclosures),
-                inputs=stock_symbol,
+                _safe(service.stock_disclosures, cancel_outputs=3),
+                inputs=[stock_symbol, news_days, news_start, news_end],
                 outputs=[stock_news_status, stock_news, stock_reports],
             )
         with research_panel("relationships"):
             relation_mode = gr.Radio(
-                model_graph_config()["ui"]["modes"],
+                [("快速证据", "quick"), *model_graph_config()["ui"]["modes"]],
                 value="rules",
                 label="Graph construction mode",
                 elem_id="relation-graph-mode",
             )
+            with gr.Group(visible=False) as quick_graph_panel:
+                quick_query = gr.Button("查看直接关系", elem_id="quick-graph-start", variant="primary")
+                quick_status = gr.Markdown("读取最近保存的规则证据。")
+                quick_edges = _table("直接关系与依据", 280, compact=True, elem_id="quick-graph-edges")
+                quick_plot = _plot(label="直接关系", elem_id="quick-graph-plot")
+                quick_query.click(
+                    _safe(service.stock_relationship_preview, cancel_outputs=3),
+                    stock_symbol,
+                    [quick_status, quick_edges, quick_plot],
+                    queue=False,
+                )
             with gr.Group(visible=True) as rule_graph_panel:
                 with gr.Row():
                     relation_depth = gr.Slider(
@@ -290,9 +333,9 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
                 saved_relation_rows = _table("最近保存的关系", 300, compact=True)
             saved_relations.click(_safe(service.stock_relationships), inputs=stock_symbol, outputs=saved_relation_rows)
             relation_mode.change(
-                lambda mode: gr.update(visible=mode == "rules"),
+                lambda mode: (gr.update(visible=mode == "rules"), gr.update(visible=mode == "quick")),
                 inputs=relation_mode,
-                outputs=rule_graph_panel,
+                outputs=[rule_graph_panel, quick_graph_panel],
                 queue=False,
             )
 
@@ -307,11 +350,6 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
             risk_query = gr.Button("计算风险指标", variant="primary", elem_id="stock-risk-load")
             stock_risk = _table("风险指标", 260, compact=True)
             risk_query.click(_safe(service.stock_risk), inputs=stock_symbol, outputs=stock_risk)
-            gr.Markdown("### 历史财报公告")
-            event_query = gr.Button("读取历史财报公告日期")
-            event_status = gr.Markdown()
-            stock_events = _table("历史财报公告日期", 300)
-            event_query.click(_safe(service.stock_events), inputs=stock_symbol, outputs=[event_status, stock_events])
     stock_query.click(
         _safe(service.stock),
         inputs=[stock_symbol, stock_period, stock_count],
@@ -334,9 +372,10 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
         (stock_watchlist, []),
         (saved_relation_rows, []),
         (stock_risk, []),
-        (event_status, ""),
-        (stock_events, []),
         (rule_run_id, ""),
+        (quick_status, "读取最近保存的规则证据。"),
+        (quick_edges, []),
+        (quick_plot, None),
         (relation_summary, RULE_IDLE),
         (relation_details, ""),
         (rule_ready, ""),

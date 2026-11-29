@@ -76,6 +76,11 @@ performance relative to the Shanghai Composite when both endpoint dates match.
 The price chart and related news or research publish independently when their
 respective sources finish.
 
+The technical section also provides gainers, decliners, leaders, and trend
+boards. Enter an industry keyword to filter the returned name, symbol, and
+industry fields. The trend score combines the current change and turnover and
+is shown beside the raw change and amount.
+
 Use **Analyze with AI** at the top of an eligible page, select a CLI and model,
 and choose **Run AI analysis**. The panel shows progress and opens the saved
 HTML for preview and download. The quote, financial and news controls load
