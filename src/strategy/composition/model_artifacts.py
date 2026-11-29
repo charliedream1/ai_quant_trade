@@ -8,7 +8,7 @@ from typing import Any
 
 import numpy as np
 
-from src.core.config import PROJECT_ROOT, get_settings
+from src.core.config import get_settings
 from src.core.timeutil import utc_now_iso
 
 from .config import fail
@@ -26,8 +26,9 @@ class NativeBooster:
 
 class ModelArtifacts:
     def __init__(self):
-        self.root = (get_settings().data_dir / "models/pipelines").resolve()
-        if not self.root.is_relative_to(PROJECT_ROOT.resolve()):
+        data_root = get_settings().data_dir.resolve()
+        self.root = (data_root / "models/pipelines").resolve()
+        if not self.root.is_relative_to(data_root):
             raise fail("invalid", "model artifact root")
         self.root.mkdir(parents=True, exist_ok=True)
 
@@ -38,7 +39,7 @@ class ModelArtifacts:
     def _metadata(self, key: str) -> dict[str, Any] | None:
         if len(key) != 64 or any(c not in "0123456789abcdef" for c in key):
             raise fail("invalid", "model id")
-        path = self.root / (key[:24] + ".json")
+        path = self._path(key[:24] + ".json")
         if not path.is_file():
             return None
         value = json.loads(path.read_text(encoding="utf-8"))
@@ -60,7 +61,7 @@ class ModelArtifacts:
 
     def _save(self, key: str, model: Any, backend: str, params: dict[str, Any], fit: dict[str, Any]) -> dict[str, Any]:
         extension = {"lightgbm": "txt", "xgboost": "ubj", "mlp": "npz"}[backend]
-        file = self.root / (key[:24] + "." + extension)
+        file = self._path(key[:24] + "." + extension)
         if backend == "lightgbm":
             model.model.booster_.save_model(str(file))
         elif backend == "xgboost":
@@ -82,10 +83,16 @@ class ModelArtifacts:
             "sha256": sha256(file.read_bytes()).hexdigest(),
             "format": extension,
         }
-        (self.root / (key[:24] + ".json")).write_text(
+        self._path(key[:24] + ".json").write_text(
             json.dumps(metadata, ensure_ascii=False, allow_nan=False), encoding="utf-8"
         )
         return metadata
+
+    def _path(self, name):
+        path = (self.root / name).resolve()
+        if not path.is_relative_to(self.root):
+            raise fail("invalid", "model artifact escapes configured storage")
+        return path
 
     def load(self, metadata: dict[str, Any]) -> Any:
         current = self.metadata(metadata["id"])

@@ -10,6 +10,7 @@ technical_indicators:
   return_windows: [20, 60]
   cn_benchmark: sh000001
 version: 1
+stock_news: {default_days: 30, day_choices: [7, 30, 90]}
 defaults:
   company_symbols: {CN: '600519'}
   cache_seconds: 21600

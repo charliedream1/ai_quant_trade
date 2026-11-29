@@ -39,6 +39,7 @@ class StrategyHandler(DomainHandler):
             "pipeline_account_reset",
             "pipeline_cancel",
             "pipeline_components",
+            "pipeline_research_import",
             "pipeline_edit_node",
             "pipeline_edit_settings",
             "pipeline_edit_sleeves",

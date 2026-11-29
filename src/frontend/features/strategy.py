@@ -15,7 +15,6 @@ from ..handlers import DomainHandler
 from ..service.foundation import (
     BACKTEST_ENGINE_CHOICES,
     CLI_TYPE_CHOICES,
-    QLIB_RUN_TYPE_CHOICES,
     STRATEGY_PARAM_TYPE_CHOICES,
 )
 from .alpha import render_alpha
@@ -24,79 +23,23 @@ from .etf import render_etf_strategy
 from .execution_costs import render_execution_controls
 from .factor_monitor import render_factor_monitor
 from .parameters import render_parameter_controls
+from .qlib_lab import render_qlib_lab
 from .source_review import render_source_review
 
 
 def render_strategy(service: DomainHandler, strategy_examples: list[tuple[str, str]]) -> None:
     with gr.Tab("策略构建"):
         with gr.Tabs(elem_classes=["module-tabs"]):
-            with gr.Tab("因子研究与监控"):
-                render_factor_monitor(service, strategy=True)
-
-            with gr.Tab("Alpha研究") as alpha_tab:
-                render_alpha(service, alpha_tab)
+            with gr.Tab("因子研究"):
+                with gr.Tabs():
+                    with gr.Tab("因子监控"):
+                        render_factor_monitor(service, strategy=True)
+                    with gr.Tab("因子挖掘") as alpha_tab:
+                        render_alpha(service, alpha_tab)
 
             with gr.Tab("Qlib实验"):
-                qlib_workflow_path, qlib_provider_uri, qlib_params_value = service.qlib_workflow_defaults()
-                with gr.Column(elem_classes=["ai-workbench-panel"]):
-                    gr.HTML(
-                        "<section class='ai-workbench-overview'>"
-                        "<div class='ai-overview-hero'><span>Qlib Lab</span>"
-                        "<strong>数据集、Workflow、参数和运行记录</strong>"
-                        "<p>先登记 Qlib 实验配置和运行记录，后续接入真实 pyqlib runner 后，"
-                        "可继续沉淀模型训练、回测指标和产物路径。</p></div>"
-                        "</section>",
-                        elem_id="ai-qlib-workflow",
-                    )
-                    with gr.Row():
-                        ai_qlib_run_type = gr.Dropdown(
-                            QLIB_RUN_TYPE_CHOICES,
-                            value="workflow",
-                            label="运行类型",
-                            scale=1,
-                        )
-                        ai_qlib_workflow_path = gr.Textbox(
-                            value=qlib_workflow_path,
-                            label="Workflow YAML",
-                            scale=3,
-                        )
-                        ai_qlib_provider_uri = gr.Textbox(
-                            value=qlib_provider_uri,
-                            label="provider_uri",
-                            scale=3,
-                        )
-                    ai_qlib_params = gr.Code(
-                        value=qlib_params_value,
-                        language="json",
-                        label="运行参数",
-                    )
-                    with gr.Row():
-                        ai_qlib_refresh = gr.Button(
-                            "刷新Qlib状态",
-                            variant="primary",
-                            elem_classes=["page-refresh-btn"],
-                        )
-                        ai_qlib_register = gr.Button("登记Workflow运行")
-                    ai_qlib_status = gr.Markdown(elem_classes=["status-strip"])
-                    with gr.Row():
-                        ai_qlib_config = _table("Qlib配置", 300)
-                        ai_qlib_runs = _table("Qlib运行历史", 340)
-                ai_qlib_refresh.click(
-                    _safe(service.qlib_workflow_status),
-                    inputs=ai_qlib_run_type,
-                    outputs=[ai_qlib_status, ai_qlib_config, ai_qlib_runs],
-                    queue=False,
-                )
-                ai_qlib_register.click(
-                    _safe(service.qlib_workflow_create_run),
-                    inputs=[
-                        ai_qlib_run_type,
-                        ai_qlib_workflow_path,
-                        ai_qlib_provider_uri,
-                        ai_qlib_params,
-                    ],
-                    outputs=[ai_qlib_status, ai_qlib_runs],
-                )
+                render_qlib_lab()
+
             with gr.Tab("图形策略工坊"):
                 workshop_activate = gr.Button("打开策略工坊", elem_id="workspace-activate-composition")
 
@@ -109,7 +52,7 @@ def render_strategy(service: DomainHandler, strategy_examples: list[tuple[str, s
                 def _render_workshop():
                     render_composition(service)
 
-            with gr.Tab("策略管理"):
+            with gr.Tab("策略库"):
                 gr.HTML(workspace_link("＋ 打开图形策略工坊，组合规则、模型与风控", "strategy", "workshop"))
                 with gr.Tabs():
                     with gr.Tab("生命周期"):
@@ -129,7 +72,7 @@ def render_strategy(service: DomainHandler, strategy_examples: list[tuple[str, s
                             queue=False,
                         )
 
-                    with gr.Tab("策略库"):
+                    with gr.Tab("我的策略"):
                         with gr.Row():
                             strategy_keyword = gr.Textbox(label="策略搜索")
                             strategy_refresh = gr.Button("刷新", variant="primary", elem_classes=["page-refresh-btn"])
@@ -293,7 +236,7 @@ def render_strategy(service: DomainHandler, strategy_examples: list[tuple[str, s
                     with gr.Tab("ETF研究") as etf_tab:
                         render_etf_strategy(service, etf_tab)
 
-                    with gr.Tab("预制策略") as preset_strategy_tab:
+                    with gr.Tab("预制模板") as preset_strategy_tab:
                         with gr.Row():
                             preset_refresh = gr.Button(
                                 "刷新预制策略",

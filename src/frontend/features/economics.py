@@ -4,7 +4,7 @@ import gradio as gr
 
 from src.data import current_market
 from src.engine.economics.config import economics_config
-from src.frontend.service.financial_views import financial_sections
+from src.frontend.service.financial_views import financial_disclosures, financial_sections
 
 from ..common.callbacks import safe
 from ..common.components import plot, table
@@ -54,12 +54,21 @@ def render_economics(service, kind, shared_symbol=None, *, show_report=True):
         )
         statement = table("财务明细", 360, elem_id="financial-statement-details", elem_classes=["home-semantic-table"])
         finance_note = gr.Markdown()
+        with gr.Accordion("财报披露记录", open=False):
+            disclosure_status = gr.Markdown("读取财务数据后显示披露记录。")
+            disclosures = table("报告期、公告日期与来源", 280, elem_id="financial-disclosures", compact=True)
     overview = table(ui["overview"], 420, elem_id=kind + "-overview", elem_classes=["home-semantic-table"])
     chart = plot(label=ui["history"])
     with gr.Accordion(ui["raw"], open=False):
         raw = gr.JSON()
         snapshot = gr.Textbox(label=ui["snapshot"], interactive=False, elem_id=kind + "-snapshot")
     if kind != "macro":
+        raw.change(
+            safe(financial_disclosures, cancel_outputs=2),
+            inputs=raw,
+            outputs=[disclosure_status, disclosures],
+            queue=False,
+        )
 
         def show_statement(data, index):
             *sections, note = financial_sections(data)
@@ -72,27 +81,11 @@ def render_economics(service, kind, shared_symbol=None, *, show_report=True):
                 outputs=[statement, finance_note],
                 queue=False,
             )
-    with gr.Accordion("模型报告设置与历史", open=False):
-        with gr.Row():
-            model = gr.Dropdown(service.economic_models(), value=0, label=ui["model"])
-            generate = gr.Button(ui["report"], elem_id=kind + "-report")
-        process = gr.Textbox(label=ui["report_status"], lines=5, max_lines=8, elem_id=kind + "-report-status")
-        preview = gr.HTML(elem_id=kind + "-report-preview")
-        download = gr.File(label=ui["download"])
-        with gr.Row():
-            previous = gr.Textbox(label=ui["previous"], elem_id=kind + "-run-id")
-            reopen = gr.Button(ui["reopen"])
     load.click(
         safe(service.economic_load, section_styles=False),
         inputs=[kind_state, series, symbol, period, peers, refresh],
         outputs=[status, overview, chart, raw, snapshot],
     )
-    generate.click(
-        safe(service.economic_report),
-        inputs=[kind_state, snapshot, model],
-        outputs=[process, preview, download, previous],
-    )
-    reopen.click(safe(service.economic_open), inputs=previous, outputs=[process, preview, download, previous])
     if kind == "macro":
         return []
     return [
@@ -103,8 +96,6 @@ def render_economics(service, kind, shared_symbol=None, *, show_report=True):
         (snapshot, ""),
         (statement, []),
         (finance_note, ""),
-        (process, ""),
-        (preview, ""),
-        (download, None),
-        (previous, ""),
+        (disclosure_status, "读取财务数据后显示披露记录。"),
+        (disclosures, []),
     ]

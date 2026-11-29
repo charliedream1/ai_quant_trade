@@ -8,6 +8,9 @@ limits:
   file_excerpt_chars: 100000
   heartbeat_seconds: 2
   stale_seconds: 30
+  max_workbench_steps: 8
+  workbench_history: 30
+  workbench_poll_seconds: 2
 exports:
   codex: .agents/skills
   qoder: .qoder/skills

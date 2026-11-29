@@ -13,6 +13,7 @@ from .ai_workflow_panels import (
     render_task,
     render_team,
 )
+from .workflow_editor import render_workflow_editor
 
 
 def render_workflow(service, defaults, on_load=None):
@@ -25,6 +26,8 @@ def render_workflow(service, defaults, on_load=None):
                 gr.HTML(service.ai_workbench_nav(), elem_id="ai-workbench-nav")
             with gr.Column(scale=6, min_width=720, elem_classes=["ai-workbench-main"]):
                 with gr.Tabs(elem_classes=["ai-workbench-stage-tabs"]):
+                    with gr.Tab("编辑与运行"):
+                        render_workflow_editor()
                     render_overview(service, defaults, None, on_load)
                     widgets = render_task(service, defaults, None, on_load)
                     render_experts(service, defaults, widgets, on_load)

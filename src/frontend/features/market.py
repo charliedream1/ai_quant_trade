@@ -109,7 +109,10 @@ def _render_quotes(service):
         outputs=[market_indices, market_sectors, market_plot],
         queue=False,
     )
-    with gr.Accordion("自选管理", open=False):
+
+
+def _render_watchlist(service):
+    with gr.Group():
         market_watch_status = gr.Markdown(elem_classes=["status-strip"])
         with gr.Row():
             watch_group_name = gr.Textbox(label="分组名称")
@@ -118,7 +121,7 @@ def _render_quotes(service):
             watch_group_refresh = gr.Button("刷新分组")
         watch_groups = _table("自选分组", 260)
         with gr.Row():
-            watch_group_id = gr.Number(label="分组 ID", precision=0)
+            watch_group_id = gr.Dropdown(label="自选分组", choices=[], interactive=True)
             watch_symbols = gr.Textbox(
                 label="股票代码/名称",
                 placeholder="600519, 贵州茅台, 宁德时代, AAPL",
@@ -127,11 +130,26 @@ def _render_quotes(service):
             watch_remove_symbol = gr.Textbox(label="删除代码")
             watch_remove = gr.Button("删除标的", variant="stop")
         watch_quotes = _table("分组行情", 320)
-        watch_group_refresh.click(_safe(service.watchlist_groups), outputs=watch_groups)
+
+        def group_choices(table, selected=None):
+            choices = [(str(row.name), int(row.id)) for row in table.itertuples(index=False)]
+            keys = {key for _, key in choices}
+            return gr.update(choices=choices, value=selected if selected in keys else None)
+
+        def refresh_groups():
+            table = service.watchlist_groups()
+            return table, group_choices(table)
+
+        def create_group(name, order):
+            status, table = service.create_watchlist_group(name, order)
+            selected = table.loc[table["name"] == name.strip(), "id"]
+            return status, table, group_choices(table, int(selected.iloc[0]) if not selected.empty else None)
+
+        watch_group_refresh.click(_safe(refresh_groups, cancel_outputs=2), outputs=[watch_groups, watch_group_id])
         watch_group_create.click(
-            _safe(service.create_watchlist_group),
+            _safe(create_group, cancel_outputs=3),
             inputs=[watch_group_name, watch_group_order],
-            outputs=[market_watch_status, watch_groups],
+            outputs=[market_watch_status, watch_groups, watch_group_id],
         )
         watch_add.click(
             _safe(service.add_watchlist_symbols),
@@ -143,6 +161,7 @@ def _render_quotes(service):
             inputs=[watch_group_id, watch_remove_symbol],
             outputs=[market_watch_status, watch_groups, watch_quotes],
         )
+        watch_group_id.input(_safe(service.watchlist_group_quotes), inputs=watch_group_id, outputs=watch_quotes)
     return watch_groups, watch_quotes
 
 
@@ -243,7 +262,7 @@ def _render_news(service):
     news_table.change(lambda: "", outputs=news_detail, queue=False)
 
 
-def _render_resources(service):
+def _render_pool_pipeline(service, resource_pool_id):
     pool_pipeline_activate = gr.Button("打开方案筛选", elem_id="workspace-activate-pool-pipeline")
 
     def _activate_pool_pipeline():
@@ -277,6 +296,8 @@ def _render_resources(service):
             outputs=[pool_pipeline_status, pool_pipeline_process, pool_pipeline_report],
         )
 
+
+def _render_resources(service, resource_pool_id):
     resource_pool_status = gr.Markdown(elem_classes=["status-strip"])
     with gr.Row():
         resource_pool_name = gr.Textbox(
@@ -293,7 +314,6 @@ def _render_resources(service):
         resource_pool_refresh = gr.Button("刷新", elem_classes=["page-refresh-btn"])
     resource_pool_table = _table("资源池列表", 260)
     with gr.Row():
-        resource_pool_id = gr.Dropdown(label="资源池", elem_id="market-resource-pool", choices=[], interactive=True)
         resource_pool_symbols = gr.Textbox(
             label="手工输入标的",
             placeholder="600519, 贵州茅台, 宁德时代, AAPL, 英伟达",
@@ -302,33 +322,9 @@ def _render_resources(service):
         resource_pool_weight = gr.Number(value=1.0, label="权重")
         resource_pool_remark = gr.Textbox(label="备注", scale=2)
         resource_pool_add = gr.Button("加入资源池", variant="primary")
-    with gr.Row():
-        resource_pool_file = gr.File(
-            label="CSV / Excel 导入",
-            elem_id="resource-pool-upload",
-            file_count="single",
-            file_types=[".csv", ".xlsx"],
-            scale=3,
-        )
-        resource_pool_validate = gr.Button("校验并预览", variant="primary")
-        resource_pool_import = gr.Button("确认导入")
-        resource_pool_view = gr.Button("查看标的")
-    with gr.Row():
-        gr.DownloadButton("下载CSV模板", value=service.resource_template("csv"))
-        gr.DownloadButton("下载Excel模板", value=service.resource_template("xlsx"))
-        resource_import_mode = gr.Dropdown(
-            [("更新已有标的", "merge"), ("跳过已有标的", "skip")], value="merge", label="冲突处理"
-        )
-        resource_import_partial = gr.Checkbox(value=False, label="明确允许跳过错误行（跨市场等整文件错误仍阻断）")
-    gr.Markdown(
-        "字段：market、symbol、name、weight、tags、remark。证券代码为文本；weight是候选评分权重，不要求合计为1。旧XLS请转换为XLSX。"
-    )
-    resource_import_state = gr.State({})
-    with gr.Accordion("导入预览与逐行错误", open=True):
-        resource_import_preview = _table("新增、更新与跳过预览")
-        resource_import_errors = _table("错误行与修正建议")
-        resource_import_error_file = gr.File(label="下载错误报告", interactive=False)
+    resource_pool_view = gr.Button("查看标的")
     resource_pool_items = _table("资源池标的", 360)
+    screen_link = gr.HTML()
     with gr.Row():
         security_lookup_query = gr.Textbox(
             label="证券主数据搜索",
@@ -369,6 +365,63 @@ def _render_resources(service):
         ],
         outputs=[resource_pool_status, resource_pool_table, resource_pool_items],
     )
+    resource_pool_view.click(
+        _safe(service.resource_pool_items),
+        inputs=resource_pool_id,
+        outputs=resource_pool_items,
+        queue=False,
+    )
+    resource_pool_id.input(
+        _safe(service.resource_pool_items), inputs=resource_pool_id, outputs=resource_pool_items, queue=False
+    )
+    resource_pool_id.change(
+        lambda identifier: (
+            workspace_link("用此资源池选股", "market", "screening", pool_id=int(identifier)) if identifier else ""
+        ),
+        inputs=resource_pool_id,
+        outputs=screen_link,
+        queue=False,
+    )
+    security_lookup_button.click(
+        _safe(service.security_master_search),
+        inputs=[security_lookup_query, security_lookup_limit],
+        outputs=security_lookup_table,
+        queue=False,
+    )
+    return resource_pool_status, resource_pool_table, resource_pool_items
+
+
+def _render_pool_transfer(service, resource_pool_id, resource_pool_table, resource_pool_items):
+    gr.Markdown("导入和导出使用页面顶部所选资源池及当前市场。")
+    resource_pool_status = gr.Markdown()
+    export_button = gr.Button("导出当前资源池 Excel")
+    export_file = gr.File(label="资源池工作簿", interactive=False)
+    export_button.click(_safe(service.resource_pool_export), inputs=resource_pool_id, outputs=export_file)
+    with gr.Row():
+        resource_pool_file = gr.File(
+            label="CSV / Excel 导入",
+            elem_id="resource-pool-upload",
+            file_count="single",
+            file_types=[".csv", ".xlsx"],
+            scale=3,
+        )
+        resource_pool_validate = gr.Button("校验并预览", variant="primary")
+        resource_pool_import = gr.Button("确认导入")
+    with gr.Row():
+        gr.DownloadButton("下载CSV模板", value=service.resource_template("csv"))
+        gr.DownloadButton("下载Excel模板", value=service.resource_template("xlsx"))
+        resource_import_mode = gr.Dropdown(
+            [("更新已有标的", "merge"), ("跳过已有标的", "skip")], value="merge", label="冲突处理"
+        )
+        resource_import_partial = gr.Checkbox(value=False, label="明确允许跳过错误行（跨市场等整文件错误仍阻断）")
+    gr.Markdown(
+        "字段：market、symbol、name、weight、tags、remark。证券代码为文本；weight是候选评分权重，不要求合计为1。旧XLS请转换为XLSX。"
+    )
+    resource_import_state = gr.State({})
+    with gr.Accordion("导入预览与逐行错误", open=True):
+        resource_import_preview = _table("新增、更新与跳过预览")
+        resource_import_errors = _table("错误行与修正建议")
+        resource_import_error_file = gr.File(label="下载错误报告", interactive=False)
     resource_pool_validate.click(
         _safe(service.resource_import_preview),
         inputs=[resource_pool_id, resource_pool_file, resource_import_mode],
@@ -391,22 +444,6 @@ def _render_resources(service):
         ],
         outputs=[resource_pool_status, resource_pool_table, resource_pool_items],
     )
-    resource_pool_view.click(
-        _safe(service.resource_pool_items),
-        inputs=resource_pool_id,
-        outputs=resource_pool_items,
-        queue=False,
-    )
-    resource_pool_id.input(
-        _safe(service.resource_pool_items), inputs=resource_pool_id, outputs=resource_pool_items, queue=False
-    )
-    security_lookup_button.click(
-        _safe(service.security_master_search),
-        inputs=[security_lookup_query, security_lookup_limit],
-        outputs=security_lookup_table,
-        queue=False,
-    )
-    return resource_pool_table, resource_pool_items
 
 
 def _pool_choices(table, selected=None):
@@ -415,6 +452,7 @@ def _pool_choices(table, selected=None):
 
 
 def _render_recommendations(service, watch_groups, watch_quotes, resource_pool_table, resource_pool_items):
+    routed_pool = gr.Textbox(elem_id="route-screening-pool", elem_classes=["route-control"])
     with gr.Tabs(elem_id="recommendation-workspace"):
         with gr.Tab("推荐", id="recommendation"):
             with gr.Row():
@@ -429,6 +467,7 @@ def _render_recommendations(service, watch_groups, watch_quotes, resource_pool_t
                     label="股票池（逗号分隔，留空取市场热门领涨股）",
                     placeholder="如：600519,300750,688981",
                     scale=2,
+                    elem_id="screening-universe",
                 )
             recommend_run = gr.Button("生成推荐", variant="primary", elem_classes=["page-refresh-btn"])
             with gr.Row():
@@ -445,6 +484,17 @@ def _render_recommendations(service, watch_groups, watch_quotes, resource_pool_t
                 refresh_pool_choices = gr.Button("刷新资源池选项")
                 recommend_add_resource = gr.Button("批量加入资源池", variant="primary")
                 recommend_load_resource = gr.Button("载入资源池到股票池")
+            routed_pool.change(
+                _safe(
+                    lambda identifier: (
+                        _pool_choices(service.resource_pools(), int(identifier)),
+                        ",".join(map(str, service.resource_pool_items(int(identifier))["symbol"].tolist())),
+                    )
+                ),
+                inputs=routed_pool,
+                outputs=[recommend_resource_pool_id, recommend_universe],
+                queue=False,
+            )
             recommend_status = gr.Markdown(elem_classes=["status-strip"])
             with gr.Accordion("推荐模板库", open=False):
                 with gr.Row():
@@ -697,28 +747,33 @@ def render_market(service: DomainHandler, default_relation_types: list[str]) -> 
             "</div>",
             elem_id="research-workspace-actions",
         )
-        gr.HTML(
-            '<nav class="research-standalone-nav" aria-label="市场研究">'
-            '<a href="?view=analysis">市场分析</a>'
-            '<a href="?view=stock">个股分析</a>'
-            "</nav>",
-        )
         with gr.Column(elem_id="market-research-views"):
             with gr.Column(elem_id="market-analysis-view", elem_classes=["research-page"]):
                 research_tabs("analysis")
                 with research_panels("analysis"):
                     with research_panel("quotes"):
-                        watch_groups, watch_quotes = _render_quotes(service)
+                        _render_quotes(service)
                     with research_panel("macro"):
                         render_economics(service, "macro", show_report=False)
                     with research_panel("news"):
                         _render_news(service)
+            with gr.Column(elem_id="market-watchlist-view", elem_classes=["research-page"]):
+                resource_pool_id = gr.Dropdown(
+                    label="资源池", elem_id="market-resource-pool", choices=[], interactive=True
+                )
+                research_tabs("watchlist")
+                with research_panels("watchlist"):
                     with research_panel("resources"):
-                        resource_pool_table, resource_pool_items = _render_resources(service)
+                        with gr.Accordion("自选分组", open=False):
+                            watch_groups, watch_quotes = _render_watchlist(service)
+                        _, resource_pool_table, resource_pool_items = _render_resources(service, resource_pool_id)
                     with research_panel("recommendations"):
+                        _render_pool_pipeline(service, resource_pool_id)
                         _render_recommendations(
                             service, watch_groups, watch_quotes, resource_pool_table, resource_pool_items
                         )
+                    with research_panel("pool-transfer"):
+                        _render_pool_transfer(service, resource_pool_id, resource_pool_table, resource_pool_items)
             with gr.Column(elem_id="market-stock-view", elem_classes=["research-page"]):
                 stock_symbol = gr.Textbox(
                     value=economics_config()["defaults"]["company_symbols"].get(current_market(), ""),

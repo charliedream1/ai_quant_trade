@@ -9,6 +9,7 @@ class KnowledgeHandler(DomainHandler):
         {
             "create_remote_source",
             "download_research_to_kb",
+            "economic_open",
             "import_paper_to_kb",
             "kb_create_library",
             "kb_ingest_files",

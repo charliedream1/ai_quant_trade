@@ -486,7 +486,6 @@ src/agent/providers/workbuddy_login.cjs
 src/agent_strategies/schema.sql
 src/alpha_mining/schema.sql
 src/api/login.css
-src/channels/schema.sql
 src/core/database_schema.sql
 src/engine/composition/templates/report.css
 src/engine/composition/templates/report.html

@@ -28,14 +28,14 @@ def navigation_config():
     return config
 
 
-def resolve_destination(module, view=""):
+def resolve_destination(module, view="", tab=""):
     for row in navigation_config()["aliases"]:
-        if row["module"] == module and row["view"] == (view or ""):
+        if row["module"] == module and row["view"] == (view or "") and row.get("from_tab", tab) == tab:
             return {"module": row["target"], "view": row["target_view"], "tab": row.get("tab", "")}
-    return {"module": module, "view": view or "", "tab": ""}
+    return {"module": module, "view": view or "", "tab": tab}
 
 
 def workspace_link(label, module, view="", **context):
-    target = resolve_destination(module, view)
+    target = resolve_destination(module, view, context.pop("tab", ""))
     values = {key: value for key, value in {**target, **context}.items() if value not in ("", None)}
     return f'<a class="workspace-shortcut" href="/app/?{escape(urlencode(values), quote=True)}">{escape(label)}</a>'

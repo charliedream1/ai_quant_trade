@@ -1458,6 +1458,9 @@ class EastmoneyDataSource:
             raise RuntimeError("新浪 7x24 返回空数据")
         return items
 
+    def stock_news_items(self, symbol: str) -> list[dict[str, Any]]:
+        return self._stock_news(parse_symbol(symbol).code)
+
     def _stock_news(self, symbol: str) -> list[dict[str, Any]]:
         return _cached(
             f"stock-news:{symbol}",

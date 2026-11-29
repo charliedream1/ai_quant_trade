@@ -239,8 +239,9 @@
     observer.observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"]});
   };
   const apply = (data) => {
-    const alias = config.aliases.find((row) => row.module === data.module && row.view === data.view);
-    if (alias && alias.target === module) data = {...data, view: alias.target_view, tab: alias.tab || data.tab};
+    const alias = config.aliases.find((row) => row.module === data.module && row.view === data.view
+      && (!row.from_tab || row.from_tab === data.tab));
+    if (alias && alias.target === module) data = {...data, view: alias.target_view, tab: alias.tab || (alias.from_tab ? "" : data.tab)};
     if (data.module !== module || !views[data.view]) return;
     const key = `${module}/${data.view}`, group = config.tab_groups[key];
     const requested = group?.aliases?.[data.tab] || data.tab;
@@ -270,10 +271,11 @@
         if (!tab) return false;
         if (tab.getAttribute("aria-selected") !== "true") tab.click();
       }
-      if (!group && config.tabs.includes(data.tab)) {
+      const nestedTab = config.legacy_tabs?.[data.tab] || data.tab;
+      if (!group && config.tabs.includes(nestedTab)) {
         waitFor(() => {
           const nested = Array.from(document.querySelectorAll('[role="tab"]'))
-            .find((item) => item.offsetParent !== null && (window.aiquantUiSource?.(item) || item.textContent.trim()) === data.tab);
+            .find((item) => item.offsetParent !== null && (window.aiquantUiSource?.(item) || item.textContent.trim()) === nestedTab);
           if (!nested) return false;
           if (nested.getAttribute("aria-selected") !== "true") nested.click();
           return true;
@@ -337,6 +339,15 @@
         const button = document.getElementById(id);
         if (!button) return false;
         if (!button.classList.contains("hidden")) button.click();
+        return true;
+      }, ticket);
+      if (module === "strategy" && data.view === "qlib") waitFor(() => {
+        const catalog = document.getElementById("qlib-model-catalog-refresh");
+        if (!catalog) return false;
+        if (!catalog.dataset.catalogRequested) {
+          catalog.dataset.catalogRequested = "1";
+          catalog.click();
+        }
         return true;
       }, ticket);
       return true;

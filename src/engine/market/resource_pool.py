@@ -5,9 +5,12 @@ from __future__ import annotations
 import re
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import pandas as pd
+from openpyxl import Workbook
 
+from src.core.config import get_settings
 from src.core.logger import get_logger
 from src.core.repository import Repository
 from src.core.timeutil import utc_now_iso
@@ -36,17 +39,18 @@ class ResourcePoolService:
         self.repo = repo or Repository()
         self.data = data or DataSourceManager()
 
-    def list_pools(self) -> list[dict[str, Any]]:
+    def list_pools(self, market: str | None = None) -> list[dict[str, Any]]:
         rows = self.repo.db.query(
             """
             SELECT p.*,
                    COUNT(i.id) AS symbol_count,
                    COALESCE(SUM(i.weight), 0) AS total_weight
               FROM resource_pools p
-              LEFT JOIN resource_pool_items i ON i.pool_id = p.id
+              LEFT JOIN resource_pool_items i ON i.pool_id = p.id AND (? IS NULL OR i.market = ?)
              GROUP BY p.id
              ORDER BY p.updated_at DESC, p.id DESC
-            """
+            """,
+            (market, market),
         )
         return rows
 
@@ -86,6 +90,26 @@ class ResourcePoolService:
             """,
             (target_pool_id,),
         )
+
+    def export(self, pool_id: int) -> str:
+        self.repo.get("resource_pools", pool_id)
+        rows = [row for row in self.list_items(pool_id) if row["market"] == current_market()]
+        columns = ("market", "symbol", "name", "weight", "tags", "remark")
+        book = Workbook()
+        sheet = book.active
+        sheet.title = "Watchlist"
+        sheet.append(columns)
+        for row in rows:
+            sheet.append([row.get(key) for key in columns])
+            for cell in sheet[sheet.max_row]:
+                if isinstance(cell.value, str):
+                    cell.data_type = "s"
+        folder = get_settings().data_dir / "exports" / "watchlists" / uuid4().hex
+        folder.mkdir(parents=True)
+        path = folder / f"watchlist-{pool_id}.xlsx"
+        book.save(path)
+        book.close()
+        return str(path)
 
     def add_symbols(
         self,

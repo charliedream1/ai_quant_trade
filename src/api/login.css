@@ -1,0 +1,13 @@
+:root { color-scheme: light dark; font-family: Inter, "Microsoft YaHei", system-ui, sans-serif; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 1.25rem; box-sizing: border-box; background: #eef4f8; color: #172738; }
+main { width: min(100%, 25rem); padding: clamp(1.5rem, 6vw, 2.6rem); box-sizing: border-box; background: #fff; border: 1px solid #ccdce8; border-radius: 1rem; box-shadow: 0 16px 48px #183e5814; }
+h1 { margin: 0; font-size: 1.5rem; }
+p { margin: .75rem 0 1.5rem; line-height: 1.6; }
+p[role="alert"] { color: #a02220; }
+form { display: grid; gap: .7rem; }
+input, button, .action { box-sizing: border-box; min-height: 2.75rem; font: inherit; border-radius: .4rem; }
+input { width: 100%; border: 1px solid #7c94a6; padding: .55rem .75rem; }
+button, .action { background: #096365; border: 1px solid transparent; color: white; cursor: pointer; padding: .55rem 1rem; }
+.action { display: grid; place-items: center; text-decoration: none; }
+:focus-visible { outline: 3px solid #218d91; outline-offset: 3px; }
+@media (prefers-color-scheme: dark) { body { background: #101b26; color: #eef6fa; } main { background: #192c3b; border-color: #416077; } p[role="alert"] { color: #ffaba7; } }
