@@ -67,7 +67,7 @@ class RiskManager:
             peak = max(self.state["price_peaks"].get(symbol, price), price)
             self.state["price_peaks"][symbol] = peak
             lots = [lot for sleeve in book.sleeves.values() for lot in sleeve.state["lots"].get(symbol, [])]
-            entry = sum(lot["price"] * lot["quantity"] for lot in lots) / quantity
+            entry = sum(lot.get("risk_price", lot["price"]) * lot["quantity"] for lot in lots) / quantity
             age = book.session - min(lot["open_session"] for lot in lots)
             average_range = atr(frame.history.get(symbol, ()), p["atr_window"])
             checks = {
@@ -219,6 +219,7 @@ class RiskManager:
             weights = np.asarray([targets[s] for s in names])
             variance = float(weights @ matrix @ weights)
             volatility = float(np.sqrt(max(variance, 0) * config()["defaults"]["annual_periods"]))
+            forecast_before = volatility
             if p["target_volatility"] and volatility > p["target_volatility"]:
                 factor = p["target_volatility"] / volatility
                 targets.update({s: targets[s] * factor for s in names})
@@ -229,6 +230,9 @@ class RiskManager:
             contributions = weights * (matrix @ weights) / variance if variance > 0 else np.zeros(len(names))
             return {
                 "annual_volatility": volatility,
+                "forecast_before_scaling": forecast_before,
+                "target_volatility": p["target_volatility"],
+                "unlevered_target_exposure": sum(targets.values()),
                 "observations": len(panel),
                 "contributions": dict(zip(names, map(float, contributions), strict=True)),
             }

@@ -87,6 +87,7 @@ def experiment_snapshot(
                 "engine": payload.get("engine"),
                 "market": payload.get("market") or current_market(),
                 "symbols": list(symbols),
+                **({"pool_snapshot": payload["pool_snapshot"]} if payload.get("pool_snapshot") else {}),
                 "start_date": payload["start_date"],
                 "end_date": payload["end_date"],
                 "initial_capital": payload["initial_capital"],

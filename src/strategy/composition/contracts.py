@@ -5,6 +5,9 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any
 
+from src.strategy.research_data.pit import resolve_metadata
+from src.strategy.research_data.returns import adjusted_history
+
 from .config import fail
 
 
@@ -35,10 +38,23 @@ class Frame:
         metadata: dict[str, dict[str, Any]] | None = None,
         account: dict[str, Any] | None = None,
     ):
-        selected = {}
+        selected: dict[str, tuple[Mapping[str, Any], ...]] = {}
+        resolved_metadata = resolve_metadata(metadata or {}, as_of)
         for symbol, rows in sorted(history.items()):
+            if (metadata or {}).get(symbol, {}).get("_research_contract") and symbol not in resolved_metadata:
+                selected[symbol] = ()
+                continue
+            source_rows = (
+                adjusted_history(rows, as_of)
+                if any(
+                    row.get("corporate_actions")
+                    for row in rows
+                    if str(row.get("date") or row.get("timestamp"))[:10] <= as_of
+                )
+                else rows
+            )
             accepted = sorted(
-                [dict(row) for row in rows if str(row.get("timestamp") or row.get("date"))[:10] <= as_of],
+                [dict(row) for row in source_rows if str(row.get("timestamp") or row.get("date"))[:10] <= as_of],
                 key=lambda row: str(row.get("timestamp") or row.get("date")),
             )
             dates = [str(row.get("timestamp") or row.get("date"))[:10] for row in accepted]
@@ -50,7 +66,7 @@ class Frame:
             )
         meta = {
             symbol: MappingProxyType(dict(values))
-            for symbol, values in (metadata or {}).items()
+            for symbol, values in resolved_metadata.items()
             if str(values.get("available_at") or "9999")[:10] <= as_of
         }
         return cls(as_of, MappingProxyType(selected), MappingProxyType(meta), account or {})

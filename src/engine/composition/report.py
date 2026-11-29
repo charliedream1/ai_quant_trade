@@ -17,7 +17,13 @@ def figures(result: dict[str, Any]) -> dict[str, go.Figure]:
     equity = go.Figure()
     if curve.get("dates"):
         equity.add_trace(go.Scatter(x=curve["dates"], y=curve["equity"], name="组合净值金额"))
-        equity.add_trace(go.Scatter(x=curve["dates"], y=curve["benchmark"], name="固定池价格基准"))
+        equity.add_trace(
+            go.Scatter(
+                x=curve["dates"],
+                y=curve["benchmark"],
+                name=(result.get("metrics") or {}).get("benchmark_label", "固定池价格基准"),
+            )
+        )
     target = result.get("targets") or {}
     weights = go.Figure(go.Bar(x=list(target), y=list(target.values()), name="目标权重"))
     weights.update_yaxes(tickformat=".0%")
@@ -77,6 +83,7 @@ def render(run: dict[str, Any], result: dict[str, Any]) -> str:
         plots=plots,
         ui=ui,
         metric_rows=metric_rows,
+        attribution=result.get("attribution"),
         details=json.dumps(display, ensure_ascii=False, indent=2),
         css=(directory / "report.css").read_text(encoding="utf-8"),
     )

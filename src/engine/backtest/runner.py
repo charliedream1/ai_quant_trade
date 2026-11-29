@@ -32,6 +32,7 @@ from .engines import (
     get_backtest_engine,
 )
 from .experiments import complete_snapshot, experiment_snapshot
+from .pools import normalize_pool_symbols, pool_settings, verified_pool
 
 SymbolList = list[str]
 LOG = get_logger("backtest.runner")
@@ -46,7 +47,14 @@ class BacktestRunner:
         payload = {**payload, "market": selected_market}
         strategy_id = int(payload["strategy_id"])
         self.repo.get("strategies", strategy_id)
-        symbols = _normalize_symbols(payload.get("symbols") or payload.get("universe") or ["000001"])
+        selection = verified_pool(payload.get("pool_snapshot"), selected_market, payload["start_date"])
+        symbols = (
+            normalize_pool_symbols(selection["symbols"], selected_market)
+            if selection
+            else _normalize_symbols(payload.get("symbols") or payload.get("universe") or ["000001"])
+        )
+        if selection and len(symbols) > pool_settings()["max_candidates"]:
+            raise ValueError("所选证券数量超过回测上限")
         if selected_market == "HK":
             symbols = [hk_symbol(symbol) for symbol in symbols]
         resolution = StrategyParameters(repo=self.repo).resolve(
@@ -55,6 +63,8 @@ class BacktestRunner:
         params = resolution["resolved_params"]
         capability = strategy_capability(strategy_id, params, self.repo)
         engine_key = resolve_engine(payload.get("engine"), capability)
+        if selection and engine_key == "qlib":
+            raise ValueError("请在 Qlib 实验页选择该数据集及其股票池")
         if selected_market == "HK" and engine_key != "simple":
             raise BusinessError(ErrorCode.INVALID_PARAM, "HK currently supports the ordinary cash-equity simple engine")
         if engine_key == "qlib" and payload.get("execution_costs"):

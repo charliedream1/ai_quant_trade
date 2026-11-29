@@ -13,7 +13,10 @@ from src.engine.execution.runtime import prepare_execution
 from src.strategy.composition.config import config, fail
 from src.strategy.composition.contracts import Frame
 
+from .attribution import Attribution
+from .benchmark import BenchmarkLedger
 from .book import PortfolioBook
+from .corporate_actions import apply_actions, cash_interest, preopen_frame, settle_close_payments
 from .execution import execute_targets
 from .metrics import performance
 from .tree import AllocationTree, aggregate, clipped
@@ -38,10 +41,20 @@ class CompositionSimulation:
             s: [row for row in rows if request.get("start_date", "") <= row["date"] <= request["end_date"]]
             for s, rows in snapshot["history"].items()
         }
-        self.execution_gaps = capability_gaps(selected_history, plan["execution"]["_cost_policy"])
+        self.execution_gaps = capability_gaps(
+            selected_history,
+            plan["execution"]["_cost_policy"],
+            corporate_actions_supported=snapshot.get("research_contract") == 1,
+        )
         self.cancelled = cancelled
         self.state = state or {}
-        self.tree = AllocationTree(plan, store, request, emit, state, cancelled=cancelled)
+        periods = request.get("experiment_periods")
+        fit_frame = (
+            Frame.create(periods["validation"][1], snapshot["history"], snapshot.get("metadata"))
+            if periods and request.get("model_fit") == "fixed"
+            else None
+        )
+        self.tree = AllocationTree(plan, store, request, emit, state, cancelled=cancelled, fit_frame=fit_frame)
         self.book = PortfolioBook(
             plan["execution"]["initial_capital"], self.tree.leaves(), self.state.get("book"), self.tree.groups()
         )
@@ -63,6 +76,20 @@ class CompositionSimulation:
             {row["date"] for rows in snapshot["history"].values() for row in rows if row["date"] <= request["end_date"]}
         )
         self.rows = {s: {row["date"]: row for row in rows} for s, rows in snapshot["history"].items()}
+        self.economic_flows = deepcopy(self.state.get("economic_flows", []))
+        self.attribution = (
+            Attribution(self.book.capital) if request["mode"] in {"backtest", "replay"} and not state else None
+        )
+        self.benchmark_book = (
+            BenchmarkLedger(
+                self.book.capital,
+                snapshot,
+                request.get("benchmark_id") or plan["portfolio"]["params"].get("benchmark_id", ""),
+                self.state.get("benchmark_book"),
+            )
+            if snapshot.get("research_contract") == 1
+            else None
+        )
 
     def frame(self, day: str) -> Frame:
         return Frame.create(day, self.snapshot["history"], self.snapshot.get("metadata"), self.book.snapshot())
@@ -110,6 +137,11 @@ class CompositionSimulation:
     def step(self, day: str, decide: bool = True, record: bool = True) -> None:
         if self.cancelled and self.cancelled():
             raise fail("cancelled")
+        attribution = self.attribution if record else None
+        if attribution:
+            before = self.book.snapshot()
+            before_prices = self.book.prices.copy()
+            first_flow = len(self.economic_flows)
         previous = [value for value in self.days if value < day]
         prior = previous[-1] if previous else day
         prior_frame = self.frame(prior)
@@ -118,6 +150,15 @@ class CompositionSimulation:
         if old_day:
             self.book.session += max(0, len([value for value in self.days if old_day < value <= day]) - 1)
         opens = {s: values[day] for s, values in self.rows.items() if day in values}
+        if self.benchmark_book:
+            interest = cash_interest(self.book, self.snapshot.get("cash_rates", []), old_day, day)
+            flows = apply_actions(self.book, opens, day, self.tree)
+            if interest:
+                flows.append(interest)
+            self.economic_flows.extend(flows)
+            if flows:
+                self.emit("economic_flows", day, flows)
+            prior_frame = preopen_frame(prior_frame, opens, day)
         self.book.prices.update({s: float(row["open"]) for s, row in opens.items()})
         prior_frame = Frame(prior_frame.as_of, prior_frame.history, prior_frame.metadata, self.book.snapshot())
         if self.request["mode"] == "paper" and self.pending_valid_until and day > self.pending_valid_until:
@@ -140,6 +181,11 @@ class CompositionSimulation:
         if fills["orders"] or fills["capital_flows"]:
             self.emit("execution", day, fills)
         self.book.prices.update({s: float(row["close"]) for s, row in opens.items()})
+        if self.benchmark_book:
+            payments = settle_close_payments(self.book, day)
+            self.economic_flows.extend(payments)
+            if payments:
+                self.emit("economic_flows", day, payments)
         current = self.frame(day)
         if decide:
             try:
@@ -174,13 +220,19 @@ class CompositionSimulation:
                 )
                 / len(self.rows)
             )
+            if self.benchmark_book:
+                benchmark = self.benchmark_book.step(day, opens)
+            if attribution:
+                attribution.record(
+                    before, before_prices, snapshot, self.book.prices, fills, self.economic_flows[first_flow:]
+                )
             values = {
                 "dates": day,
                 "equity": nav,
                 "benchmark": benchmark,
                 "drawdown": nav / peak - 1,
                 "cash": snapshot["cash"],
-                "exposure": 1 - snapshot["cash"] / nav if nav > 0 else 0.0,
+                "exposure": sum(snapshot["weights"].values()) if nav > 0 else 0.0,
                 "position_count": len(snapshot["positions"]),
             }
             for key, value in values.items():
@@ -200,11 +252,19 @@ class CompositionSimulation:
 
     def run(self) -> dict[str, Any]:
         mode = self.request["mode"]
-        if mode == "paper" and self.pending_valid_until and self.request["end_date"] > self.pending_valid_until:
+        if (
+            mode == "paper"
+            and not self.benchmark_book
+            and self.pending_valid_until
+            and self.request["end_date"] > self.pending_valid_until
+        ):
             self.pending_due = False
         if not self.days:
             raise fail("no_history")
-        if mode in {"screen", "targets"}:
+        if mode == "train":
+            if not self.tree.fit_models():
+                raise fail("invalid", "the selected strategy does not have a trainable model")
+        elif mode in {"screen", "targets"}:
             day = self.days[-1]
             self.book.prices.update(
                 {s: float(values[day]["close"]) for s, values in self.rows.items() if day in values}
@@ -233,7 +293,15 @@ class CompositionSimulation:
                         + timedelta(days=config()["defaults"]["agent"]["validity_days"])
                     ).isoformat()
             else:
-                self.step(day, decide=not self.request.get("risk_only", False))
+                catchup = (
+                    [d for d in self.days if self.book.last_day < d <= day]
+                    if self.benchmark_book and self.book.last_day
+                    else [day]
+                )
+                for next_day in catchup:
+                    self.step(next_day, decide=next_day == day and not self.request.get("risk_only", False))
+                    if next_day != day:
+                        self.pending_due = False
         else:
             selected = [day for day in self.days if self.request["start_date"] <= day <= self.request["end_date"]]
             if not selected:
@@ -248,8 +316,20 @@ class CompositionSimulation:
         metrics = performance(self.curve, self.orders, self.trades, self.book.capital) if self.curve["dates"] else {}
         metrics.update(cost_summary(self.orders, self.book.capital, self.book.nav()))
         metrics.update(execution_costs=self.plan["execution"]["_cost_policy"], execution_gaps=self.execution_gaps)
+        if self.benchmark_book:
+            metrics.update(
+                benchmark_label="Dated constituent theoretical total-return benchmark"
+                if self.benchmark_book.benchmark_id
+                else "Fixed start-universe total-return benchmark",
+                cash_interest=sum(r.get("amount", 0) for r in self.economic_flows if r["type"] == "cash_interest"),
+                cash_distributions=sum(r.get("cash_income", 0) for r in self.economic_flows),
+                benchmark_income=self.benchmark_book.state["income"],
+            )
         return {
             "metrics": metrics,
+            "attribution": self.attribution.report(self.curve["equity"][-1], self.curve["benchmark"][-1])
+            if self.attribution and self.curve["equity"]
+            else None,
             "curve": self.curve,
             "trades": self.trades,
             "orders": self.orders,
@@ -262,11 +342,13 @@ class CompositionSimulation:
                 self.tree.runtime.research_history, self.snapshot["history"], self.request["end_date"]
             ),
             "agent_validation_mode": self.request.get("agent_mode", "off"),
+            "agent_replay_coverage": self.tree.replay_coverage(),
             "agent_model_budget": {
                 "used": self.request["_agent_strategy_budget"].used,
                 "limit": self.request["_agent_strategy_budget"].limit,
             },
             "decision_errors": self.decision_errors,
+            "economic_flows": self.economic_flows,
             "source": self.snapshot["source"],
             "is_mock": self.snapshot["is_mock"],
             "limitations": self.snapshot.get("limitations", []),
@@ -286,4 +368,6 @@ class CompositionSimulation:
             "transfers": self.transfers,
             "sleeve_curves": self.sleeve_curves,
             "initial_prices": self.initial_prices,
+            "economic_flows": self.economic_flows,
+            "benchmark_book": self.benchmark_book.state if self.benchmark_book else None,
         }

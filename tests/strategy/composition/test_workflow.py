@@ -29,6 +29,12 @@ def test_rule_run_persists_actual_events_report_and_registered_strategy(client):
     assert result["result"]["is_mock"]
     assert len(result["result"]["curve"]["dates"]) > 20
     assert service.store.artifact(started["id"], "report.html").is_file()
+    attribution = result["result"]["attribution"]
+    assert attribution["security_pnl"] and attribution["sleeve_pnl"]
+    assert attribution["net_return"] == pytest.approx(result["result"]["metrics"]["total_return"])
+    assert attribution["security_residual"] == pytest.approx(0, abs=1e-7)
+    assert attribution["sleeve_residual"] == pytest.approx(0, abs=1e-7)
+    assert service.store.artifact(started["id"], "attribution.json").is_file()
     assert any(row["kind"] == "stage" for row in service.store.events(started["id"]))
     version = service.store.version(result["version_id"])
     assert version["strategy_id"]

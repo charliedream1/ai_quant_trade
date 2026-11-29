@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from src.portfolio.active_risk import active_risk
 from src.portfolio.allocation import allocate, strategy_budgets
 from src.risk.policies import RiskManager
 from src.strategy.composition.contracts import Frame
@@ -43,10 +44,13 @@ class AllocationTree:
         budget: float = 1.0,
         cancelled=None,
         capital: float | None = None,
+        fit_frame: Frame | None = None,
     ):
         self.plan, self.key, self.budget, self.emit = plan, key, budget, emit
         self.universe_override = request.get("symbols") if key == "main" else None
-        self.universe_limit = set(request["symbols"]) if request.get("resource_pool_id") else None
+        self.universe_limit = (
+            set(request["symbols"]) if request.get("resource_pool_id") or request.get("pool_snapshot") else None
+        )
         root_capital = capital if capital is not None else plan["execution"]["initial_capital"]
         self.children = [
             AllocationTree(
@@ -59,6 +63,7 @@ class AllocationTree:
                 budget * s["budget"],
                 cancelled,
                 root_capital,
+                fit_frame,
             )
             for s in plan["sleeves"]
         ]
@@ -67,6 +72,8 @@ class AllocationTree:
         def scoped_emit(kind, text, data=None):
             emit(kind, text, {**(data if isinstance(data, dict) else {}), "scope": key})
 
+        if fit_frame is not None:
+            fit_frame = self._universe_frame(fit_frame)
         self.agent = AgentGateway(request, store, scoped_emit, key) if request.get("agent_mode") != "off" else None
         self.runtime = PipelineRuntime(
             plan,
@@ -76,11 +83,36 @@ class AllocationTree:
             ModelArtifacts() if store else None,
             research_permit=request.get("_alpha_permit"),
             agent_permit=request.get("_agent_strategy_permit"),
+            fit_frame=fit_frame,
+            experiment_periods=request.get("experiment_periods") if fit_frame else None,
         )
         self.last_budget = (state or {}).get("budgets", {}).get(key) or {s["id"]: s["budget"] for s in plan["sleeves"]}
         self.runtime.research_history = (state or {}).get("agent_score_history", {}).get(key, [])
         self.diagnostics: list[dict[str, Any]] = []
         self.initial_capital = root_capital * budget
+
+    def fit_models(self):
+        return self.runtime.fit_models() + sum(child.fit_models() for child in self.children)
+
+    def _universe_frame(self, frame):
+        names = set(self.universe_override or self.plan["universe"]["symbols"])
+        if self.universe_limit is not None:
+            names &= self.universe_limit
+        histories = {symbol: rows for symbol, rows in frame.history.items() if symbol in names}
+        return Frame(frame.as_of, histories, frame.metadata, frame.account)
+
+    def replay_coverage(self):
+        rows = []
+        if self.agent and self.agent.request_dates:
+            rows.append(
+                {
+                    "sleeve": self.key,
+                    "requested_dates": sorted(self.agent.request_dates),
+                    "replayed_dates": sorted(self.agent.replayed_dates),
+                    "missing_dates": sorted(self.agent.request_dates - self.agent.replayed_dates),
+                }
+            )
+        return rows + [row for child in self.children for row in child.replay_coverage()]
 
     def leaves(self) -> dict[str, float]:
         if not self.children:
@@ -127,11 +159,7 @@ class AllocationTree:
             if self.key + "/cash" in book.sleeves:
                 targets[self.key + "/cash"] = {}
         elif due:
-            names = set(self.universe_override or self.plan["universe"]["symbols"])
-            if self.universe_limit is not None:
-                names &= self.universe_limit
-            histories = {s: rows for s, rows in local.history.items() if s in names}
-            filtered = Frame(local.as_of, histories, local.metadata, local.account)
+            filtered = self._universe_frame(local)
             observations = self.runtime.evaluate(filtered)
             if observations and all(row.status == "unknown" for row in observations.values()):
                 weights = view.snapshot()["weights"]
@@ -153,6 +181,8 @@ class AllocationTree:
     ) -> dict[str, dict[str, float]]:
         allowed, diagnostic = self.risk.evaluate(aggregate(targets), frame, self.view(book), commit=commit)
         self.diagnostics.append({"as_of": frame.as_of, "phase": "close" if commit else "open", "risk": diagnostic})
+        if self.plan["portfolio"]["component"] == "index_enhancement":
+            self.diagnostics[-1]["index_active_risk"] = active_risk(allowed, frame, self.plan["portfolio"]["params"])
         self.emit("risk", self.key, {"as_of": frame.as_of, "phase": "close" if commit else "open", **diagnostic})
         return clipped(targets, allowed)
 

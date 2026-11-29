@@ -11,9 +11,11 @@ from uuid import uuid4
 from loguru import logger
 
 from src.agent.providers import provider_snapshot
+from src.core.research_periods import PHASES, research_periods
 from src.core.stream_control import stream_pause
 from src.core.task_control import TaskEvent, TaskLease, cancel_lease, lease_alive
 from src.core.timeutil import utc_now_iso
+from src.engine.backtest.pools import normalize_pool_symbols, verified_pool
 from src.engine.composition.data import load_snapshot
 from src.engine.composition.preflight import preflight
 from src.engine.composition.report import render
@@ -78,9 +80,31 @@ class PipelineService:
     def _normalize(self, payload: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
         request = dict(payload)
         mode = request.get("mode") or "screen"
-        if mode not in {"screen", "targets", "backtest", "replay", "paper"}:
+        if mode not in {"screen", "targets", "backtest", "replay", "paper", "train"}:
             raise fail("invalid", "mode")
         request["mode"] = mode
+        fit = request.get("model_fit") or "rolling"
+        if fit not in {"rolling", "fixed"}:
+            raise fail("invalid", "model fit mode")
+        if fit == "fixed" or mode == "train":
+            periods = request.get("experiment_periods") or {}
+            if not isinstance(periods, dict) or set(periods) != set(PHASES):
+                raise fail("invalid", "declare training, validation and test periods")
+            if any(not isinstance(bounds, (list, tuple)) or len(bounds) != 2 for bounds in periods.values()):
+                raise fail("invalid", "each period requires two dates")
+            periods = research_periods([bound for phase in PHASES for bound in periods[phase]])
+            if mode not in {"train", "backtest", "replay"}:
+                raise fail("invalid", "fixed fitting requires a historical experiment")
+            request.update(model_fit="fixed", experiment_periods=periods)
+            if mode == "train":
+                request.update(start_date=periods["train"][0], end_date=periods["validation"][1], agent_mode="off")
+            elif (
+                not periods["test"][0]
+                <= str(request.get("start_date") or "")
+                <= str(request.get("end_date") or "")
+                <= periods["test"][1]
+            ):
+                raise fail("invalid", "fixed models can be evaluated only in the declared test period")
         if mode == "paper" and request.get("execution_costs"):
             raise fail("invalid", "本次执行费用覆盖用于研究回测；模拟账户沿用发布方案，调整后请创建新版本和账户")
         request["end_date"] = str(request.get("end_date") or today())
@@ -96,9 +120,17 @@ class PipelineService:
         ):
             raise fail("invalid", "dates")
         request["market"] = str(request.get("market") or "CN").upper()
-        if request["market"] not in {"CN", "US"}:
+        if request["market"] not in self.cfg["defaults"]["instruments"]:
             raise fail("invalid", "market")
-        if request.get("resource_pool_id"):
+        pool_start = (
+            request["experiment_periods"]["train"][0] if request.get("model_fit") == "fixed" else request["start_date"]
+        )
+        selection = verified_pool(request.get("pool_snapshot"), request["market"], pool_start)
+        if selection:
+            request["symbols"] = normalize_pool_symbols(selection["symbols"], request["market"])
+            if len(request["symbols"]) > self.cfg["defaults"]["max_symbols"]:
+                raise fail("invalid", "selected pool exceeds the workshop symbol limit")
+        elif request.get("resource_pool_id"):
             request["symbols"] = [
                 row["symbol"]
                 for row in ResourcePoolService().list_items(int(request["resource_pool_id"]))
@@ -218,8 +250,17 @@ class PipelineService:
             plan = prepare_execution(plan, request)
             self.store.write(run_id, "request.json", request)
             self.store.write(run_id, "definition.json", version)
-            snapshot = load_snapshot(request, plan, emit)
+            data_request = request
+            if request.get("model_fit") == "fixed":
+                data_request = {**request, "start_date": request["experiment_periods"]["train"][0]}
+            snapshot = load_snapshot(data_request, plan, emit)
             warnings = preflight(plan, snapshot, request)
+            if request.get("benchmark_id"):
+                if request["mode"] not in {"backtest", "replay"} or snapshot.get("research_contract") != 1:
+                    raise fail("invalid", "a benchmark override requires a dated research snapshot for the backtest")
+                configured = plan["portfolio"]["params"].get("benchmark_id")
+                if plan["portfolio"]["component"] == "index_enhancement" and configured != request["benchmark_id"]:
+                    raise fail("invalid", "index enhancement must use its saved strategy benchmark")
             self.store.write(run_id, "snapshot.json", snapshot)
             request_runtime = {**request, "_cancelled": cancel.is_set}
             if request["mode"] == "paper":
@@ -282,6 +323,19 @@ class PipelineService:
                     "unexercised_models": validation["unexercised_models"],
                 },
             )
+            result["experiment_scope"] = {
+                "market": request["market"],
+                "universe": sorted(request["symbols"] if request.get("pool_snapshot") else snapshot["history"]),
+                "pool_snapshot": request.get("pool_snapshot"),
+                "start_date": request["start_date"],
+                "end_date": request["end_date"],
+                "periods": request.get("experiment_periods"),
+                "model_fit": request.get("model_fit", "rolling"),
+                "strategy_version": version["id"],
+                "snapshot_id": result["snapshot_id"],
+                "benchmark_id": request.get("benchmark_id") or plan["portfolio"]["params"].get("benchmark_id"),
+                "benchmark_label": result["metrics"].get("benchmark_label"),
+            }
             status = "failed" if result["decision_errors"] else "finished"
             if account:
                 state = {
@@ -301,6 +355,8 @@ class PipelineService:
                 self.store.save_account(account["id"], account["version"], state, simulation.book.last_day)
                 result["account_id"] = account["id"]
             self.store.write(run_id, "ledger.json", result.pop("ledger"))
+            if result.get("attribution") is not None:
+                self.store.write(run_id, "attribution.json", result["attribution"])
             self.store.write(run_id, "result.json", result)
             row = {"id": run_id, "status": status, "request": request}
             (self.store.directory(run_id) / "report.html").write_text(render(row, result), encoding="utf-8")

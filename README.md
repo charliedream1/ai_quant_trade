@@ -263,6 +263,10 @@ The workspace requires **Python 3.10–3.14** (current patch releases; minimum 3
 
 Open `http://127.0.0.1:8000/app/`. On Linux, create the declared environment and use `.venv-secure/bin/python`. Business settings live in YAML under `egs/`; private keys stay in local `.env` / `.llm_env`. See [access and source-review rules](docs/usage/access_and_execution.md) before remote use or custom Python execution. Qlib signal analysis and the native Qlib Workflow are separate capabilities; the latter needs its own data and configuration. Broker/live execution also requires a configured channel and checks.
 
+The graphical strategy workshop and Qlib Lab support scoped experiments with
+saved strategy or training records, rule-based backtests, and performance
+attribution. [Strategy experiment walkthrough](docs/usage/research_workspace.en.md#factor-research-and-execution)
+
 ### Installable Python package
 
 The distribution is `b001-all-in-one`; the existing import namespace remains

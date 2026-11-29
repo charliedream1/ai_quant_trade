@@ -53,7 +53,7 @@ def _build_intents(book, targets, opens, frame, policy, emergency):
         intents[symbol] = {}
         for key, sleeve in book.sleeves.items():
             weight = float(targets.get(key, {}).get(symbol, 0))
-            desired = int(nav * weight / price) // lot * lot
+            desired = int((nav * weight / price + epsilon) / lot) * lot
             current = sleeve.quantity(symbol)
             delta = desired - current
             if blocked_reason(opens[symbol], delta > 0, policy.get("_cost_policy", {}), book.last_day):
@@ -150,20 +150,28 @@ def execute_targets(
             history = frame.history.get(symbol, ())[-policy["liquidity_window"] :]
             average_volume = float(np.mean([float(row.get("volume") or 0) for row in history])) if history else 0.0
             capacity = int(average_volume * policy["max_participation"]) // lot * lot
+            reason = "liquidity_capacity"
             if symbol not in emergency:
-                capacity = min(capacity, int(turnover_left / raw_price) // lot * lot)
+                turnover_capacity = int(turnover_left / raw_price) // lot * lot
+                if turnover_capacity < capacity:
+                    capacity, reason = turnover_capacity, "turnover_capacity"
             quantity = min(sum(requests.values()), capacity)
             limits = dict(hard_limits or {})
             if buy and limits:
                 positions = book.positions()
                 if symbol not in positions and len(positions) >= limits["max_positions"]:
                     quantity = 0
+                    reason = "position_limit"
                 limits["max_weight"] = min(
                     limits["max_weight"], sum(values.get(symbol, 0) for values in targets.values())
                 )
             order, closed = market_fill(
                 book, symbol, requests, quantity, lot, settlement, raw_price, buy, policy, limits
             )
+            if order["status"] in {"partial", "deferred"}:
+                order["reason"] = (
+                    reason if order["quantity"] >= quantity or reason == "position_limit" else "cash_or_weight_limit"
+                )
             orders.append(order)
             trades.extend(closed)
             turnover_left = max(0.0, turnover_left - order["quantity"] * raw_price)

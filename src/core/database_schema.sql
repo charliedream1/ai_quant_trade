@@ -380,6 +380,7 @@
         price REAL NOT NULL,
         quantity INTEGER NOT NULL,
         fee REAL NOT NULL DEFAULT 0,
+        execution_costs TEXT NOT NULL DEFAULT '{}',
         traded_at TEXT NOT NULL
     );
 

@@ -1,6 +1,24 @@
 # File format: YAML, UTF-8
 datasets: {}
 split_fractions: [0.6, 0.2, 0.2]
+signal_profiles:
+  momentum: {label: Price momentum, kind: rule, method: momentum, lookback: 20}
+  reversion: {label: Short-term mean reversion, kind: rule, method: reversion, lookback: 5}
+  q_allocation:
+    label: Q-learning allocation
+    kind: reinforcement
+    lookback: 20
+    min_samples: 20
+    epochs: 12
+    learning_rate: 0.1
+    discounts: [0.0, 0.8]
+supervised_label_horizon: 2
+max_fee_bps: 100
+execution:
+  slippage_bps: 5
+  max_participation_pct: 1
+  liquidity_window: 20
+  stress_slippage_bps: [5, 10, 20]
 models:
   lightgbm:
     label: LightGBM
@@ -42,10 +60,23 @@ models:
     kwargs: {loss: RMSE, thread_count: 2, depth: 6}
   mlp:
     label: PyTorch MLP
-    class: DNNModelPytorch
-    module_path: qlib.contrib.model.pytorch_nn
+    class: ValidationLossMLP
+    module_path: src.engine.research.qlib_mlp
     requires: [torch]
-    kwargs: {input_dim: 158, GPU: -1, n_epochs: 20}
+    infer_processors:
+      - class: ProcessInf
+      - class: RobustZScoreNorm
+        kwargs: {fields_group: feature, clip_outlier: true}
+      - class: Fillna
+        kwargs: {fields_group: feature}
+    kwargs:
+      GPU: -1
+      seed: 42
+      max_steps: 80
+      eval_steps: 10
+      early_stop_rounds: 20
+      scheduler: null
+      pt_model_kwargs: {input_dim: 158, layers: [64, 32]}
 strategies:
   topk:
     label: Top-K dropout

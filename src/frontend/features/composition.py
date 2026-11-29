@@ -14,6 +14,7 @@ from src.strategy.composition.config import config, templates
 from src.strategy.research_data.config import research_config
 
 from .agent_strategy_controls import render_agent_controls
+from .backtest_pools import render_pool_picker
 from .composition_editor import render_editor
 from .composition_graph import render_graph
 from .execution_costs import render_execution_controls
@@ -73,19 +74,28 @@ def render_composition(service):
                 interactive=True,
             )
         with gr.Row():
-            start = gr.DateTime(label=ui["start"], include_time=False, type="string", interactive=True,
-                                elem_id="workshop-range-start")
-            end = gr.DateTime(label=ui["end"], include_time=False, type="string", interactive=True,
-                              elem_id="workshop-range-end")
+            start = gr.DateTime(
+                label=ui["start"], include_time=False, type="string", interactive=True, elem_id="workshop-range-start"
+            )
+            end = gr.DateTime(
+                label=ui["end"], include_time=False, type="string", interactive=True, elem_id="workshop-range-end"
+            )
+            benchmark = gr.Textbox(label="归因基准 ID", placeholder="留空使用策略或股票池基准")
         with gr.Accordion("训练、验证与测试区间", open=False):
-            gr.Markdown("分阶段评估会用同一策略版本运行所选区间。模型训练在 Qlib 实验完成。")
+            gr.Markdown("固定训练在验证期结束时冻结模型，供测试期回测使用。规则策略可直接回测。")
+            model_fit = gr.Dropdown(
+                [("滚动训练", "rolling"), ("固定训练与样本外测试", "fixed")],
+                value="rolling",
+                label="模型训练方式",
+                interactive=True,
+            )
             phase = gr.Dropdown(
                 [("单次日期范围", "range"), ("训练期", "train"), ("验证期", "validation"), ("测试期", "test")],
                 value="range",
                 label="评估阶段",
                 interactive=True,
             )
-            split_dates = []
+            split_dates: list[gr.DateTime] = []
             for phase_name, name in (("train", "训练"), ("validation", "验证"), ("test", "测试")):
                 with gr.Row():
                     split_dates.extend(
@@ -97,6 +107,15 @@ def render_composition(service):
                         )
                         for point, label in (("start", "开始"), ("end", "结束"))
                     )
+
+        def pool_context(market, mode_value, phase_value, fit_value, range_start, snapshot, *dates):
+            starts = {"train": dates[0], "validation": dates[2], "test": dates[4]}
+            if mode_value == "train" or fit_value == "fixed":
+                before = starts["train"]
+            else:
+                before = starts.get(phase_value, range_start)
+            return {"market": market, "before": before, "snapshot_id": snapshot}
+
         execution_costs = render_execution_controls(service, definition=definition)
         agent_controls = render_agent_controls()
         with gr.Accordion("日期、模型与模拟账户", open=False):
@@ -116,6 +135,9 @@ def render_composition(service):
             monitor = gr.Checkbox(label=ui["monitor"], value=False, interactive=True)
             enable = gr.Button("保存监控状态")
             reset = gr.Button(ui["risk_reset"])
+        selected_pool = render_pool_picker(
+            [run_market, mode, phase, model_fit, start, snapshot_id, *split_dates], pool_context
+        )
         with gr.Accordion(research_config()["ui"]["title"], open=False):
             gr.Markdown(research_config()["ui"]["intro"])
             gr.Markdown("[资料格式与策略原理](/help-docs/usage/strategy_extensions/)")
@@ -132,6 +154,7 @@ def render_composition(service):
         with gr.Row():
             run = gr.Button(ui["run"], variant="primary")
             cancel = gr.Button(ui["cancel"])
+        gr.Markdown("[Qlib 实验 · 规则信号与强化学习](/app/?module=strategy&view=qlib)")
     with gr.Accordion("历史运行", open=False, elem_id="strategy-workshop-history"):
         with gr.Row():
             history = gr.Dropdown(label="历史运行", choices=[], interactive=True)
@@ -217,30 +240,39 @@ def render_composition(service):
         outputs=[status, pipeline_id, version_id],
     )
 
-    scope_inputs = [run_market, pool, phase, *split_dates]
+    scope_inputs = [run_market, pool, selected_pool, phase, model_fit, benchmark, *split_dates]
 
     def _pipeline_run(*values):
         core = list(values[:17])
         offset = len(core) + len(scope_inputs)
-        market, resource_pool, selected_phase, *period_values = values[len(core) : offset]
+        market, resource_pool, pool_snapshot, selected_phase, fitting, benchmark_id, *period_values = values[
+            len(core) : offset
+        ]
         split = offset + len(agent_controls.inputs)
         try:
             if market not in dict(market_options).values():
                 raise ValueError("请选择策略引擎支持的运行市场")
             periods = None
-            if selected_phase != "range":
-                if core[5] not in {"backtest", "replay"}:
-                    raise ValueError("分阶段评估仅支持回测与回放")
+            if selected_phase != "range" or fitting == "fixed" or core[5] == "train":
+                if core[5] not in {"backtest", "replay", "train"}:
+                    raise ValueError("分阶段评估仅支持训练、回测与回放")
                 periods = research_periods(period_values)
+                if core[5] == "train":
+                    selected_phase, fitting = "train", "fixed"
+                elif selected_phase == "range" and fitting == "fixed":
+                    selected_phase = "test"
                 core[10], core[11] = periods[selected_phase]
             yield from service.pipeline_run(
                 *core,
                 **agent_controls.parse(values[offset:split]),
                 execution_costs=execution_costs.parse(values[split:]),
                 market=market,
-                resource_pool_id=resource_pool,
+                resource_pool_id=None if pool_snapshot else resource_pool,
+                pool_snapshot=pool_snapshot,
                 evaluation_phase=selected_phase,
                 experiment_periods=periods,
+                model_fit=fitting,
+                benchmark_id=benchmark_id,
             )
         except (ValueError, TypeError) as exc:
             yield str(exc), *(gr.skip() for _ in outputs[1:])

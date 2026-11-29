@@ -239,9 +239,7 @@ class QlibWorkflowService:
         env = process_environment("model")
         env["PYTHONIOENCODING"] = "utf-8"
         existing_pythonpath = env.get("PYTHONPATH", "")
-        env["PYTHONPATH"] = os.pathsep.join(filter(None, (str(PROJECT_ROOT), existing_pythonpath)))
-        existing_pythonpath = env.get("PYTHONPATH", "")
-        env["PYTHONPATH"] = os.pathsep.join(filter(None, (str(PROJECT_ROOT), existing_pythonpath)))
+        env["PYTHONPATH"] = os.pathsep.join(filter(None, (str(SOURCE_ROOT), existing_pythonpath)))
         env["QLIB_PROVIDER_URI"] = provider_uri
         env["QLIB_EXPERIMENT_NAME"] = str(params.get("experiment_name") or "")
         if task:

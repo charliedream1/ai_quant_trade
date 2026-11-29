@@ -88,14 +88,56 @@ their data independently.
 
 ## Factor research and execution
 
-In the Qlib lab, choose a market and registered dataset. Applying the dataset
-lists its instrument pools and suggests chronological train, validation, and
-test dates from its calendar. Edit the dates before training. A portfolio
-backtest uses a completed training run and a range inside its test signals.
+Open **Backtest Stock Pool** in a standard backtest, the strategy library's
+quick backtest, or the graphical workshop. Choose a watchlist, saved resource
+pool, public index, ETF basket, or the local security directory. Load members,
+search by code or name, and check the rows to run. Page selection accumulates
+across pages. Select **Apply Stock Pool** to use the checked list for this run.
 
-The strategy workshop accepts a market, a named pool or manual symbols, and
-an evaluation interval. The segmented evaluation controls let you compare
-train, validation, and test intervals using the same strategy version.
+For a quick workflow check, choose **Workflow Test Pool** (流程测试池).
+Loading it checks the small list automatically. Apply it and choose a short
+date range with enough data for the selected strategy. The mainland China and
+US presets contain three securities each. The Hong Kong preset contains two.
+Qlib takes up to three instruments covered by the selected dataset or training
+run. The saved pool marks the run as workflow validation.
+
+**Rule-based Selection** offers liquidity, momentum, low volatility, and a
+composite ranking. It starts with a 20-session window and a top-20 selection.
+The data cutoff precedes the evaluation start, or the training start for a
+fixed model experiment. Liquidity uses reported traded value when present and
+close times volume as a proxy otherwise. The workshop can screen an imported
+real-market snapshot. Historical index membership comes from registered dated
+lists. Current CSI membership requires explicit confirmation for a historical
+run.
+
+In **Strategy Construction → Qlib Lab**, choose a market and registered
+dataset, then select **Apply dataset**. Pick an instrument pool from that
+dataset and edit its suggested train, validation, and test dates. Use the
+statistical backtest controls to run momentum or mean reversion directly.
+To evaluate a learned model, first train it, then select the completed run in
+**Signal Backtest**. Choose a portfolio strategy, a benchmark, fees, and a
+date range inside the saved test signals. Expand the attribution table to
+inspect benchmark-relative returns, fee drag, drawdown, and turnover. The
+summary and daily series can be downloaded for comparison.
+
+The Qlib training and statistical backtest selectors use the registered
+dataset's member intervals. The signal backtest selector can narrow a
+completed training run to securities with available predictions. Each run
+records the symbols, selection source, and screening settings when applied.
+
+Expand **Qlib Execution and Fees** to set the buy and sell rates, minimum
+charge, slippage, price timing, and volume cap. The defaults are 5 and 15 basis
+points for buy and sell, an account-currency minimum of 5, and 5 basis points
+of adverse slippage at the following close. The cap is 1% of the average
+volume over 20 preceding trading sessions. Q-learning evaluations use the
+following close. Ensure the registered dataset has a date after the final
+backtest session.
+
+Qlib's model picker shows missing dependencies in the configured Qlib
+interpreter. The PyTorch MLP requires PyTorch in that interpreter. Q-learning
+allocation uses past benchmark returns to learn a long-or-cash policy. Select
+**Top-K Positive-Score Rank Weight** to give zero-score cash signals their
+intended effect in the portfolio.
 
 Open **Strategy Construction → Factor Research → Monitoring** to track known
 factors on a chosen universe. In **Mining**, select data, register a study,
@@ -104,9 +146,33 @@ The Strategy Library contains **My Strategies** and **Preset Templates**. Save
 a named copy of a template to customize it.
 
 In the graphical workshop, select a saved version and use **Backtest saved
-version** to open the run controls. Set the symbols and period, then start the
-run. The results identify the selected version. Portfolio methods such as HRP
-and minimum variance require SciPy from the models profile.
+version** to open the run controls. Specify the market, a named stock pool or
+manual symbols, and an evaluation interval. For a historical experiment, enter
+ordered train, validation, and test dates. Choose **Train Models** to fit the
+model nodes from the declared training period. For the backtest, select fixed
+training and out-of-sample testing to apply the model on the test dates. Reuse
+the same version and snapshot to reuse its fitted models. Use a direct
+quantitative backtest for rule-only graphs and Agent replay for dated archived
+decisions. The Agent report shows dates with and without matching evidence.
+
+Select the **Core-satellite portfolio** template to start from a broad ETF
+core, a tactical sector ETF sleeve, and a cash reserve. The HTML report shows
+profit and loss by security and sleeve alongside costs and reconciliation.
+Portfolio methods such as HRP and minimum variance require SciPy from the
+models profile.
+
+The workshop's execution cost menu includes 5, 10, and 20 basis point
+scenarios with a common volume cap. For a sensitivity check, run the same
+saved version, data snapshot, and dates for each scenario. The report
+includes the number of incomplete orders and the value of incomplete orders
+with a usable reference price.
+
+In **Simulation → Backtest and Simulation → Paper Trading**, expand
+**Execution Costs and Assumptions** before creating an account. The account
+overview records the chosen settings. Mainland stock accounts default to
+3 basis points of commission per side, a CNY 5 minimum, 5 basis points of
+slippage, dated taxes and fees, and next-day sale eligibility. The fills
+endpoint returns the fee components and the execution reference price.
 
 ## Workbench workflows
 

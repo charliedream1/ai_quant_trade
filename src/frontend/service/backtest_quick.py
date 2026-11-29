@@ -1,6 +1,7 @@
 """UI adapters for durable background one-click backtests."""
 
 import gradio as gr
+
 from src.core.repository import Repository
 from src.engine.backtest import BacktestRunner
 from src.engine.backtest.capabilities import strategy_capability
@@ -44,14 +45,25 @@ class QuickBacktestMixin:
         return f"实际引擎 **{cap['engine']}** · 入口 {cap['entry']} · 冻结版本 {cap['version']} · {link}", "auto"
 
     def quick_start(
-        self, strategy_id, symbols, start_date, end_date, capital, params, engine, profile, execution_costs=None
+        self,
+        strategy_id,
+        symbols,
+        start_date,
+        end_date,
+        capital,
+        params,
+        engine,
+        profile,
+        execution_costs=None,
+        pool_snapshot=None,
     ):
         try:
             cfg = backtest_config()["quick"]
             payload = {
                 **cfg,
                 "strategy_id": require_id(strategy_id, "策略 ID"),
-                "symbols": parse_csv(require_text(symbols, "回测标的")),
+                "symbols": pool_snapshot["symbols"] if pool_snapshot else parse_csv(require_text(symbols, "回测标的")),
+                "pool_snapshot": pool_snapshot,
                 "start_date": start_date,
                 "end_date": end_date,
                 "initial_capital": float(capital),

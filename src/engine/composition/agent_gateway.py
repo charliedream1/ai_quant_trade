@@ -28,6 +28,8 @@ class AgentGateway:
             + namespace,
         }
         self.decisions: list[dict[str, Any]] = []
+        self.request_dates: set[str] = set()
+        self.replayed_dates: set[str] = set()
 
     def __call__(self, node: dict[str, Any], frame: Frame, observations: dict):
         candidates = sorted(observations)
@@ -53,6 +55,7 @@ class AgentGateway:
         directory = self.store.root / "decisions"
         directory.mkdir(exist_ok=True)
         if self.request.get("agent_mode") == "replay":
+            self.request_dates.add(frame.as_of)
             matches = []
             for key in self.request.get("agent_replay") or []:
                 try:
@@ -88,6 +91,7 @@ class AgentGateway:
             if generated > cutoff or datetime.fromisoformat(decision["valid_until"]) < cutoff:
                 raise fail("lookahead")
             validate_decision(json.dumps(decision), candidates, holdings, evidence)
+            self.replayed_dates.add(frame.as_of)
             self.emit("agent_replay", node["id"], {"decision_id": decision["id"], "input_digest": fingerprint})
         else:
 

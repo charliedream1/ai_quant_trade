@@ -3,6 +3,14 @@ file_format: yaml
 version: 1
 integer_fields: [lot_size, slippage_ticks, settlement_sessions, liquidity_window, fee_precision]
 verified_at: "2026-10-25"
+paper_defaults:
+  CN: {profile: cn_a}
+  HK: {profile: hk_cash}
+  US: {profile: inherit, market: US, currency: USD, lot_size: 1, timezone: America/New_York, fee_precision: 2}
+paper_currencies: {CN: CNY, HK: HKD, US: USD}
+paper_legacy:
+  settings: {profile: inherit, fee_precision: 2}
+paper_controls: [buy_commission_rate, sell_commission_rate, minimum_commission, buy_tax_rate, sell_tax_rate, transfer_rate, other_fee_rate, slippage_rate, slippage_ticks, tick_size, lot_size, settlement_sessions]
 defaults:
   currency: CNY
   instruments: {}
@@ -60,6 +68,18 @@ profiles:
     settings: {market: CN, asset_type: etf, minimum_commission: 0, tick_size: 0.001, settlement_sessions: 1, max_participation: 0.05, fee_precision: 2, slippage_rate: 0.0005, round_prices: true}
     sources:
       - https://etf.sse.com.cn/fund/learning/knowledge/c/5704298.shtml
+  daily_5bps:
+    label: 日线成本敏感性 · 5 基点滑点
+    description: Retain base fees and use a one-percent cap on trailing 20-session average volume.
+    settings: {slippage_mode: ratio, slippage_rate: 0.0005, max_participation: 0.01, liquidity_window: 20}
+  daily_10bps:
+    label: 日线成本敏感性 · 10 基点滑点
+    description: Retain base fees and use a one-percent cap on trailing 20-session average volume.
+    settings: {slippage_mode: ratio, slippage_rate: 0.001, max_participation: 0.01, liquidity_window: 20}
+  daily_20bps:
+    label: 日线成本敏感性 · 20 基点滑点
+    description: Retain base fees and use a one-percent cap on trailing 20-session average volume.
+    settings: {slippage_mode: ratio, slippage_rate: 0.002, max_participation: 0.01, liquidity_window: 20}
   zero:
     label: 零成本研究对照
     description: 仅用于成本敏感性对照，不代表券商成交条件。

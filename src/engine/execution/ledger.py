@@ -1,5 +1,6 @@
 """Actual external fill costs and return attribution without charging slippage twice."""
 
+from collections import Counter
 from typing import Any
 
 from .costs import CATEGORIES
@@ -14,6 +15,12 @@ def cost_summary(orders: list[dict[str, Any]], initial: float, final: float) -> 
     slippage = sum(float(row.get("slippage_cost") or 0) for row in filled)
     total = sum(values.values()) + slippage
     net = final - initial
+    incomplete = [row for row in orders if row.get("status") in {"rejected", "deferred", "partial"}]
+    unfilled_amount = sum(
+        max(0, row.get("requested_quantity", 0) - row.get("quantity", 0)) * row["reference_price"]
+        for row in incomplete
+        if row.get("reference_price") is not None
+    )
     return {
         "commission_paid": values["commission"],
         "tax_paid": values["tax"],
@@ -28,5 +35,7 @@ def cost_summary(orders: list[dict[str, Any]], initial: float, final: float) -> 
         "cost_attribution_scope": "实际成交不变、加回成本的归因；不是重新运行的零成本策略",
         "cost_breakdown_complete": all("costs" in row for row in filled),
         "execution_orders": orders,
-        "unfilled_order_count": sum(row.get("status") in {"rejected", "deferred", "partial"} for row in orders),
+        "unfilled_order_count": len(incomplete),
+        "unfilled_reference_amount": unfilled_amount,
+        "unfilled_reasons": dict(Counter(row.get("reason") or "unspecified" for row in incomplete)),
     }

@@ -78,11 +78,13 @@ class SimulationServiceMixin:
         slippage_rate: Any = 0.0,
         parameter_profile: str = "",
         execution_costs: dict[str, Any] | None = None,
+        pool_snapshot: dict[str, Any] | None = None,
     ) -> tuple[str, int, pd.DataFrame, pd.DataFrame, go.Figure, pd.DataFrame, go.Figure, pd.DataFrame]:
         payload = {
             "strategy_id": require_id(strategy_id, "策略 ID"),
             "engine": engine or "auto",
-            "symbols": parse_csv(require_text(symbols, "标的代码")),
+            "symbols": pool_snapshot["symbols"] if pool_snapshot else parse_csv(require_text(symbols, "标的代码")),
+            "pool_snapshot": pool_snapshot,
             "start_date": require_text(start_date, "开始日期"),
             "end_date": require_text(end_date, "结束日期"),
             "initial_capital": float(capital or 1000000),
@@ -347,8 +349,13 @@ class SimulationServiceMixin:
         name: str,
         strategy_id: Any,
         capital: Any,
+        execution_costs: dict[str, Any] | None = None,
     ) -> tuple[str, int, str, pd.DataFrame, pd.DataFrame, go.Figure]:
-        payload: dict[str, Any] = {"name": require_text(name, "账户名称"), "initial_capital": float(capital or 1000000)}
+        payload: dict[str, Any] = {
+            "name": require_text(name, "账户名称"),
+            "initial_capital": float(capital or 1000000),
+            "execution_costs": execution_costs,
+        }
         if strategy_id not in (None, "", 0):
             payload["strategy_id"] = require_id(strategy_id, "策略 ID")
         service = PaperAccountService()

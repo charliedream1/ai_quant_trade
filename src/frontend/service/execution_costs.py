@@ -37,6 +37,7 @@ def cost_markdown(metrics):
         f"费用方案 `{policy['profile']}` · 校验 `{policy['validation_mode']}` · 执行摘要 `{policy['sha256'][:12]}`",
         f"买/卖佣金 {policy['buy_commission_rate']:.4%} / {policy['sell_commission_rate']:.4%}，每外部订单最低 {policy['minimum_commission']:.2f} 元；税费按成交日期解析。",
         f"佣金 {metrics.get('commission_paid', 0):.2f} · 税 {metrics.get('tax_paid', 0):.2f} · 过户 {metrics.get('transfer_fee_paid', 0):.2f} · 其他 {metrics.get('other_fee_paid', 0):.2f} · 滑点归因 {metrics.get('slippage_cost', 0):.2f}",
+        f"有剩余的委托 {metrics.get('unfilled_order_count', 0)} 笔 · 可计价的未成交金额 {metrics.get('unfilled_reference_amount', 0):.2f}",
         f"加回成本收益 {metrics.get('gross_return_before_costs', 0):.2%} · 净收益 {metrics.get('net_return', 0):.2%}；滑点已进入成交价格，不重复扣减。",
         "毛收益是保持实际成交不变加回成本的归因，不是另跑的零成本策略。",
     ]

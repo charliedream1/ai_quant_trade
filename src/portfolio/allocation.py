@@ -9,6 +9,8 @@ import pandas as pd
 from src.strategy.composition.config import config, fail
 from src.strategy.composition.contracts import Frame, Observation
 
+from .index_enhancement import enhance
+
 
 def returns_panel(frame: Frame, symbols: list[str], window: int, minimum: int) -> pd.DataFrame:
     columns = {
@@ -71,10 +73,32 @@ def _hrp(returns: pd.DataFrame, cov: np.ndarray, epsilon: float) -> np.ndarray:
 def allocate(
     method: str, observations: dict[str, Observation], frame: Frame, params: dict[str, Any]
 ) -> tuple[dict[str, float], dict[str, Any]]:
-    selected = sorted(
+    if method == "index_enhancement":
+        names = sorted(frame.active())
+        if not names or any(
+            s not in observations or observations[s].status != "pass" or observations[s].value is None for s in names
+        ):
+            raise fail("invalid", "benchmark enhancement needs scores for every benchmark constituent")
+        returns = returns_panel(frame, names, params["window"], params["min_observations"])
+        matrix = covariance(returns, params["shrinkage"])
+        if not np.isfinite(matrix).all() or np.any(np.diag(matrix) <= config()["defaults"]["covariance_floor"]):
+            raise fail("solver_failed", "benchmark covariance is degenerate")
+        return enhance(observations, frame, params, matrix, names)
+    ranked = sorted(
         [r for r in observations.values() if r.status == "pass" and r.value is not None],
         key=lambda row: (-float(row.value or 0), row.symbol),
-    )[: params["top_k"]]
+    )
+    selected = ranked[: params["top_k"]]
+    if params.get("rank_buffer"):
+        buffered = [
+            r
+            for r in ranked[: params["top_k"] + params["rank_buffer"]]
+            if frame.account.get("weights", {}).get(r.symbol, 0) > 0
+        ][: params["top_k"]]
+        selected = (
+            buffered
+            + [r for r in ranked if r.symbol not in {v.symbol for v in buffered}][: params["top_k"] - len(buffered)]
+        )
     names = [row.symbol for row in selected]
     diagnostics: dict[str, Any] = {
         "method": method,

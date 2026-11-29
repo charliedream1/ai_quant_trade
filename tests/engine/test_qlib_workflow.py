@@ -4,6 +4,22 @@ from __future__ import annotations
 
 import subprocess
 
+import pandas as pd
+import pytest
+
+
+def test_portfolio_attribution_tracks_compounded_fee_drag():
+    from src.engine.research.qlib_attribution import portfolio_attribution
+
+    summary, daily = portfolio_attribution(
+        pd.DataFrame({"return": [0.10, -0.02], "cost": [0.01, 0.005], "bench": [0.04, 0.01], "turnover": [1.0, 0.2]})
+    )
+    metrics = summary.set_index("measure")["value"]
+    assert daily["net_return"].tolist() == pytest.approx([0.09, -0.025])
+    assert metrics["net_return"] == pytest.approx(1.09 * 0.975 - 1)
+    assert metrics["fee_drag"] == pytest.approx(1.10 * 0.98 - 1.09 * 0.975)
+    assert metrics["reconciliation_residual"] == pytest.approx(0)
+
 
 def test_qlib_workflow_registers_auditable_run(client):
     from src.engine.research import QlibWorkflowService

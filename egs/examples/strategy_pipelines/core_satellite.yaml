@@ -1,0 +1,21 @@
+# File format: YAML; encoding: UTF-8
+schema_version: 1
+name: Core-satellite portfolio
+description: Broad-market ETF core with a tactical sector ETF satellite and an explicit cash reserve.
+universe:
+  symbols: []
+portfolio:
+  component: fixed_budget
+risk:
+  max_exposure: 0.95
+execution:
+  turnover_limit: 0.25
+rebalance_sessions: 5
+sleeves:
+  - {id: core, template: etf_allocation, budget: 0.65}
+  - {id: satellite, template: sector_etf_rotation, budget: 0.25}
+budget_fallback: fixed_budget
+variants:
+  baseline: {}
+  adaptive:
+    portfolio: {component: strategy_risk_budget}

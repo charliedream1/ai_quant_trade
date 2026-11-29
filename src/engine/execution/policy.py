@@ -16,7 +16,9 @@ def policy_for(payload: dict[str, Any], legacy: dict[str, Any]) -> dict[str, Any
     return payload["_cost_policy"]
 
 
-def capability_gaps(history: dict[str, list[dict[str, Any]]], policy: dict[str, Any]) -> list[str]:
+def capability_gaps(
+    history: dict[str, list[dict[str, Any]]], policy: dict[str, Any], *, corporate_actions_supported=False
+) -> list[str]:
     gaps = []
     rows = [row for values in history.values() for row in values]
     if not rows or any(
@@ -28,7 +30,7 @@ def capability_gaps(history: dict[str, list[dict[str, Any]]], policy: dict[str, 
         gaps.append("缺少逐日历史交易状态；未证明完整停牌/涨跌停规则")
     if any("corporate_actions" not in row for row in rows):
         gaps.append("缺少逐日权益事件确认；未包含分红送股账户账本")
-    elif any(row.get("corporate_actions") for row in rows):
+    elif not corporate_actions_supported and any(row.get("corporate_actions") for row in rows):
         gaps.append("区间含权益事件，当前费用回测未实现完整公司行为账本")
     if gaps and policy["validation_mode"] == "strict":
         raise BusinessError(ErrorCode.DATA_SOURCE_ERROR, "严格执行校验阻断：" + "；".join(gaps))

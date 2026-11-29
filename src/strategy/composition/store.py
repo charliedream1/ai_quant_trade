@@ -192,6 +192,7 @@ class PipelineStore:
             "request.json",
             "definition.json",
             "ledger.json",
+            "attribution.json",
         }:
             raise fail("invalid", "artifact")
         directory = self.directory(run_id)

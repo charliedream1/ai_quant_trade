@@ -1,8 +1,11 @@
 """Validate capabilities against the actual snapshot before any execution."""
 
+from importlib.util import find_spec
 from typing import Any
 
+from src.data.etf import ETFUniverseService
 from src.strategy.composition.config import fail
+from src.strategy.research_data.pit import resolve_metadata
 
 
 def preflight(plan: dict[str, Any], snapshot: dict[str, Any], request: dict[str, Any]) -> list[str]:
@@ -14,18 +17,27 @@ def preflight(plan: dict[str, Any], snapshot: dict[str, Any], request: dict[str,
         raise fail("invalid", "snapshot market")
 
     def inspect(value):
+        if value["portfolio"]["component"] in {"minimum_variance", "erc", "hrp"} and find_spec("scipy") is None:
+            raise fail("unavailable", "该组合优化需要 SciPy，请在本地运行环境安装 models 依赖")
         symbols = set(value["universe"]["symbols"]) & set(history) or set(history)
+        if value["universe"].get("etf_pool"):
+            allowed = set(ETFUniverseService().symbols(value["universe"]["etf_pool"]))
+            if symbols - allowed:
+                raise fail("invalid", "requested securities are outside the declared ETF pool")
         requires_sector = value["risk"]["require_sector"] or any(n["component"] == "industry" for n in value["nodes"])
+        requires_sector = requires_sector or any(n["component"] == "sector_breadth" for n in value["nodes"])
+        if (
+            any(n["component"] == "financial_score" for n in value["nodes"])
+            or value["portfolio"]["component"] == "index_enhancement"
+        ):
+            if snapshot.get("research_contract") != 1:
+                raise fail("invalid", "dated research import required for financial/index strategies")
         if requires_sector:
             cutoff = str(
                 request.get("start_date") if request["mode"] in {"backtest", "replay"} else request["end_date"]
             )
-            missing = [
-                s
-                for s in symbols
-                if not snapshot.get("metadata", {}).get(s, {}).get("sector")
-                or str(snapshot["metadata"][s].get("available_at", "9999"))[:10] > cutoff
-            ]
+            dated_meta = resolve_metadata(snapshot.get("metadata", {}), cutoff)
+            missing = [s for s in symbols if not dated_meta.get(s, {}).get("sector")]
             if missing:
                 raise fail("unknown_sector", ",".join(sorted(missing)))
         elif request["mode"] in {"backtest", "replay"} and any(

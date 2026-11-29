@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import gradio as gr
 
+from src.data import current_market
+
 from ..common.callbacks import safe as _safe
 from ..common.components import plot as _plot
 from ..common.components import table as _table
@@ -14,6 +16,7 @@ from ..service.foundation import (
     BACKTEST_PRICE_ADJUSTMENT_CHOICES,
 )
 from .analysis import render_analysis
+from .backtest_pools import render_pool_picker
 from .execution_costs import render_execution_controls
 from .parameters import render_parameter_controls
 
@@ -68,6 +71,9 @@ def render_simulation(service: DomainHandler) -> None:
                                     label="单票最大权重",
                                 )
                                 backtest_lot_size = gr.State(100)
+                        selected_pool = render_pool_picker(
+                            [backtest_start], lambda before: {"market": current_market(), "before": before}
+                        )
                         execution_costs = render_execution_controls(service, strategy_id=backtest_strategy_id)
                         with gr.Row():
                             backtest_create = gr.Button("开始回测", variant="primary")
@@ -154,7 +160,9 @@ def render_simulation(service: DomainHandler) -> None:
 
                         def _create_backtest(*values):
                             return service.create_backtest(
-                                *values[:14], execution_costs=execution_costs.parse(values[14:])
+                                *values[:14],
+                                pool_snapshot=values[14],
+                                execution_costs=execution_costs.parse(values[15:]),
                             )
 
                         backtest_create_event = backtest_create.click(
@@ -174,6 +182,7 @@ def render_simulation(service: DomainHandler) -> None:
                                 backtest_lot_size,
                                 backtest_slippage,
                                 parameter_controls.profile,
+                                selected_pool,
                                 *execution_costs.inputs,
                             ],
                             outputs=[
@@ -281,6 +290,8 @@ def render_simulation(service: DomainHandler) -> None:
                                 paper_name = gr.Textbox(label="账户名称")
                                 paper_strategy_id = gr.Number(label="策略 ID（可选）", precision=0)
                                 paper_capital = gr.Number(value=1000000, label="初始资金")
+                            paper_execution = render_execution_controls(service, paper=True)
+                            with gr.Row():
                                 paper_create = gr.Button("创建账户", variant="primary")
                         paper_status = gr.Markdown(elem_classes=["status-strip"])
                         with gr.Row():
@@ -307,8 +318,12 @@ def render_simulation(service: DomainHandler) -> None:
                             paper_cancel = gr.Button("撤销委托", variant="stop")
                             paper_match = gr.Button("撮合挂单", variant="primary")
                         paper_create.click(
-                            _safe(service.create_paper_account),
-                            inputs=[paper_name, paper_strategy_id, paper_capital],
+                            _safe(
+                                lambda *values: service.create_paper_account(
+                                    *values[:3], execution_costs=paper_execution.parse(values[3:])
+                                )
+                            ),
+                            inputs=[paper_name, paper_strategy_id, paper_capital, *paper_execution.inputs],
                             outputs=[
                                 paper_status,
                                 paper_account_id,

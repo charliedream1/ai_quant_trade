@@ -16,6 +16,7 @@ from src.strategy.composition.evidence_view import evidence
 from src.strategy.composition.layouts import GraphLayouts
 from src.strategy.composition.service import PipelineService, component_catalog
 from src.strategy.composition.validation import compile_plan
+from src.strategy.research_data.store import ResearchDataStore
 
 
 class PipelineRoute(APIRoute):
@@ -32,6 +33,21 @@ class PipelineRoute(APIRoute):
 
 
 router = APIRouter(tags=["策略工坊"], route_class=PipelineRoute)
+
+
+class ResearchImportRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    bundle: dict[str, Any]
+
+
+@router.post("/strategy-research/snapshots")
+def import_research(payload: ResearchImportRequest):
+    return ok(ResearchDataStore().import_bundle(payload.bundle))
+
+
+@router.get("/strategy-research/snapshots/{identifier}")
+def inspect_research(identifier: str):
+    return ok(ResearchDataStore().describe(identifier))
 
 
 class PlanRequest(BaseModel):
@@ -76,10 +92,15 @@ class RunRequest(BaseModel):
     variant: str = "baseline"
     symbols: list[str] | None = None
     resource_pool_id: int | None = Field(default=None, gt=0)
-    mode: str = Field(default="screen", pattern="^(screen|targets|backtest|replay|paper)$")
+    pool_snapshot: dict[str, Any] | None = None
+    mode: str = Field(default="screen", pattern="^(screen|targets|backtest|replay|paper|train)$")
     market: str = Field(default="CN", pattern="^(CN|US)$")
     start_date: str = ""
     end_date: str = ""
+    model_fit: str = Field(default="rolling", pattern="^(rolling|fixed)$")
+    experiment_periods: dict[str, tuple[str, str]] | None = None
+    evaluation_phase: str | None = None
+    benchmark_id: str | None = Field(default=None, max_length=100)
     agent_mode: str | None = None
     backend: str = Field(default="api", pattern="^(api|codex|qoder|trae|codebuddy)$")
     model_id: int | None = Field(default=None, gt=0)

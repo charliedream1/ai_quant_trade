@@ -174,8 +174,11 @@ class CompositionServiceMixin(CompositionGraphMixin):
         agent_mode=None,
         market=None,
         resource_pool_id=None,
+        pool_snapshot=None,
         evaluation_phase=None,
         experiment_periods=None,
+        model_fit="rolling",
+        benchmark_id="",
     ):
         definition, params = ({}, {}) if version_id else _inputs(text, overrides)
         if not version_id and isinstance(graph_value, dict) and graph_value.get("document"):
@@ -201,12 +204,16 @@ class CompositionServiceMixin(CompositionGraphMixin):
             "agent_replay": [key.strip() for key in (replay_ids or "").split(",") if key.strip()],
             "snapshot_id": (snapshot_id or "").strip() or None,
             "execution_costs": execution_costs,
+            "model_fit": model_fit,
+            "benchmark_id": (benchmark_id or "").strip() or None,
             "agent_documents_dataset_id": int(agent_documents_dataset_id) if agent_documents_dataset_id else None,
             "agent_strategy_options": agent_strategy_options or {},
             "agent_mode": agent_mode,
         }
         if resource_pool_id:
             request["resource_pool_id"] = int(resource_pool_id)
+        if pool_snapshot:
+            request["pool_snapshot"] = pool_snapshot
         if experiment_periods:
             request.update(evaluation_phase=evaluation_phase, experiment_periods=experiment_periods)
         service = PipelineService()

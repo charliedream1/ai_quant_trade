@@ -1,4 +1,4 @@
-"""Project-local SQLite cache of scalar factors, never labels or Python objects."""
+"""SQLite cache of scalar factors."""
 
 import math
 import sqlite3
@@ -14,8 +14,10 @@ from .config import factor_config, factor_error
 class FactorCache:
     def __init__(self, path: Path | None = None):
         cfg = factor_config()
-        self.path = (path or get_settings().data_dir / cfg["cache"]["relative_path"]).resolve()
-        if not self.path.is_relative_to(PROJECT_ROOT.resolve()):
+        data_root = get_settings().data_dir.resolve()
+        cache_root = PROJECT_ROOT.resolve() if path is not None else data_root
+        self.path = (path if path is not None else data_root / cfg["cache"]["relative_path"]).resolve()
+        if not self.path.is_relative_to(cache_root):
             raise factor_error("cache_invalid")
         self.timeout = cfg["limits"]["cache_timeout_seconds"]
         self.path.parent.mkdir(parents=True, exist_ok=True)

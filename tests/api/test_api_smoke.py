@@ -686,10 +686,16 @@ def test_paper_account_rejects_invalid_sells_and_charges_fees(client):
     ).json()
     assert bought["code"] == 0
     buy_price = bought["data"]["avg_price"]
-    buy_fee = round(buy_price * 100 * 0.0003, 2)
+    buy_fee = max(5, round(buy_price * 100 * 0.0003, 2)) + round(buy_price * 100 * 0.00001, 2)
 
     overview = client.get(f"/api/v1/paper-accounts/{account_id}/overview").json()["data"]
     assert overview["cash"] == 1000000 - buy_price * 100 - buy_fee
+    assert overview["execution_costs"]["settlement_sessions"] == 1
+    locked = client.post(
+        f"/api/v1/paper-accounts/{account_id}/orders",
+        json={"symbol": "600519", "side": "sell", "order_type": "market", "quantity": 100},
+    ).json()
+    assert locked["code"] == 3006
 
     over_sell = client.post(
         f"/api/v1/paper-accounts/{account_id}/orders",

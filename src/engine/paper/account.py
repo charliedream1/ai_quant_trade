@@ -1,6 +1,8 @@
 """Paper account and order service."""
 
 import json
+from datetime import date, timedelta
+from math import isfinite
 from typing import Any
 
 from src.core.exceptions import BusinessError, ErrorCode
@@ -8,9 +10,8 @@ from src.core.repository import Repository, json_loads
 from src.core.timeutil import today_date, utc_now_iso
 from src.data import DataSourceManager, current_market, normalize_market
 from src.data.hong_kong import hk_symbol
-from src.engine.execution.config import resolve_costs
-from src.engine.execution.costs import order_fee, slipped_price
-from src.engine.execution.hong_kong import dated_policy
+
+from .execution import account_costs, account_day, fill_terms
 
 
 class PaperAccountService:
@@ -28,11 +29,7 @@ class PaperAccountService:
         now = utc_now_iso()
         cash = float(payload.get("initial_capital") or payload.get("initial_cash") or 1000000)
         market = normalize_market(payload.get("market") or getattr(self.data, "market", current_market()))
-        costs = (
-            resolve_costs({"profile": "hk_cash", **(payload.get("execution_costs") or {})}) if market == "HK" else {}
-        )
-        if market == "HK" and costs["market"] != "HK":
-            raise BusinessError(ErrorCode.INVALID_PARAM, "HK paper accounts require HK execution costs")
+        costs = account_costs(market, payload.get("execution_costs"))
         row = self.repo.insert(
             "paper_accounts",
             {
@@ -41,7 +38,7 @@ class PaperAccountService:
                 "initial_cash": cash,
                 "current_cash": cash,
                 "market": market,
-                "currency": {"HK": "HKD", "CN": "CNY", "US": "USD"}[market],
+                "currency": costs["currency"],
                 "execution_costs": json.dumps(costs),
                 "status": "运行中",
                 "created_at": now,
@@ -85,6 +82,7 @@ class PaperAccountService:
             "net_value": round(total_asset / float(account["initial_cash"]), 4),
             "position_count": len(positions),
             "status": account["status"],
+            "execution_costs": json_loads(account["execution_costs"], {}),
         }
 
     def order(self, account_id: int, payload: dict[str, Any]) -> dict[str, Any]:
@@ -113,44 +111,50 @@ class PaperAccountService:
             raise BusinessError(ErrorCode.PAPER_ORDER_REJECTED, "限价委托必须填写委托价格")
         raw_price = quote["latest_price"] if is_market else payload["price"]
         price = float(raw_price)
-        if price <= 0:
+        if not isfinite(price) or price <= 0:
             raise BusinessError(ErrorCode.PAPER_ORDER_REJECTED, "委托价格必须大于 0")
-        amount = price * quantity
-        fee = round(amount * 0.0003, 2)
-        if account["market"] == "HK":
-            price, fee = self._hk_fill_terms(account, symbol, price, quantity, direction == "买")
-        now = utc_now_iso()
-        if direction == "买" and float(account["current_cash"]) < amount + fee:
-            raise BusinessError(ErrorCode.PAPER_ORDER_REJECTED, "可用资金不足")
         if direction == "卖":
             position = self.repo.db.query_one(
                 "SELECT * FROM paper_positions WHERE account_id = ? AND symbol = ?",
                 (account_id, symbol),
             )
-            if not position or int(position["available_qty"]) < quantity:
+            if not position or self._available(account, position) < quantity:
                 raise BusinessError(ErrorCode.PAPER_ORDER_REJECTED, "可卖持仓不足")
-        fill_now = is_market or _limit_crossed(direction, price, float(quote["latest_price"]))
-        order = self.repo.insert(
-            "paper_orders",
-            {
-                "account_id": account_id,
-                "symbol": symbol,
-                "market": quote.get("market", "CN"),
-                "direction": direction,
-                "order_type": "市价" if is_market else "限价",
-                "price": price,
-                "quantity": quantity,
-                "filled_qty": 0,
-                "avg_price": None,
-                "status": "待撮合",
-                "created_at": now,
-                "updated_at": now,
-            },
-        )
-        if fill_now:
-            order = self._fill_order(account_id, order, quote.get("name", symbol), price, quantity, fee)
-        else:
-            self._snapshot(account_id)
+        crossed = is_market or _limit_crossed(direction, price, float(quote["latest_price"]))
+        terms = fill_terms(account, symbol, quote, quantity, direction == "买", None if is_market else price)
+        fill_now = crossed and terms is not None
+        if is_market and not fill_now:
+            raise BusinessError(ErrorCode.PAPER_ORDER_REJECTED, "当前行情无法撮合市价委托")
+        fill_price = terms[0] if fill_now and terms else price
+        amount = fill_price * quantity
+        fee = terms[1]["total"] if fill_now and terms else 0
+        now = utc_now_iso()
+        if direction == "买" and float(account["current_cash"]) < amount + fee:
+            raise BusinessError(ErrorCode.PAPER_ORDER_REJECTED, "可用资金不足")
+        with self.repo.db.transaction(immediate=True):
+            order = self.repo.insert(
+                "paper_orders",
+                {
+                    "account_id": account_id,
+                    "symbol": symbol,
+                    "market": quote.get("market", "CN"),
+                    "direction": direction,
+                    "order_type": "市价" if is_market else "限价",
+                    "price": fill_price if is_market else price,
+                    "quantity": quantity,
+                    "filled_qty": 0,
+                    "avg_price": None,
+                    "status": "待撮合",
+                    "created_at": now,
+                    "updated_at": now,
+                },
+            )
+            if fill_now and terms:
+                order = (
+                    self._fill_order(account_id, order, quote.get("name", symbol), terms[0], quantity, terms[1])
+                    or order
+                )
+        self._snapshot(account_id)
         order["order_id"] = order["id"]
         order["accepted_status"] = "accepted"
         order["match_note"] = "已成交" if fill_now else "限价未触发，委托进入待撮合"
@@ -158,6 +162,7 @@ class PaperAccountService:
 
     def match_orders(self, account_id: int) -> dict[str, Any]:
         account = self.get(account_id)
+        policy = json_loads(account["execution_costs"], {})
         pending = self.repo.list(
             "paper_orders",
             where="account_id = ? AND status = ?",
@@ -168,6 +173,13 @@ class PaperAccountService:
         matched: list[dict[str, Any]] = []
         skipped: list[dict[str, Any]] = []
         for order in pending:
+            if policy and account_day(policy, order["created_at"]) < account_day(policy):
+                self.repo.db.execute(
+                    "UPDATE paper_orders SET status = ?, updated_at = ? WHERE id = ? AND status = ?",
+                    ("已过期", utc_now_iso(), order["id"], "待撮合"),
+                )
+                skipped.append({"order_id": order["id"], "reason": "当日委托已过期"})
+                continue
             quote = self._data_for(account).stock_quote(order["symbol"])
             if quote.get("is_stale"):
                 skipped.append({"order_id": order["id"], "reason": quote.get("stale_reason") or "行情未更新"})
@@ -180,10 +192,16 @@ class PaperAccountService:
             quantity = int(order["quantity"]) - int(order.get("filled_qty") or 0)
             if quantity <= 0:
                 continue
-            amount = price * quantity
-            fee = round(amount * 0.0003, 2)
-            if account["market"] == "HK":
-                price, fee = self._hk_fill_terms(account, order["symbol"], price, quantity, order["direction"] == "买")
+            try:
+                terms = fill_terms(account, order["symbol"], quote, quantity, order["direction"] == "买", price)
+            except BusinessError as exc:
+                skipped.append({"order_id": order["id"], "reason": str(exc)})
+                continue
+            if terms is None:
+                skipped.append({"order_id": order["id"], "reason": "当前报价或含滑点成交价不符合委托条件"})
+                continue
+            price, costs = terms
+            amount, fee = price * quantity, costs["total"]
             if str(order["direction"]) == "买" and float(self.get(account_id)["current_cash"]) < amount + fee:
                 skipped.append({"order_id": order["id"], "reason": "可用资金不足"})
                 continue
@@ -192,27 +210,31 @@ class PaperAccountService:
                     "SELECT * FROM paper_positions WHERE account_id = ? AND symbol = ?",
                     (account_id, order["symbol"]),
                 )
-                if not position or int(position["available_qty"]) < quantity:
+                if not position or self._available(account, position) < quantity:
                     skipped.append({"order_id": order["id"], "reason": "可卖持仓不足"})
                     continue
-            filled = self._fill_order(account_id, order, quote.get("name", order["symbol"]), price, quantity, fee)
-            matched.append(filled)
+            filled = self._fill_order(account_id, order, quote.get("name", order["symbol"]), price, quantity, costs)
+            if filled is not None:
+                matched.append(filled)
         self._snapshot(account_id)
+        remaining = self.repo.db.query_one(
+            "SELECT COUNT(*) AS pending FROM paper_orders WHERE account_id = ? AND status = ?",
+            (account_id, "待撮合"),
+        )
         return {
             "account_id": account_id,
             "matched_count": len(matched),
-            "pending_count": max(len(pending) - len(matched), 0),
+            "pending_count": remaining["pending"] if remaining else 0,
             "matched_orders": [dict(item, order_id=item["id"]) for item in matched],
             "skipped": skipped,
         }
 
     def cancel(self, account_id: int, order_id: int) -> dict[str, Any]:
-        order = self.repo.get("paper_orders", order_id)
-        if order["account_id"] != account_id or order["status"] == "已成交":
-            from src.core.exceptions import BusinessError, ErrorCode
-
-            raise BusinessError(ErrorCode.ORDER_STATE_ERROR, "委托状态不允许撤单")
-        row = self.repo.update("paper_orders", order_id, {"status": "已撤销", "updated_at": utc_now_iso()})
+        with self.repo.db.transaction(immediate=True):
+            order = self.repo.get("paper_orders", order_id)
+            if order["account_id"] != account_id or order["status"] not in {"待撮合", "已撤销"}:
+                raise BusinessError(ErrorCode.ORDER_STATE_ERROR, "委托状态不允许撤单")
+            row = self.repo.update("paper_orders", order_id, {"status": "已撤销", "updated_at": utc_now_iso()})
         return {"order_id": row["id"], "status": "cancelled"}
 
     def orders(
@@ -247,11 +269,13 @@ class PaperAccountService:
         return self.repo.page("paper_trades", page, page_size, where, params, order_by="traded_at DESC")
 
     def positions(self, account_id: int):
-        data = self._data_for(self.get(account_id))
+        account = self.get(account_id)
+        data = self._data_for(account)
         rows = self.repo.list(
             "paper_positions", where="account_id = ? AND quantity > 0", params=(account_id,), order_by="symbol ASC"
         )
         for row in rows:
+            row["available_qty"] = self._available(account, row)
             quote = data.stock_quote(row["symbol"])
             row["latest_price"] = quote["latest_price"]
             row["market_value"] = round(float(quote["latest_price"]) * int(row["quantity"]), 2)
@@ -274,16 +298,18 @@ class PaperAccountService:
             return self.data
         return DataSourceManager(mode=getattr(self.data, "mode", None), market=account["market"])
 
-    @staticmethod
-    def _hk_fill_terms(account, symbol, price, quantity, buy):
-        policy = dated_policy(symbol, today_date(), json_loads(account["execution_costs"], {}))
-        if quantity % policy["lot_size"]:
-            raise BusinessError(ErrorCode.PAPER_ORDER_REJECTED, "HK quantity must be an integral board lot")
-        matched = slipped_price(price, buy, {**policy, "slippage_mode": "none"})
-        if matched is None or abs(matched - price) > 1e-8:
-            raise BusinessError(ErrorCode.PAPER_ORDER_REJECTED, "HK order price is off the dated tick grid")
-        fees, _ = order_fee(policy, price * quantity, buy, today_date())
-        return price, fees["total"]
+    def _available(self, account, position):
+        policy = json_loads(account["execution_costs"], {})
+        if not policy.get("settlement_sessions"):
+            return int(position["available_qty"])
+        day = account_day(policy)
+        purchases = self.repo.db.query(
+            """SELECT quantity, traded_at FROM paper_trades
+               WHERE account_id = ? AND symbol = ? AND direction = ? AND traded_at >= ?""",
+            (account["id"], position["symbol"], "买", (date.fromisoformat(day) - timedelta(days=1)).isoformat()),
+        )
+        locked = sum(row["quantity"] for row in purchases if account_day(policy, row["traded_at"]) >= day)
+        return max(0, int(position["quantity"]) - locked)
 
     def snapshot(self, account_id: int) -> dict[str, Any]:
         self._snapshot(account_id)
@@ -355,9 +381,28 @@ class PaperAccountService:
         name: str,
         price: float,
         quantity: int,
-        fee: float,
-    ) -> dict[str, Any]:
+        costs: dict[str, float],
+    ) -> dict[str, Any] | None:
+        with self.repo.db.transaction(immediate=True):
+            current = self.repo.get("paper_orders", int(order["id"]))
+            if current["status"] != "待撮合":
+                return None
+            account = self.get(account_id)
+            if order["direction"] == "买":
+                if float(account["current_cash"]) < price * quantity + costs["total"]:
+                    raise BusinessError(ErrorCode.PAPER_ORDER_REJECTED, "可用资金不足")
+            else:
+                position = self.repo.db.query_one(
+                    "SELECT * FROM paper_positions WHERE account_id = ? AND symbol = ?",
+                    (account_id, order["symbol"]),
+                )
+                if not position or self._available(account, position) < quantity:
+                    raise BusinessError(ErrorCode.PAPER_ORDER_REJECTED, "可卖持仓不足")
+            return self._record_fill(account_id, order, name, price, quantity, costs)
+
+    def _record_fill(self, account_id, order, name, price, quantity, costs):
         now = utc_now_iso()
+        fee = costs["total"]
         self.repo.insert(
             "paper_trades",
             {
@@ -368,11 +413,11 @@ class PaperAccountService:
                 "price": price,
                 "quantity": quantity,
                 "fee": fee,
+                "execution_costs": json.dumps(costs),
                 "traded_at": now,
             },
         )
         self._apply_fill(account_id, order["symbol"], name, order["direction"], price, quantity, fee)
-        self._snapshot(account_id)
         return self.repo.update(
             "paper_orders",
             int(order["id"]),

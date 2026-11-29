@@ -9,9 +9,11 @@ from typing import Any
 
 from src.agent_strategies.config import freeze as agent_strategy_config
 from src.agent_strategies.ports import COMPONENTS as AGENT_STRATEGY_COMPONENTS
+from src.strategy.components.institutional import validate as validate_institutional
 from src.strategy.factors.config import factor_config, factor_set
 from src.strategy.factors.validation import validate_connections, validate_parameters
 from src.strategy.models.config import model_config
+from src.strategy.research_data.config import research_config
 
 from .config import config, fail, merge, template
 
@@ -100,6 +102,19 @@ def settings(kind: str, override: dict[str, Any] | None) -> dict[str, Any]:
             raise fail("invalid", kind)
         if result["fallback"] not in {"none", "equal", "inverse_volatility"} or not 0 <= result["shrinkage"] <= 1:
             raise fail("invalid", kind)
+        if result["annual_periods"] != config()["defaults"]["annual_periods"]:
+            raise fail("invalid", "daily risk annualization cannot change with portfolio tuning")
+        for field in (
+            "tracking_error_limit",
+            "max_active_weight",
+            "sector_active_limit",
+            "beta_active_limit",
+            "size_active_limit",
+            "index_turnover_limit",
+            "initial_turnover_limit",
+        ):
+            if not 0 <= result[field] <= 2:
+                raise fail("invalid", field)
     if kind == "execution":
         if (
             result["initial_capital"] <= 0
@@ -246,6 +261,7 @@ def _node(node: dict[str, Any], known: dict[str, str]) -> dict[str, Any]:
     if component == "low_volatility" and not 0 <= params["percentile"] <= 1:
         raise fail("invalid", key)
     validate_parameters(component, params)
+    validate_institutional(component, params)
     known[key] = entry["kind"]
     factor_name = params.get("set_name") if component == "factor_set" else params.get("feature_set")
     contract = (
@@ -253,6 +269,16 @@ def _node(node: dict[str, Any], known: dict[str, str]) -> dict[str, Any]:
         if factor_name
         else {}
     )
+    if component == "financial_score":
+        research = research_config()
+        contract = {
+            "financial_contract": deepcopy(
+                {
+                    "weights": research["styles"][params["style"]],
+                    "metrics": {key: research["financial_metrics"][key] for key in research["styles"][params["style"]]},
+                }
+            )
+        }
     return {
         **contract,
         "id": key,

@@ -328,7 +328,7 @@ ui:
   status: 实际运行状态
   symbols: 股票池代码（逗号分隔；留空使用方案默认）
   mode: 运行模式
-  modes: [[当期筛选, screen], [目标组合, targets], [纯量化回测, backtest], [Agent决定回放, replay], [前向模拟, paper]]
+  modes: [[当期筛选, screen], [目标组合, targets], [训练模型, train], [纯量化回测, backtest], [Agent决定回放, replay], [前向模拟, paper]]
   backend: Agent后端
   backends: [[模型API, api], [Codex CLI, codex], [Qoder CLI, qoder], [TRAE CLI, trae], [CodeBuddy Code, codebuddy]]
   model_id: API模型ID（0为默认）
@@ -378,6 +378,8 @@ ui:
     transfer_fee_paid: [过户费, money, 按实际成交计收并分摊到子策略。]
     other_fee_paid: [其他规费, money, 佣金已含规费时不能重复配置。]
     slippage_cost: [滑点成本归因, money, 已进入成交价，不从净值重复扣减。]
+    unfilled_order_count: [有剩余的委托, integer, 含部分成交、拒绝或延后。]
+    unfilled_reference_amount: [可计价的未成交金额, money, 按可用参考价计算已量化的剩余委托。]
     total_execution_cost: [执行总成本, money, 外部成交费用与滑点归因之和。]
     net_return: [成本后净收益, percent, 以实际成交和实际扣费形成的净资产计算。]
     gross_return_before_costs: [加回成本收益, percent, 保持实际成交不变加回成本，并非重新执行的零成本策略。]

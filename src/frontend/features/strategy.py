@@ -5,6 +5,7 @@ from __future__ import annotations
 import gradio as gr
 
 from src.agent.composer_config import cli_choices
+from src.data import current_market
 from src.engine.backtest.config import backtest_config
 
 from ..common.callbacks import safe as _safe
@@ -18,6 +19,7 @@ from ..service.foundation import (
     STRATEGY_PARAM_TYPE_CHOICES,
 )
 from .alpha import render_alpha
+from .backtest_pools import render_pool_picker
 from .composition import render_composition
 from .etf import render_etf_strategy
 from .execution_costs import render_execution_controls
@@ -39,7 +41,6 @@ def render_strategy(service: DomainHandler, strategy_examples: list[tuple[str, s
 
             with gr.Tab("Qlib实验"):
                 render_qlib_lab()
-
             with gr.Tab("图形策略工坊"):
                 workshop_activate = gr.Button("打开策略工坊", elem_id="workspace-activate-composition")
 
@@ -115,6 +116,9 @@ def render_strategy(service: DomainHandler, strategy_examples: list[tuple[str, s
                             with gr.Row():
                                 strategy_quick_start = gr.Textbox(value=quick_defaults["start_date"], label="开始日期")
                                 strategy_quick_end = gr.Textbox(value=quick_defaults["end_date"], label="结束日期")
+                            selected_pool = render_pool_picker(
+                                [strategy_quick_start], lambda before: {"market": current_market(), "before": before}
+                            )
                             parameter_controls = render_parameter_controls(service, strategy_id)
                             quick_execution_costs = render_execution_controls(service, strategy_id=strategy_id)
                             with gr.Row():
@@ -201,7 +205,9 @@ def render_strategy(service: DomainHandler, strategy_examples: list[tuple[str, s
 
                         def _start_quick(*values):
                             return service.quick_start(
-                                *values[:8], execution_costs=quick_execution_costs.parse(values[8:])
+                                *values[:8],
+                                pool_snapshot=values[8],
+                                execution_costs=quick_execution_costs.parse(values[9:]),
                             )
 
                         strategy_quick_run.click(
@@ -215,6 +221,7 @@ def render_strategy(service: DomainHandler, strategy_examples: list[tuple[str, s
                                 parameter_controls.overrides,
                                 strategy_quick_engine,
                                 parameter_controls.profile,
+                                selected_pool,
                                 *quick_execution_costs.inputs,
                             ],
                             outputs=[

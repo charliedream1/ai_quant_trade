@@ -21,11 +21,14 @@ class SleeveBook:
     def quantity(self, symbol: str) -> int:
         return sum(lot["quantity"] for lot in self.state["lots"].get(symbol, []))
 
+    def receivables(self) -> float:
+        return sum(row["amount"] for row in self.state.get("receivables", []))
+
     def available(self, symbol: str, session: int) -> int:
         return sum(lot["quantity"] for lot in self.state["lots"].get(symbol, []) if lot["unlock_session"] <= session)
 
     def value(self, prices: dict[str, float]) -> float:
-        return self.cash + sum(self.quantity(s) * prices[s] for s in self.state["lots"])
+        return self.cash + self.receivables() + sum(self.quantity(s) * prices[s] for s in self.state["lots"])
 
     def transfer_cash(self, new_cash: float, prices: dict[str, float]) -> float:
         before = self.value(prices)
@@ -140,6 +143,7 @@ class PortfolioBook:
         self.capital = capital
         self.session = int((state or {}).get("session", -1))
         self.last_day = str((state or {}).get("last_day", ""))
+        self.applied_events = set((state or {}).get("applied_events", []))
         self.prices = dict((state or {}).get("prices") or {})
         self.reserve = float((state or {}).get("reserve", capital * (1 - sum(budgets.values()))))
         self.sleeves = {
@@ -169,12 +173,16 @@ class PortfolioBook:
         return self.reserve + sum(book.cash for book in self.sleeves.values())
 
     def nav(self) -> float:
-        return self.cash() + sum(q * self.prices[s] for s, q in self.positions().items())
+        return self.cash() + self.receivables() + sum(q * self.prices[s] for s, q in self.positions().items())
+
+    def receivables(self) -> float:
+        return sum(book.receivables() for book in self.sleeves.values())
 
     def snapshot(self) -> dict[str, Any]:
         nav = self.nav()
         return {
             "cash": self.cash(),
+            "receivables": self.receivables(),
             "nav": nav,
             "session": self.session,
             "positions": self.positions(),
@@ -183,6 +191,7 @@ class PortfolioBook:
                 key: {
                     "nav": book.value(self.prices),
                     "cash": book.cash,
+                    "receivables": book.receivables(),
                     "positions": {s: book.quantity(s) for s in book.state["lots"]},
                 }
                 for key, book in self.sleeves.items()
@@ -198,7 +207,12 @@ class PortfolioBook:
         nav = self.nav()
         available = self.cash()
         demands = {
-            key: max(0.0, nav * budgets[key] - sum(book.quantity(s) * self.prices[s] for s in book.state["lots"]))
+            key: max(
+                0.0,
+                nav * budgets[key]
+                - book.receivables()
+                - sum(book.quantity(s) * self.prices[s] for s in book.state["lots"]),
+            )
             for key, book in self.sleeves.items()
         }
         if requested is not None:
@@ -223,6 +237,7 @@ class PortfolioBook:
     def serialize(self) -> dict[str, Any]:
         return {
             "session": self.session,
+            "applied_events": sorted(self.applied_events),
             "last_day": self.last_day,
             "prices": self.prices,
             "reserve": self.reserve,
@@ -266,6 +281,7 @@ class GroupView:
             "nav": nav,
             "performance_nav": nav / units * self.capital if units > 0 else self.capital,
             "cash": sum(b.cash for b in self.sleeves.values()),
+            "receivables": sum(b.receivables() for b in self.sleeves.values()),
             "positions": self.positions(),
             "weights": {s: q * self.prices[s] / nav for s, q in self.positions().items()} if nav > 0 else {},
             "session": self.session,

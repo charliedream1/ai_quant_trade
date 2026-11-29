@@ -1,0 +1,27 @@
+# File format: YAML, UTF-8
+page_size: 25
+window: 20
+top_n: 20
+max_window: 120
+max_candidates: 1000
+calendar_multiplier: 3
+workflow_test:
+  label: 流程测试池
+  native_limit: 3
+  markets:
+    CN:
+      - {symbol: "000001", name: 平安银行}
+      - {symbol: "300750", name: 宁德时代}
+      - {symbol: "600519", name: 贵州茅台}
+    HK:
+      - {symbol: "00005.HK", name: 汇丰控股}
+      - {symbol: "00700.HK", name: 腾讯控股}
+    US:
+      - {symbol: AAPL, name: Apple}
+      - {symbol: MSFT, name: Microsoft}
+      - {symbol: NVDA, name: NVIDIA}
+rules:
+  liquidity: 高流动性
+  momentum: 动量
+  low_volatility: 低波动
+  composite: 综合排名

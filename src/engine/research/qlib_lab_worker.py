@@ -13,6 +13,9 @@ from qlib.cli.run import workflow  # type: ignore[import-not-found]
 from qlib.workflow import R  # type: ignore[import-not-found]
 from qlib.workflow.record_temp import PortAnaRecord  # type: ignore[import-not-found]
 
+from src.engine.research.qlib_attribution import portfolio_attribution
+from src.engine.research.qlib_rule_signals import build_signals
+
 
 class PortfolioFromSignal(PortAnaRecord):
     """Portfolio evaluation consumes saved predictions without label artifacts."""
@@ -20,18 +23,46 @@ class PortfolioFromSignal(PortAnaRecord):
     depend_cls = None
 
 
+def read_signals(config):
+    path = Path(config["predictions"]).resolve()
+    if path.parent.parent != Path.cwd().resolve().parent:
+        raise ValueError("Prediction artifact is outside the experiment directory")
+    if hashlib.sha256(path.read_bytes()).hexdigest() != config["prediction_digest"]:
+        raise ValueError("Prediction artifact failed integrity check")
+    frame = pd.read_csv(path, parse_dates=["datetime"])
+    if config.get("prediction_symbols"):
+        frame = frame[frame["instrument"].isin(config["prediction_symbols"])]
+    return frame.set_index(["datetime", "instrument"]).sort_index()
+
+
+def save_predictions(signal):
+    if signal.empty or not signal["score"].notna().any():
+        raise ValueError("The selected interval produced no usable predictions")
+    path = Path("predictions.csv")
+    signal.to_csv(path)
+    Path("predictions.sha256").write_text(hashlib.sha256(path.read_bytes()).hexdigest(), encoding="ascii")
+
+
 def main():
     recipe, experiment = sys.argv[1:]
     config = yaml.safe_load(Path(recipe).read_text(encoding="utf-8"))
     phase = config.get("lab_phase")
-    if phase == "backtest":
+    if "signal_recipe" in config:
         qlib.init(**config["qlib_init"])
-        path = Path(config["predictions"]).resolve()
-        if path.parent.parent != Path.cwd().resolve().parent:
-            raise ValueError("Prediction artifact is outside the experiment directory")
-        if hashlib.sha256(path.read_bytes()).hexdigest() != config["prediction_digest"]:
-            raise ValueError("Prediction artifact failed integrity check")
-        signal = pd.read_csv(path, parse_dates=["datetime"]).set_index(["datetime", "instrument"]).sort_index()
+        signal, policy = build_signals(config["signal_recipe"])
+        save_predictions(signal)
+        if phase == "training":
+            Path("policy.json").write_text(json.dumps(policy, allow_nan=False), encoding="utf-8")
+            return
+    elif phase == "backtest":
+        qlib.init(**config["qlib_init"])
+        signal = read_signals(config)
+    if phase == "backtest":
+        exchange = config["portfolio"]["backtest"]["exchange_kwargs"]
+        if isinstance(exchange.get("volume_threshold"), dict):
+            exchange["volume_threshold"] = {key: tuple(rule) for key, rule in exchange["volume_threshold"].items()}
+        if isinstance(exchange.get("limit_threshold"), list):
+            exchange["limit_threshold"] = tuple(exchange["limit_threshold"])
         with R.start(experiment_name=experiment):
             recorder = R.get_recorder()
             recorder.save_objects(artifact_path=PortfolioFromSignal.artifact_path, **{"pred.pkl": signal})
@@ -49,16 +80,17 @@ def main():
     }
     Path("metrics.json").write_text(json.dumps(metrics), encoding="utf-8")
     if phase == "training":
-        prediction = Path("predictions.csv")
-        recorder.load_object("pred.pkl").to_csv(prediction)
-        Path("predictions.sha256").write_text(hashlib.sha256(prediction.read_bytes()).hexdigest(), encoding="ascii")
+        save_predictions(recorder.load_object("pred.pkl"))
         return
     report = recorder.load_object("portfolio_analysis/report_normal_1day.pkl")
-    equity = (1 + report["return"] - report["cost"]).cumprod()
-    drawdown = equity / equity.cummax().clip(lower=1) - 1
-    curve = equity.rename("equity").to_frame().assign(drawdown=drawdown, turnover=report["turnover"])
-    curve.index.name = "date"
-    curve.to_csv("equity.csv")
+    summary, daily = portfolio_attribution(report)
+    positions = recorder.load_object("portfolio_analysis/positions_normal_1day.pkl")
+    exposure = {
+        pd.Timestamp(day): sum(position.get_stock_weight_dict().values()) for day, position in positions.items()
+    }
+    daily["exposure"] = daily.index.map(exposure)
+    summary.to_csv("attribution.csv", index=False)
+    daily.to_csv("equity.csv")
 
 
 if __name__ == "__main__":

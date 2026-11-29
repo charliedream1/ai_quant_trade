@@ -13,19 +13,20 @@ PERCENT = 100
 @dataclass
 class ExecutionControls:
     inputs: list
+    fields: list | None = None
 
     def parse(self, values):
-        return build_cost_request(*values)
+        return build_cost_request(*values, fields=self.fields)
 
 
-def build_cost_request(profile, mode, slip_mode, regulatory, extra, *values):
+def build_cost_request(profile, mode, slip_mode, regulatory, extra, *values, fields=None):
     request = json.loads(extra or "{}")
     if not isinstance(request, dict):
         raise ValueError("高级执行覆盖必须为JSON对象")
     request.update(
         {
             item["key"]: float(value) / PERCENT if item.get("percent") else float(value)
-            for item, value in zip(cost_config()["ui"]["controls"], values, strict=True)
+            for item, value in zip(cost_config()["ui"]["controls"] if fields is None else fields, values, strict=True)
             if value not in (None, "")
         }
     )
@@ -38,15 +39,23 @@ def build_cost_request(profile, mode, slip_mode, regulatory, extra, *values):
     return {**request, "profile": profile, "validation_mode": mode}
 
 
-def render_execution_controls(service, strategy_id=None, definition=None):
+def render_execution_controls(service, strategy_id=None, definition=None, *, paper=False):
     cfg = cost_config()
     sid = strategy_id if strategy_id is not None else gr.State(None)
     text = definition if definition is not None else gr.State(None)
+    profiles = cfg["profiles"]
+    controls = cfg["ui"]["controls"]
+    if paper:
+        profiles = {key: item for key, item in profiles.items() if key in {"inherit", "cn_a", "cn_etf", "hk_cash"}}
+        controls = [item for item in controls if item["key"] in cfg["paper_controls"]]
     with gr.Accordion(cfg["ui"]["title"], open=False):
         gr.Markdown(cfg["ui"]["rate_unit"] + "。覆盖项留空继承方案；策略参数与执行费用分别保存。")
         with gr.Row():
             profile = gr.Dropdown(
-                [(item["label"], key) for key, item in cfg["profiles"].items()],
+                [
+                    ("账户市场默认值" if paper and key == "inherit" else item["label"], key)
+                    for key, item in profiles.items()
+                ],
                 value="inherit",
                 label="费用方案",
                 interactive=True,
@@ -56,11 +65,12 @@ def render_execution_controls(service, strategy_id=None, definition=None):
                 value="research",
                 label="执行校验模式",
                 interactive=True,
+                visible=not paper,
             )
         inputs = []
-        for offset in range(0, len(cfg["ui"]["controls"]), 3):
+        for offset in range(0, len(controls), 3):
             with gr.Row():
-                for item in cfg["ui"]["controls"][offset : offset + 3]:
+                for item in controls[offset : offset + 3]:
                     inputs.append(
                         gr.Textbox(value="", label=item["label"], placeholder="留空继承方案", interactive=True)
                     )
@@ -100,22 +110,26 @@ def render_execution_controls(service, strategy_id=None, definition=None):
                         interactive=True,
                         label=item["label"].replace("元", "HKD") if selected == "hk_cash" else item["label"],
                     )
-                    for item in cfg["ui"]["controls"]
+                    for item in controls
                 ],
             ]
 
         profile.change(_profile_controls, inputs=profile, outputs=[hk_help, *inputs], queue=False)
-        preview = gr.Button("预览实际执行配置")
-        status = gr.Markdown(cfg["ui"]["gaps"])
-        resolved = gr.Code(language="json", label="本次执行配置预览", elem_classes=["execution-cost-preview"])
+        if not paper:
+            preview = gr.Button("预览实际执行配置")
+            status = gr.Markdown(cfg["ui"]["gaps"])
+            resolved = gr.Code(language="json", label="本次执行配置预览", elem_classes=["execution-cost-preview"])
     fields = [profile, mode, slip_mode, regulatory, extra, *inputs]
+    result = ExecutionControls(fields, controls)
+    if paper:
+        return result
 
     def _preview(*values):
         try:
-            raw = build_cost_request(*values[:-2])
+            raw = result.parse(values[:-2])
             return service.execution_cost_preview(raw, values[-2], values[-1])
         except Exception as exc:
             return "{}", f"执行配置无效：{exc}"
 
     preview.click(_preview, inputs=[*fields, sid, text], outputs=[resolved, status], queue=False)
-    return ExecutionControls(fields)
+    return result

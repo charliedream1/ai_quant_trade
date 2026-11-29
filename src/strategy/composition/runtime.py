@@ -8,7 +8,10 @@ from typing import Any
 from src.agent_strategies.ports import COMPONENTS as AGENT_STRATEGY_COMPONENTS
 from src.agent_strategies.ports import ShadowPermit
 from src.alpha_mining.components import AlphaRuntime
+from src.observability.instrumentation import submit_with_context, traced
 from src.strategy.components.ensemble import combine
+from src.strategy.components.institutional import COMPONENTS as INSTITUTIONAL_COMPONENTS
+from src.strategy.components.institutional import evaluate as evaluate_institutional
 from src.strategy.components.models import ScoreModel
 from src.strategy.components.rules import evaluate
 from src.strategy.factors.runtime import FactorRuntime
@@ -29,6 +32,8 @@ class PipelineRuntime:
         artifacts=None,
         research_permit=None,
         agent_permit=None,
+        fit_frame=None,
+        experiment_periods=None,
     ):
         self.plan, self.emit, self.decide, self.cancelled = plan, emit, decide, cancelled
         self.models: dict[str, ScoreModel] = {}
@@ -38,8 +43,11 @@ class PipelineRuntime:
         self.factors = FactorRuntime(persistent=artifacts is not None)
         self.alpha = AlphaRuntime(research_permit)
         self.agent_permit = agent_permit
+        self.fit_frame = fit_frame
+        self.experiment_periods = experiment_periods
         self.research_history: list[dict] = []
 
+    @traced("strategy.workflow", "span")
     def evaluate(self, frame: Frame) -> dict[str, Observation]:
         cfg = config()
         self.trace = []
@@ -53,7 +61,9 @@ class PipelineRuntime:
                     raise fail("cancelled")
                 ready = [node for node in pending if all(parent in outputs for parent in node["inputs"])]
                 futures = {
-                    node["id"]: executor.submit(self._node, node, [outputs[parent] for parent in node["inputs"]], frame)
+                    node["id"]: submit_with_context(
+                        executor, self._node, node, [outputs[parent] for parent in node["inputs"]], frame
+                    )
                     for node in ready
                 }
                 for node in ready:
@@ -99,6 +109,8 @@ class PipelineRuntime:
             result = self.alpha.evaluate(node, symbols, frame)
         elif component in FACTOR_COMPONENTS:
             result = self.factors.evaluate(node, symbols, frame)
+        elif component in INSTITUTIONAL_COMPONENTS:
+            result = evaluate_institutional(component, symbols, frame, node["params"], node.get("financial_contract"))
         elif node["kind"] == "ensemble":
             result = combine(component, parents, node["params"])
         elif component in config()["defaults"]["model_profiles"]:
@@ -109,7 +121,11 @@ class PipelineRuntime:
             def model_emit(kind, text, data=None):
                 self.emit(kind, text, {**(data or {}), "node": node["id"]})
 
-            result = model.predict(symbols, frame, model_emit) if symbols else {}
+            result = (
+                model.predict(symbols, frame, model_emit, fit_frame=self.fit_frame, periods=self.experiment_periods)
+                if symbols
+                else {}
+            )
         elif component == "agent":
             if self.decide is None:
                 self.emit("agent_mode", "off", {"reason": "explicit_quantitative_baseline"})
@@ -165,6 +181,18 @@ class PipelineRuntime:
 
     def diagnostics(self) -> dict[str, Any]:
         return {node: model.diagnostics for node, model in self.models.items()}
+
+    def fit_models(self):
+        if self.fit_frame is None:
+            raise fail("invalid", "missing fitting window")
+        for node in self.plan["nodes"]:
+            if node["component"] in config()["defaults"]["model_profiles"]:
+                if self.cancelled and self.cancelled():
+                    raise fail("cancelled")
+                model = ScoreModel(node["component"], node["params"], self.artifacts, node.get("factor_contract"))
+                model.fit(self.fit_frame, self.emit, self.experiment_periods)
+                self.models[node["id"]] = model
+        return len(self.models)
 
     def _research_node(self, node, incoming, frame, symbols):
         if not self.decide:
