@@ -1,0 +1,24 @@
+# File format: YAML; encoding: UTF-8
+schema_version: 1
+name: Shrinkage mean–variance
+description: Two-asset equity and bond ETF research preset.
+universe:
+  symbols:
+  - '510300'
+  - '511010'
+nodes:
+- id: eligible
+  component: eligibility
+  inputs:
+  - universe
+output: eligible
+portfolio:
+  component: mean_variance
+  params:
+    top_k: 2
+    max_weight: 0.75
+    exposure: 0.9
+    frontier_risk_multipliers: [0.5, 1.0, 2.0]
+risk:
+  max_weight: 0.75
+rebalance_sessions: 20

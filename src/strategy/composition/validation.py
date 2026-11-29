@@ -5,6 +5,7 @@ import json
 import math
 import re
 from copy import deepcopy
+from datetime import date
 from typing import Any
 
 from src.agent_strategies.config import freeze as agent_strategy_config
@@ -104,6 +105,7 @@ def settings(kind: str, override: dict[str, Any] | None) -> dict[str, Any]:
             raise fail("invalid", kind)
         if result["annual_periods"] != config()["defaults"]["annual_periods"]:
             raise fail("invalid", "daily risk annualization cannot change with portfolio tuning")
+        _allocation_inputs(result)
         for field in (
             "tracking_error_limit",
             "max_active_weight",
@@ -133,6 +135,58 @@ def settings(kind: str, override: dict[str, Any] | None) -> dict[str, Any]:
         ):
             raise fail("invalid", kind)
     return result
+
+
+def _allocation_inputs(settings: dict) -> None:
+    if (
+        not 0 <= settings["mean_shrinkage"] <= 1
+        or not 0 <= settings["drift_band"] <= 1
+        or not 0 < settings["view_tau"] <= 1
+        or not 0 < settings["tail_probability"] < 1
+        or not 1 <= settings["optimization_periods"] <= 12
+        or not 0 <= settings["optimization_turnover"] <= 2
+        or not 0 < settings["ambiguity_validation_fraction"] < 0.5
+    ):
+        raise fail("invalid", "portfolio research settings")
+    for key, low, high, count in (
+        ("cvar_return_floor", -1, 1, 1),
+        ("ambiguity_grid", 0, 1, 8),
+        ("frontier_risk_multipliers", 0, 100, 8),
+    ):
+        values = settings[key]
+        if len(values) > count or any(type(value) not in {int, float} or not low <= value <= high for value in values):
+            raise fail("invalid", key)
+    for key in ("strategic_weights", "equilibrium_weights"):
+        weights = settings[key]
+        if (
+            any(
+                not isinstance(symbol, str) or type(weight) not in {float, int} or not 0 <= weight <= 1
+                for symbol, weight in weights.items()
+            )
+            or sum(weights.values()) > 1.00000001
+        ):
+            raise fail("invalid", key)
+    if len(settings["return_views"]) > 32:
+        raise fail("invalid", "Black–Litterman view count")
+    for view in settings["return_views"]:
+        if not isinstance(view, dict) or set(view) != {"available_date", "weights", "daily_return", "confidence"}:
+            raise fail("invalid", "Black–Litterman view fields")
+        date.fromisoformat(view["available_date"])
+        weights = view["weights"]
+        if (
+            not isinstance(weights, dict)
+            or not weights
+            or any(
+                not isinstance(symbol, str) or type(weight) not in {float, int} or not -1 <= weight <= 1
+                for symbol, weight in weights.items()
+            )
+            or not any(weights.values())
+            or type(view["daily_return"]) not in {float, int}
+            or not -1 <= view["daily_return"] <= 1
+            or type(view["confidence"]) not in {float, int}
+            or not 0 < view["confidence"] <= 1
+        ):
+            raise fail("invalid", "Black–Litterman view values")
 
 
 def _node(node: dict[str, Any], known: dict[str, str]) -> dict[str, Any]:

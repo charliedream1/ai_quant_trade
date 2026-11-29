@@ -26,6 +26,10 @@ def create_study(store: AlphaStore, request: dict[str, Any]) -> dict[str, Any]:
     mode = request.get("mode", "alpha")
     if mode not in {"alpha", "theme", "regime"}:
         raise invalid("未知研究流程")
+    preset_key = request.get("mining_preset")
+    preset = cfg["mining_presets"].get(preset_key)
+    if preset_key and (mode != "alpha" or not preset):
+        raise invalid("请选择已登记的因子挖掘预设")
     dataset = store.get("alpha_datasets", int(request["dataset_id"]))
     expected = {"alpha": "market", "theme": "documents", "regime": "macro"}[mode]
     if dataset["kind"] != expected:
@@ -60,8 +64,16 @@ def create_study(store: AlphaStore, request: dict[str, Any]) -> dict[str, Any]:
                 settings["execution"][key] = instrument[key]
     settings["execution_costs"] = resolve_costs(request.get("execution_costs"), settings["execution"])
     budget = request.get("model_call_budget", cfg["study_defaults"]["model_call_budget"])
-    if type(budget) is not int or not 1 <= budget <= cfg["limits"]["max_model_calls"]:
+    local = preset and preset["kind"] != "agent"
+    if type(budget) is not int or not (0 if local else 1) <= budget <= cfg["limits"]["max_model_calls"]:
         raise invalid("模型调用预算不合法")
+    if preset:
+        settings["mining"] = {"id": preset_key, **deepcopy(preset), **deepcopy(cfg["mining"])}
+    if local:
+        budget = 0
+        settings.update(models={}, historical_model_memory_risk=False)
+    elif preset and not settings["models"].get("default"):
+        raise invalid("大模型预设需要选择已配置的模型")
     settings["limits"]["max_model_calls"] = budget
     if request.get("memory_dataset_id"):
         memory = store.get("alpha_datasets", request["memory_dataset_id"])
@@ -215,9 +227,9 @@ def add_candidate(store: AlphaStore, study_id: int, hypothesis: dict, implementa
             raise invalid("研究家族已冻结，不能追加或替换候选")
         if len(store.list("alpha_candidates", study_id)) >= study["config"]["batch_size"]:
             raise invalid("预登记候选预算已用完")
-        if origin not in {"human", "ai"}:
+        if origin not in {"human", "ai", "local"}:
             raise invalid("假设来源不合法")
-        failure = candidate_failure(study, hypothesis, implementation)
+        failure = candidate_failure(study, hypothesis, implementation, allow_local=origin == "local")
         row = store.insert(
             "alpha_candidates",
             {
@@ -236,20 +248,26 @@ def add_candidate(store: AlphaStore, study_id: int, hypothesis: dict, implementa
             {"candidate_id": row["id"], "origin": origin, "digest": row["digest"], "failure": failure},
         )
         store.write(study_id, f"candidate-{row['id']}.json", row)
-        if not failure:
+        if not failure and "expression" in implementation:
             store.write(study_id, f"candidate-{row['id']}.py", python_source(implementation["expression"]))
         return row
 
 
-def candidate_failure(study: dict, hypothesis: dict, implementation: dict) -> str:
+def candidate_failure(study: dict, hypothesis: dict, implementation: dict, *, allow_local=False) -> str:
     try:
         required = {"title", "mechanism", "counter_hypothesis", "direction", "horizon", "fields", "failure_condition"}
         if not required <= set(hypothesis) or not all(str(hypothesis[key]).strip() for key in required):
             raise invalid("假设缺少预先经济机制、反假设或可证伪条件")
         expression = implementation.get("expression")
-        if not isinstance(expression, dict):
-            raise invalid("Implementer没有给出受控算子对象")
-        fields = validate_expression(expression)
+        model = implementation.get("model")
+        if model:
+            if not allow_local or model["train_end"] != study["config"]["splits"]["train"][-1]:
+                raise invalid("本地冻结模型必须由本次研究训练生成")
+            fields = set().union(*(validate_expression(expr) for expr in model["expressions"]))
+        else:
+            if not isinstance(expression, dict):
+                raise invalid("Implementer没有给出受控算子对象")
+            fields = validate_expression(expression)
         if fields != set(hypothesis["fields"]) or fields != set(implementation.get("fields") or []):
             raise invalid("实现字段与原假设不一致")
         if (

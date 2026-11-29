@@ -18,6 +18,8 @@ class StrategyHandler(DomainHandler):
             "alpha_review",
             "alpha_export",
             "alpha_open_artifact",
+            "alpha_quick_preview",
+            "alpha_quick_start",
             "backtest_resolved_parameters",
             "cli_build_with_sessions",
             "cli_retry",

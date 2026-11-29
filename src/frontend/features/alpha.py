@@ -1,6 +1,7 @@
 """One compact Gradio view, with linked research stages instead of deeper tabs."""
 
 import gradio as gr
+
 from src.alpha_mining.config import config
 from src.core.timeutil import utc_now_iso
 from src.engine.execution.config import cost_config
@@ -8,18 +9,24 @@ from src.engine.execution.config import cost_config
 from ..common.callbacks import safe
 from ..common.navigation import workspace_link
 from ..common.provider_controls import provider_controls
+from .backtest_pools import render_pool_picker
 
 
 def render_alpha(service, tab):
     cfg = config()
     loaded = gr.State(False)
-    gr.Markdown("### Alpha研究\n\n" + cfg["ui"]["disclaimer"])
+    gr.Markdown(
+        "### 因子挖掘\n\n"
+        "先导入或选择研究数据，再登记研究并生成候选。检查候选的假设与实现后，"
+        "冻结候选并运行验证；通过的候选可进入最终留出测试。\n\n"
+        "主题精炼使用带发表时间的资料，体制实验使用带可得时间的宏观数据。"
+    )
     gr.HTML(workspace_link("查看图形策略工坊中的研究组件", "strategy", "workshop"))
     with gr.Row():
         selected = gr.Dropdown([], label="研究项目", elem_id="alpha-study", interactive=True, scale=3)
         refresh = gr.Button("刷新研究目录", scale=1)
     status = gr.Markdown(elem_classes=["status-strip"], elem_id="alpha-status")
-    with gr.Accordion("数据与来源（先导入或选择已核验归档）", open=False):
+    with gr.Accordion("选择研究数据", open=True):
         gr.Markdown(
             cfg["ui"]["source_explanation"]
             + "\n\n[行情模板](/api/v1/alpha/templates/market) · [主题资料模板](/api/v1/alpha/templates/documents) · [宏观PIT模板](/api/v1/alpha/templates/macro)"
@@ -62,6 +69,33 @@ def render_alpha(service, tab):
         validate = gr.Button("运行冻结验证", elem_id="alpha-validate")
         holdout = gr.Button("一次性最终留出", elem_id="alpha-holdout")
         cancel = gr.Button("取消研究", elem_id="alpha-cancel")
+    with gr.Accordion("快速配置与挖掘", open=True):
+        with gr.Row():
+            mining_preset = gr.Dropdown(
+                [(item["label"], key) for key, item in cfg["mining_presets"].items()],
+                label="挖掘预设",
+                value="traditional",
+                interactive=True,
+            )
+            mining_market = gr.Dropdown(
+                [("A 股", "CN"), ("美股", "US")], label="研究市场", value="CN", interactive=True
+            )
+            horizon = gr.Number(
+                value=cfg["policy"]["horizon"], precision=0, label="预测周期（交易日）", interactive=True
+            )
+        with gr.Row():
+            first = gr.Textbox(label="挖掘起始日期", placeholder="YYYY-MM-DD", interactive=True)
+            last = gr.Textbox(label="挖掘结束日期", placeholder="YYYY-MM-DD", interactive=True)
+        selection = render_pool_picker(
+            [mining_market, first],
+            lambda market, start: {"market": market, "before": start},
+            title="挖掘股票池",
+        )
+        gr.Markdown("使用上方的行情数据和执行费用。大模型预设使用上方的模型与调用预算。")
+        preview_configuration = gr.JSON(label="切分与配置预览")
+        with gr.Row():
+            preview_quick = gr.Button("预览挖掘配置")
+            start_quick = gr.Button("开始挖掘", variant="primary", elem_id="alpha-quick-start")
     with gr.Row():
         candidate = gr.Dropdown([], label="候选及实现关联", interactive=True, elem_id="alpha-candidate")
         stage = gr.Radio(cfg["ui"]["stages"], value="假设", label="研究步骤", elem_id="alpha-stage")
@@ -100,6 +134,15 @@ def render_alpha(service, tab):
     artifact_reader = gr.HTML(elem_id="alpha-file-reader")
     timer = gr.Timer(cfg["limits"]["poll_seconds"], active=False)
     outputs = [status, candidate, process, inspection, source, report, artifact, timer]
+    quick_inputs = [dataset, mining_preset, first, last, horizon, costs, mining_market, selection]
+    preview_quick.click(
+        safe(service.alpha_quick_preview), [*quick_inputs, batch, budget], preview_configuration, queue=False
+    )
+    start_quick.click(
+        safe(service.alpha_quick_start, cancel_outputs=len(outputs) + 1),
+        [*quick_inputs, batch, budget, backend, model, model_name, reasoning],
+        [selected, *outputs],
+    )
     poll_inputs = [selected, stage, candidate]
     for button, action in (
         (run, "start"),

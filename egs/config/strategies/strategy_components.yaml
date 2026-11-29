@@ -61,6 +61,21 @@ defaults:
     max_asset_class_weight: 1.0
     require_asset_class: false
   portfolio:
+    strategic_weights: {}
+    drift_band: 0.03
+    risk_aversion: 5.0
+    mean_shrinkage: 0.5
+    equilibrium_weights: {}
+    return_views: []
+    view_tau: 0.05
+    tail_probability: 0.95
+    cvar_return_floor: []
+    ambiguity_radius: 0.002
+    ambiguity_grid: []
+    ambiguity_validation_fraction: 0.25
+    frontier_risk_multipliers: []
+    optimization_periods: 3
+    optimization_turnover: 1.0
     rank_buffer: 0
     benchmark_id: ''
     tracking_error_limit: 0.04
@@ -263,6 +278,13 @@ portfolios:
   agent_budget: 研究竞赛冻结预算（保留现金）
   regime_fixed: 冻结体制目标权重
   equal: 等权组合
+  strategic_weights: 固定权重与偏离再平衡
+  mean_variance: 收缩均值方差
+  maximum_diversification: 最大分散化
+  black_litterman: Black–Litterman
+  min_cvar: 历史CVaR
+  multi_period: 交易成本感知多期配置
+  robust_cvar: Wasserstein鲁棒CVaR
   score: 非负评分组合
   inverse_volatility: 逆波动率
   erc: 等风险贡献

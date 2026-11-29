@@ -4,6 +4,7 @@ from importlib.util import find_spec
 from typing import Any
 
 from src.data.etf import ETFUniverseService
+from src.portfolio.research_allocations import NUMERICAL_METHODS
 from src.strategy.composition.config import fail
 from src.strategy.research_data.pit import resolve_metadata
 
@@ -17,7 +18,10 @@ def preflight(plan: dict[str, Any], snapshot: dict[str, Any], request: dict[str,
         raise fail("invalid", "snapshot market")
 
     def inspect(value):
-        if value["portfolio"]["component"] in {"minimum_variance", "erc", "hrp"} and find_spec("scipy") is None:
+        if (
+            value["portfolio"]["component"] in NUMERICAL_METHODS | {"minimum_variance", "erc", "hrp"}
+            and find_spec("scipy") is None
+        ):
             raise fail("unavailable", "该组合优化需要 SciPy，请在本地运行环境安装 models 依赖")
         symbols = set(value["universe"]["symbols"]) & set(history) or set(history)
         if value["universe"].get("etf_pool"):

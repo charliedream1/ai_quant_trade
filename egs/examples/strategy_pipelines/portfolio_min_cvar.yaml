@@ -1,0 +1,23 @@
+# File format: YAML; encoding: UTF-8
+schema_version: 1
+name: Historical CVaR
+description: Two-asset equity and bond ETF research preset.
+universe:
+  symbols:
+  - '510300'
+  - '511010'
+nodes:
+- id: eligible
+  component: eligibility
+  inputs:
+  - universe
+output: eligible
+portfolio:
+  component: min_cvar
+  params:
+    top_k: 2
+    max_weight: 0.75
+    exposure: 0.9
+risk:
+  max_weight: 0.75
+rebalance_sessions: 20

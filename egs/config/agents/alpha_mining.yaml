@@ -54,7 +54,38 @@ study_defaults:
   reasoning_effort: ''
   model_call_budget: 32
   reference_factor_set: monitor
-fields: [open, high, low, close, volume, amount]
+fields: [open, high, low, close, volume, amount, roe, earnings_yield, book_to_price, dividend_yield]
+fundamental_fields: [roe, earnings_yield, book_to_price, dividend_yield]
+mining_presets:
+  traditional: {label: 传统因子筛选, kind: rules}
+  formula_grid: {label: 公式网格搜索, kind: grid}
+  genetic: {label: 公式遗传搜索, kind: genetic}
+  ridge: {label: Ridge, kind: local, parameters: {alpha: 1.0}}
+  lasso: {label: Lasso, kind: local, parameters: {alpha: 0.001, max_iter: 2000}}
+  elastic_net: {label: Elastic Net, kind: local, parameters: {alpha: 0.001, l1_ratio: 0.5, max_iter: 2000}}
+  lightgbm: {label: LightGBM, kind: local, parameters: {n_estimators: 60, num_leaves: 7, learning_rate: 0.05, n_jobs: 1, verbosity: -1}}
+  xgboost: {label: XGBoost, kind: local, parameters: {n_estimators: 60, max_depth: 3, learning_rate: 0.05, n_jobs: 1}}
+  mlp: {label: 小型 MLP, kind: local, parameters: {hidden_layer_sizes: [12, 6], max_iter: 350, alpha: 0.01}}
+  rd_agent: {label: RD-Agent Quant 方法, kind: agent, local_model: ridge}
+  alpha_agent: {label: AlphaAgent 方法, kind: agent}
+  quanta_alpha: {label: QuantaAlpha 方法, kind: agent}
+  factor_miner: {label: FactorMiner 方法, kind: agent}
+mining:
+  windows: [5, 10, 20, 40, 60]
+  model_window: 20
+  generations: 3
+  population: 16
+  model_min_samples: 50
+  genetic_operators: [add, sub, mul]
+  features:
+    - {id: momentum, field: close, op: returns, direction: 1, rationale: Recent relative strength may persist.}
+    - {id: reversal, field: close, op: returns, direction: -1, rationale: Recent price moves may reverse under temporary pressure.}
+    - {id: volatility, field: close, op: volatility, direction: -1, rationale: Lower realized volatility may improve risk-adjusted selection.}
+    - {id: liquidity, field: volume, op: mean, direction: 1, rationale: Higher trading activity may indicate stronger participation.}
+    - {id: return_on_equity, field: roe, op: field, direction: 1, rationale: Efficient use of equity may support persistence.}
+    - {id: earnings_yield, field: earnings_yield, op: field, direction: 1, rationale: Higher dated earnings yield may indicate lower relative valuation.}
+    - {id: book_to_price, field: book_to_price, op: field, direction: 1, rationale: Higher book-to-price may capture a value premium.}
+    - {id: dividend_yield, field: dividend_yield, op: field, direction: 1, rationale: Dated cash distributions may identify income exposure.}
 operators:
   unary: [neg, abs, log, rank]
   rolling: [lag, delta, returns, mean, std, min, max, ts_rank]
@@ -84,4 +115,12 @@ ui:
   stages: [假设, 实现, 验证, 复核, 产物]
   disclaimer: 历史LLM回放可能含训练记忆；研究通过不等于可实盘，真实前向验证单独记录。
   states: {draft: 草稿, discovering: 发现中, discovered: 待冻结候选, sealed: 候选已冻结, validating: 验证中, validated: 验证结束, testing: 留出检验中, reviewed: 待双轨复核, failed: 失败, cancelled: 已取消, completed: 已完成}
+  next_action:
+    draft: 点击发现假设／执行流程，或登记人工候选。
+    discovering: 正在生成候选，可查看过程或取消研究。
+    discovered: 查看候选的假设和实现，确认后冻结候选家族。
+    sealed: 点击运行冻结验证，查看候选是否通过门槛。
+    validated: 查看验证结果，通过的候选可进入最终留出。
+    reviewed: 查看留出结果，并记录经济轨与技术轨复核。
+    completed: 查看报告和产物，完成复核后可导出工坊草稿。
   source_explanation: 导入数据需核对真实来源和历史版本；当前资料不能伪装历史PIT快照。

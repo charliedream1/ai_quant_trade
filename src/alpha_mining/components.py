@@ -10,6 +10,7 @@ from .approvals import require_approved
 from .config import digest, invalid
 from .contracts import ResearchPermit
 from .factors import evaluate_expression, market_panel
+from .local_models import model_scores
 from .pit import timestamp
 from .store import AlphaStore
 
@@ -41,11 +42,13 @@ class AlphaRuntime:
             self.cache[key] = study, candidate
         study, candidate = self.cache[key]
         if candidate:
-            panel = market_panel(frame.mutable_history())
-            values = (
-                evaluate_expression(candidate["implementation"]["expression"], panel)
-                * candidate["hypothesis"]["direction"]
-            )
+            implementation = candidate["implementation"]
+            model = implementation.get("model")
+            if model and frame.as_of <= model["train_end"]:
+                raise invalid("不能在训练结束前使用冻结模型")
+            panel = market_panel(frame.mutable_history(), dict(frame.metadata))
+            values = model_scores(model, panel) if model else evaluate_expression(implementation["expression"], panel)
+            values *= candidate["hypothesis"]["direction"]
             return self._scores(values, symbols, frame.as_of)
         if node["component"] == "alpha_theme":
             if frame.as_of < study["config"]["cutoff"][:10]:

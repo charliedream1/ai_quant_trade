@@ -116,6 +116,11 @@ def allocate(
             raise fail("invalid", "regime weights exceed capital")
         targets = {symbol: min(value * params["exposure"], params["max_weight"]) for symbol, value in frozen.items()}
         return targets, {**diagnostics, "cash": 1 - sum(targets.values()), "normalized": False}
+    if method == "strategic_weights":
+        from .research_allocations import strategic_weights
+
+        targets = strategic_weights(names, frame, params)
+        return targets, {**diagnostics, "cash": 1 - sum(targets.values()), "as_of": frame.as_of}
     epsilon = config()["defaults"]["covariance_floor"]
     raw = np.ones(len(names))
     try:
@@ -172,7 +177,24 @@ def allocate(
                 }
                 diagnostics["risk_contributions"] = (raw * (cov @ raw) / max(float(raw @ cov @ raw), epsilon)).tolist()
         elif method != "equal":
-            raise fail("invalid", method)
+            from .research_allocations import NUMERICAL_METHODS, estimate_allocation
+
+            if method not in NUMERICAL_METHODS:
+                raise fail("invalid", method)
+            returns = returns_panel(frame, names, params["window"], params["min_observations"])
+            matrix = covariance(returns, params["shrinkage"])
+            if not np.isfinite(matrix).all() or np.linalg.eigvalsh(matrix).min() <= epsilon:
+                raise fail("solver_failed", "allocation covariance is degenerate")
+            solution, details = estimate_allocation(method, names, returns, matrix, frame, params)
+            targets = dict(zip(names, map(float, solution), strict=True))
+            return targets, {
+                **diagnostics,
+                **details,
+                "observations": len(returns),
+                "covariance": matrix.tolist(),
+                "cash": 1 - sum(targets.values()),
+                "constraints": {key: params[key] for key in ("exposure", "max_weight", "optimization_turnover")},
+            }
     except (ValueError, ImportError, np.linalg.LinAlgError) as exc:
         fallback = params["fallback"]
         if fallback == "none" or fallback == method:

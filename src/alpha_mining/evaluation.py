@@ -8,6 +8,7 @@ from src.core.timeutil import utc_now_iso
 from .agents import AgentSession
 from .backtest import paired_backtest
 from .factors import causal_checks, evaluate_expression, market_panel
+from .local_models import model_checks, model_scores
 from .novelty import reference_overlap
 from .research import factor_statistics
 from .statistics import holm
@@ -22,11 +23,17 @@ def numerical_evidence(store: AlphaStore, study: dict, candidate: dict, split: s
     snapshot["history"] = {
         symbol: [row for row in rows if row["date"] <= days[-1]] for symbol, rows in snapshot["history"].items()
     }
-    panel = market_panel(snapshot["history"])
-    expression = candidate["implementation"]["expression"]
+    panel = market_panel(snapshot["history"], snapshot.get("metadata"))
+    implementation = candidate["implementation"]
     training = {key: frame.loc[frame.index <= cfg["splits"]["train"][-1]] for key, frame in panel.items()}
-    checks = causal_checks(expression, training)
-    values = evaluate_expression(expression, panel) * candidate["hypothesis"]["direction"]
+    if model := implementation.get("model"):
+        checks = model_checks(model, training)
+        values = model_scores(model, panel)
+    else:
+        expression = implementation["expression"]
+        checks = causal_checks(expression, training)
+        values = evaluate_expression(expression, panel)
+    values *= candidate["hypothesis"]["direction"]
     stats = factor_statistics(values, panel["open"], days, cfg["policy"])
     overlap = reference_overlap(
         snapshot["history"], values, days, cfg["reference_factors"], cfg["policy"]["min_assets"]
@@ -45,6 +52,7 @@ def numerical_evidence(store: AlphaStore, study: dict, candidate: dict, split: s
         "data_is_mock": snapshot["is_mock"],
         "data_digest": dataset["digest"],
         "limitations": snapshot["limitations"],
+        "historical_model_memory_risk": cfg["historical_model_memory_risk"],
         "artifact": name,
     }
     store.write(study["id"], name, evidence)
@@ -73,7 +81,7 @@ def summarize(evidence: dict) -> dict[str, Any]:
             key: value for key, value in paired["baseline"]["metrics"].items() if key != "execution_orders"
         },
         "limitations": evidence["limitations"],
-        "historical_model_memory_risk": True,
+        "historical_model_memory_risk": evidence.get("historical_model_memory_risk", True),
     }
 
 
@@ -96,6 +104,12 @@ def gates(summary: dict, policy: dict, ic_p: float, net_p: float) -> dict[str, b
 
 
 def evaluator(session: AgentSession, study: dict, candidate: dict, summary: dict) -> dict:
+    if study["config"]["limits"]["max_model_calls"] == 0:
+        return {
+            "verdict": "approve" if all(summary["gates"].values()) else "reject",
+            "rationale": "Deterministic numerical gates",
+            "method": "numerical_gates",
+        }
     result = session.run(
         "evaluate",
         {"hypothesis": candidate["hypothesis"], "implementation": candidate["implementation"], "evidence": summary},

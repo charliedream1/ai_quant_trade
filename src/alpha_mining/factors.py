@@ -6,7 +6,11 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from src.core.exceptions import BusinessError
+from src.strategy.research_data.pit import latest
+
 from .config import config, digest, invalid
+from .pit import timestamp
 
 
 def validate_expression(expression: dict[str, Any]) -> set[str]:
@@ -51,8 +55,10 @@ def validate_expression(expression: dict[str, Any]) -> set[str]:
     return fields
 
 
-def market_panel(history: dict[str, list[dict]]) -> dict[str, pd.DataFrame]:
-    return {
+def market_panel(history: dict[str, list[dict]], metadata: dict | None = None) -> dict[str, pd.DataFrame]:
+    cfg = config()
+    fundamental = cfg.get("fundamental_fields", ())
+    panel = {
         field: pd.DataFrame(
             {
                 symbol: pd.Series({row["date"]: row.get(field, np.nan) for row in rows})
@@ -61,8 +67,46 @@ def market_panel(history: dict[str, list[dict]]) -> dict[str, pd.DataFrame]:
         )
         .sort_index()
         .astype(float)
-        for field in config()["fields"]
+        for field in cfg["fields"]
+        if field not in fundamental
     }
+    prices = panel["close"]
+    for field in fundamental:
+        panel[field] = pd.DataFrame(np.nan, index=prices.index, columns=prices.columns)
+    for symbol in prices.columns:
+        records = (metadata or {}).get(symbol, {}).get("financials", [])
+        if not records:
+            continue
+        # Resolve individual metrics independently because filings need not publish them together.
+        for field in fundamental:
+            rows = [row for row in records if historical_financial(row, field)]
+            if rows:
+                panel[field][symbol] = [
+                    row["values"][field] if (row := latest(rows, day)) else np.nan for day in prices.index
+                ]
+    return panel
+
+
+def historical_financial(row, field):
+    if (
+        not isinstance(row, dict)
+        or row.get("unit") != "ratio"
+        or row.get("historical_pit_eligible") is not True
+        or not isinstance(row.get("values"), dict)
+    ):
+        return False
+    value = row["values"].get(field)
+    if type(value) not in {float, int} or not np.isfinite(value):
+        return False
+    try:
+        published = timestamp(row["published_at"])
+        return (
+            published <= timestamp(row["vintage_at"]) <= timestamp(row["available_at"])
+            and isinstance(row.get("report_period"), str)
+            and row["report_period"] <= published.date().isoformat()
+        )
+    except (KeyError, BusinessError):
+        return False
 
 
 def evaluate_expression(expression: dict[str, Any], panel: dict[str, pd.DataFrame]) -> pd.DataFrame:
@@ -130,19 +174,23 @@ def python_source(expression: dict[str, Any]) -> str:
 
 
 def causal_checks(expression: dict, panel: dict[str, pd.DataFrame]) -> dict:
-    original = evaluate_expression(expression, panel)
+    return causal_output(lambda data: evaluate_expression(expression, data), panel, digest(expression))
+
+
+def causal_output(evaluate, panel, identifier) -> dict:
+    original = evaluate(panel)
     pivot = len(original) // 2
     changed = {key: frame.copy() for key, frame in panel.items()}
     for frame in changed.values():
         frame.iloc[pivot:] = frame.iloc[pivot:] * 2
-    altered = evaluate_expression(expression, changed)
+    altered = evaluate(changed)
     future_safe = np.allclose(original.iloc[:pivot], altered.iloc[:pivot], equal_nan=True)
     reversed_panel = {key: frame.loc[:, list(reversed(frame.columns))] for key, frame in panel.items()}
-    reordered = evaluate_expression(expression, reversed_panel).reindex(columns=original.columns)
+    reordered = evaluate(reversed_panel).reindex(columns=original.columns)
     permutation_safe = np.allclose(original, reordered, equal_nan=True)
     return {
         "future_perturbation": bool(future_safe),
         "security_permutation": bool(permutation_safe),
         "passed": bool(future_safe and permutation_safe),
-        "definition_digest": digest(expression),
+        "definition_digest": identifier,
     }

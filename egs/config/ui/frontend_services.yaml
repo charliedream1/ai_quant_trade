@@ -424,6 +424,14 @@
       "src.frontend.service.alpha",
       "AlphaUIMixin"
     ],
+    "alpha_quick_preview": [
+      "src.frontend.service.alpha",
+      "AlphaUIMixin"
+    ],
+    "alpha_quick_start": [
+      "src.frontend.service.alpha",
+      "AlphaUIMixin"
+    ],
     "alpha_operate": [
       "src.frontend.service.alpha",
       "AlphaUIMixin"

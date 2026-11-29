@@ -15,11 +15,12 @@ class StudyRequest(BaseModel):
     dataset_id: int = Field(gt=0)
     mode: Literal["alpha", "theme", "regime"] = "alpha"
     purpose: str = Field(default="", max_length=2000)
+    mining_preset: str | None = Field(default=None, max_length=40)
     market: Literal["CN", "US"] = "CN"
     policy: dict[str, Any] = Field(default_factory=dict)
     batch_size: int = Field(default=4, ge=1, le=24)
     models: dict[str, ModelSelection] = Field(default_factory=dict)
-    model_call_budget: int = Field(default=32, ge=1, le=256)
+    model_call_budget: int = Field(default=32, ge=0, le=256)
     execution: dict[str, Any] = Field(default_factory=dict)
     execution_costs: dict[str, Any] | None = None
     cutoff: str | None = None

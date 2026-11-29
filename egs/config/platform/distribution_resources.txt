@@ -457,6 +457,13 @@ egs/examples/strategy_pipelines/industry_rotation.yaml
 egs/examples/strategy_pipelines/mean_reversion.yaml
 egs/examples/strategy_pipelines/multi_sleeve.yaml
 egs/examples/strategy_pipelines/parallel_three_model.yaml
+egs/examples/strategy_pipelines/portfolio_black_litterman.yaml
+egs/examples/strategy_pipelines/portfolio_maximum_diversification.yaml
+egs/examples/strategy_pipelines/portfolio_mean_variance.yaml
+egs/examples/strategy_pipelines/portfolio_min_cvar.yaml
+egs/examples/strategy_pipelines/portfolio_multi_period.yaml
+egs/examples/strategy_pipelines/portfolio_robust_cvar.yaml
+egs/examples/strategy_pipelines/portfolio_strategic_weights.yaml
 egs/examples/strategy_pipelines/rule_trend.yaml
 egs/examples/strategy_pipelines/sector_breadth_rotation.yaml
 egs/examples/strategy_pipelines/sector_etf_rotation.yaml

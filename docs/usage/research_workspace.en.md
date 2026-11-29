@@ -88,6 +88,19 @@ their data independently.
 
 ## Factor research and execution
 
+In **Factor Research → Factor Mining**, choose an archived market dataset or
+apply a stock pool with a historical date range. Under **Quick Configuration
+and Mining**, choose a preset and the prediction horizon. Preview the split
+dates, data fields, fees, and budgets before selecting **Start Mining**.
+Traditional, grid, genetic, Ridge, Lasso, Elastic Net, LightGBM, XGBoost,
+and small MLP presets run locally with zero language-model calls. The four
+Agent presets use the configured research provider and call budget.
+
+The candidates retain their expression or frozen model, training sample
+counts or discovery statistics, and the underlying dataset. Use the existing
+candidate freeze and validation actions to evaluate them. The optional models
+profile supplies SciPy and the additional local model libraries.
+
 Open **Backtest Stock Pool** in a standard backtest, the strategy library's
 quick backtest, or the graphical workshop. Choose a watchlist, saved resource
 pool, public index, ETF basket, or the local security directory. Load members,
@@ -160,6 +173,14 @@ core, a tactical sector ETF sleeve, and a cash reserve. The HTML report shows
 profit and loss by security and sleeve alongside costs and reconciliation.
 Portfolio methods such as HRP and minimum variance require SciPy from the
 models profile.
+
+The workshop's portfolio templates include fixed weights with a drift band,
+shrinkage mean–variance, maximum diversification, Black–Litterman, historical
+CVaR, multi-period allocation with a turnover penalty, and Wasserstein robust
+CVaR. Load a template and open the Portfolio node to edit its parameters.
+Inspect the saved allocation diagnostics for solver constraints, the estimated
+frontier, or the radius calibration results. Black–Litterman accepts dated
+views and starts from the configured equilibrium weights when none are active.
 
 The workshop's execution cost menu includes 5, 10, and 20 basis point
 scenarios with a common volume cap. For a sensitivity check, run the same

@@ -3,13 +3,14 @@
 import json
 from pathlib import Path
 
+import gradio as gr
 import yaml
 
-import gradio as gr
 from src.alpha_mining.approvals import approve
 from src.alpha_mining.config import config, contained, digest, invalid
 from src.alpha_mining.data_io import attest, parse_upload, register_snapshot
 from src.alpha_mining.export import export_draft
+from src.alpha_mining.quick import quick_config, start_quick
 from src.alpha_mining.service import AlphaService
 from src.core.config import get_settings
 from src.documents.store import PreviewStore
@@ -30,6 +31,52 @@ def _dataset_choices(service):
 
 
 class AlphaUIMixin:
+    def alpha_quick_preview(self, dataset, preset, first, last, horizon, costs, market, selection, slots, budget):
+        preview = quick_config(AlphaService(), dataset, preset, first, last, horizon, costs, market, selection)[0]
+        return {
+            **preview,
+            "candidate_slots": int(slots),
+            "model_call_budget": int(budget) if preview["requires_model"] else 0,
+        }
+
+    def alpha_quick_start(
+        self,
+        dataset,
+        preset,
+        first,
+        last,
+        horizon,
+        costs,
+        market,
+        selection,
+        slots,
+        budget,
+        backend,
+        model_id,
+        model_name,
+        reasoning,
+    ):
+        model = None
+        if backend != "api" or model_id:
+            model = {"backend": backend, "model_name": model_name or "", "reasoning_effort": reasoning or ""}
+            if backend == "api":
+                model["model_id"] = int(model_id)
+        study = start_quick(
+            AlphaService(),
+            dataset_id=dataset,
+            preset=preset,
+            first=first,
+            last=last,
+            horizon=horizon,
+            costs=costs,
+            market=market,
+            selection=selection,
+            slots=slots,
+            budget=budget,
+            model=model,
+        )
+        return self.alpha_catalog(study["id"])[0], *self.alpha_poll(study["id"])
+
     def alpha_catalog(self, selected=None):
         service = AlphaService()
         studies = service.store.list("alpha_studies")
@@ -141,6 +188,9 @@ class AlphaUIMixin:
             (f"#{row['id']} · {row['hypothesis'].get('title', '')} · {row['status']}", row["id"]) for row in candidates
         ]
         status = f"#{study_id} · {config()['ui']['states'].get(study['status'], study['status'])} · 事件链{'有效' if study['event_chain_valid'] else '异常'}"
+        guidance = config()["ui"].get("next_action", {}).get(study["status"])
+        if guidance:
+            status += "\n\n" + guidance
         if study["result"].get("error"):
             status += " · " + study["result"]["error"]
         if study["status"] == "validated":
