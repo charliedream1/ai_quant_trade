@@ -47,7 +47,9 @@ class BacktestRunner:
         payload = {**payload, "market": selected_market}
         strategy_id = int(payload["strategy_id"])
         self.repo.get("strategies", strategy_id)
-        selection = verified_pool(payload.get("pool_snapshot"), selected_market, payload["start_date"])
+        selection = verified_pool(
+            payload.get("pool_snapshot"), selected_market, payload["start_date"], payload["end_date"]
+        )
         symbols = (
             normalize_pool_symbols(selection["symbols"], selected_market)
             if selection

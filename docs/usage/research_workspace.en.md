@@ -88,6 +88,13 @@ their data independently.
 
 ## Factor research and execution
 
+In **Strategy Simulation → Backtest and Simulation → Backtest**, expand
+**Saved Backtests and Benchmarks**. Choose the market and select one or more
+saved ordinary, workshop, or Qlib runs. Compare their curves using the saved
+benchmarks or a public market index. The comparison uses the common dates and
+rebases each series to one at the first close. The lower table shows the full
+run's costs, trades, and settings. Public index returns use closing prices.
+
 In **Factor Research → Factor Mining**, choose an archived market dataset or
 apply a stock pool with a historical date range. Under **Quick Configuration
 and Mining**, choose a preset and the prediction horizon. Preview the split
@@ -113,6 +120,53 @@ date range with enough data for the selected strategy. The mainland China and
 US presets contain three securities each. The Hong Kong preset contains two.
 Qlib takes up to three instruments covered by the selected dataset or training
 run. The saved pool marks the run as workflow validation.
+
+### Historical market presets
+
+Open **Backtest Stock Pool** and choose a **Stock Pool Category**. Existing
+Pools includes watchlists, saved resources, and other sources for the current
+market. Quick Workflow Check offers a short list for verifying the workflow.
+
+- **Strategy Self-test** asks for a pool size and a historical period. Use
+  the 12-stock small pool to check the workflow, the 120-stock target to
+  evaluate a strategy, or the 500-stock target for pre-launch research.
+  Choose the full period or a bull, bear, or mixed market.
+- **Paper Replication** asks for a paper and an index. The index choices
+  follow the selected market. The preview includes the forecast horizon,
+  available study splits, source paper, and replication status.
+
+The preview shows the pool's purpose, dates, constituent source, reference
+benchmark, and known data requirements. Choose **Load List** to see the actual
+available count, then **Apply Stock Pool**. In ordinary and workshop backtests,
+applying the list sets the usable evaluation dates. The workshop shows its
+security limit when the preset target exceeds it. For saved-run comparison,
+select the reference index from the available benchmarks.
+
+By default the application uses `data/research_presets`. If you set
+`ALL_IN_ONE_DATA_DIR`, it uses the `research_presets` folder under that data
+root. Keep the directory in persistent storage. Loading a preset creates or
+reuses its versioned pool manifest. Starting a run reads the saved daily
+partitions and downloads only the missing market data needed by the selected
+run. A repeat uses the saved partition for the same symbol and date range.
+An interrupted download can be retried. These files are excluded from Git.
+
+The public reference archive spans October 2014 through August 2025. The
+included A-share and U.S. cohorts are derived from the archive's observation
+windows. Exact point-in-time membership and corporate-action accounting
+require independent source data. Paper entries record the published protocol
+and label archive-backed runs as partial replications. Saved comparisons show
+available paper reference metrics separately from calculated metrics. See the
+[HistoricalIndexPrices archive](https://github.com/AndyLongest/HistoricalIndexPrices).
+
+The Hong Kong medium and large pools and the CogAlpha HSCI variant require
+`membership/hsci.parquet` under the preset data root and per-symbol daily
+files at `membership/hsci_prices/<folder_symbol>.parquet`. The membership file
+requires `index_folder`, `folder_symbol`, `company_name`, `price_start`,
+`price_end` and `price_rows`. The daily files require date and OHLCV columns.
+For Hong Kong cash-equity simulation, enter dated per-symbol board lots in
+the execution settings. The workshop applies its 200-symbol limit. Qlib
+intersects the preset with the selected registered dataset and reads that
+dataset's own history.
 
 **Rule-based Selection** offers liquidity, momentum, low volatility, and a
 composite ranking. It starts with a 20-session window and a top-20 selection.

@@ -20,6 +20,8 @@ from src.engine.market.resource_pool import ResourcePoolService
 from src.strategy.research_data.store import ResearchDataStore
 
 from .pool_ranking import rank_pool
+from .preset_catalog import market_presets, preset_dates
+from .preset_pools import load_preset_pool
 
 WORKFLOW_POOL_SOURCE = "workflow_test"
 
@@ -48,6 +50,7 @@ def pool_catalog(market, repo=None):
     workflow_pool = pool_settings()[WORKFLOW_POOL_SOURCE]
     if market in workflow_pool["markets"]:
         options.append((workflow_pool["label"], WORKFLOW_POOL_SOURCE))
+    options.extend((preset["label"], key) for key, preset in market_presets(market).items())
     options.extend(
         (row["name"], f"resource:{row['id']}")
         for row in ResourcePoolService(repo).list_pools(market)
@@ -92,6 +95,19 @@ def normalize_pool_symbols(values, market):
 
 def _source_rows(repo, market, source, before, allow_current):
     kind, _, key = source.partition(":")
+    if kind == "preset":
+        result, stamp = load_preset_pool(market, source)
+        preset = result["preset"]
+        evidence = {
+            "research_preset": preset,
+            "preset_manifest_sha256": stamp,
+            "membership_basis": result["membership_basis"],
+            "target_count": result["target_count"],
+            "reference_archive_coverage": result.get("data_coverage"),
+            "selection_cutoff": result.get("selection_cutoff"),
+            "replication_status": "partial_replication" if preset["kind"] == "paper" else "self_test",
+        }
+        return result["members"], evidence
     if source == WORKFLOW_POOL_SOURCE:
         rows = pool_settings()[WORKFLOW_POOL_SOURCE]["markets"].get(market)
         if not rows:
@@ -140,7 +156,7 @@ def load_candidates(market, source, before="", allow_current=False, repo=None):
     symbols = normalize_pool_symbols((row["symbol"] for row in rows), market)
     if not symbols:
         raise ValueError("当前股票池没有符合条件的证券")
-    if len(symbols) > pool_settings()["max_candidates"]:
+    if len(symbols) > pool_settings()["max_candidates"] and not evidence.get("research_preset"):
         raise ValueError("候选池超出搜索上限，请选择较小的市场范围")
     names = {normalize_pool_symbols([row["symbol"]], market)[0]: row.get("name") or row["symbol"] for row in rows}
     return {
@@ -161,11 +177,22 @@ def ranking_history(candidate, before, window, snapshot_id=None, progress=None):
         if archive["market"] != candidate["market"] or archive["is_mock"]:
             raise ValueError("请为当前市场选择已验证的真实行情快照")
         return {symbol: archive["history"].get(symbol, []) for symbol in symbols}, f"snapshot:{snapshot_id}"
+    last = date.fromisoformat(before) - timedelta(days=1)
+    begin = last - timedelta(days=window * pool_settings()["calendar_multiplier"])
+    if preset := candidate["evidence"].get("research_preset"):
+        from .preset_history import PresetHistory
+
+        saved, _ = load_preset_pool(candidate["market"], preset["id"])
+        source = PresetHistory(saved, begin.isoformat(), last.isoformat(), "none")
+        history = {}
+        for number, (symbol, detail) in enumerate(source.prepare(symbols, check), start=1):
+            history[symbol] = detail["kline"]
+            if progress is not None:
+                progress(number / len(symbols), desc=f"读取历史行情 {number}/{len(symbols)}")
+        return history, source.source
     data = DataSourceManager(market=candidate["market"])
     if data.is_mock:
         raise ValueError("自动筛选需要真实历史行情或已导入的真实行情快照")
-    last = date.fromisoformat(before) - timedelta(days=1)
-    begin = last - timedelta(days=window * pool_settings()["calendar_multiplier"])
     history = {}
     for index, symbol in enumerate(symbols):
         check()
@@ -184,6 +211,8 @@ def ranking_history(candidate, before, window, snapshot_id=None, progress=None):
 
 def screen_candidates(candidate, before, rule, window, top_n, snapshot_id=None, progress=None, history_loader=None):
     settings = pool_settings()
+    if len(candidate["rows"]) > settings["max_candidates"]:
+        raise ValueError("候选池超出自动筛选上限，请手动选择标的")
     if not before or date.fromisoformat(before) > date.today():
         raise ValueError("请先填写有效的回测或训练开始日期")
     if candidate["evidence"].get("membership_as_of") and candidate["before"] != before:
@@ -232,7 +261,7 @@ def freeze_pool(candidate, selected, before, rule=None):
     return evidence
 
 
-def verified_pool(payload, market, start_date):
+def verified_pool(payload, market, start_date, end_date=None):
     if payload is None:
         return None
     if not isinstance(payload, dict) or payload.get("market") != market:
@@ -245,4 +274,6 @@ def verified_pool(payload, market, start_date):
         raise ValueError("股票池快照校验失败")
     if snapshot.get("before") and snapshot["before"] != start_date:
         raise ValueError("运行起始日期已变化，请重新应用股票池")
+    if end_date and snapshot.get("research_preset"):
+        preset_dates(snapshot["research_preset"], start_date, end_date)
     return payload

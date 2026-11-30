@@ -15,10 +15,20 @@ def index_history(market: str, index: str, sessions: int):
     policy = config["market_history"]
     if index not in policy.get(market.lower(), {}) or sessions not in dict(policy["windows"]).values():
         raise ValueError("请选择当前市场的有效指数和区间")
+    return _index_rows(market, index, sessions)
+
+
+def dated_index_history(market: str, index: str, first: str, last: str, limit: int):
+    return _index_rows(market, index, limit, first, last)
+
+
+def _index_rows(market: str, index: str, sessions: int, first: str = "", last: str = ""):
+    config = economics_config()
+    policy = config["market_history"]
     symbol = "hk" + index if market == "HK" else index
     response = _http_get(
         policy["endpoint"],
-        params={"param": f"{symbol},day,,,{sessions},"},
+        params={"param": f"{symbol},day,{first},{last},{sessions},"},
         headers={"Referer": "https://gu.qq.com/"},
         timeout=config["defaults"]["read_seconds"],
     )
@@ -31,7 +41,7 @@ def index_history(market: str, index: str, sessions: int):
             stamp, close = date.fromisoformat(row[0]).isoformat(), float(row[2])
         except (IndexError, TypeError, ValueError):
             continue
-        if isfinite(close) and close > 0:
+        if isfinite(close) and close > 0 and (not first or first <= stamp <= last):
             rows[stamp] = close
     return [{"date": stamp, "close": rows[stamp]} for stamp in sorted(rows)]
 

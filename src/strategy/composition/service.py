@@ -125,7 +125,10 @@ class PipelineService:
         pool_start = (
             request["experiment_periods"]["train"][0] if request.get("model_fit") == "fixed" else request["start_date"]
         )
-        selection = verified_pool(request.get("pool_snapshot"), request["market"], pool_start)
+        pool_end = (
+            request["end_date"] if mode in {"train", "backtest", "replay"} and not request.get("model_fit") else None
+        )
+        selection = verified_pool(request.get("pool_snapshot"), request["market"], pool_start, pool_end)
         if selection:
             request["symbols"] = normalize_pool_symbols(selection["symbols"], request["market"])
             if len(request["symbols"]) > self.cfg["defaults"]["max_symbols"]:

@@ -72,7 +72,9 @@ def render_simulation(service: DomainHandler) -> None:
                                 )
                                 backtest_lot_size = gr.State(100)
                         selected_pool = render_pool_picker(
-                            [backtest_start], lambda before: {"market": current_market(), "before": before}
+                            [backtest_start],
+                            lambda before: {"market": current_market(), "before": before},
+                            period_outputs=(backtest_start, backtest_end),
                         )
                         execution_costs = render_execution_controls(service, strategy_id=backtest_strategy_id)
                         with gr.Row():
@@ -132,28 +134,34 @@ def render_simulation(service: DomainHandler) -> None:
                                 backtest_paper_cash = gr.Number(label="模拟初始资金（留空用回测资金）")
                                 backtest_to_paper = gr.Button("一键创建模拟账户", variant="primary")
                             backtest_paper_status = gr.Markdown(elem_classes=["status-strip"])
-                        with gr.Accordion("回测参数对比", open=False):
+                        with gr.Accordion("历史回测与基准对比", open=False) as comparison_panel:
                             with gr.Row():
-                                backtest_compare_ids = gr.Textbox(
-                                    label="回测任务 ID（逗号分隔，留空取最近任务）",
-                                    placeholder="如：12,13,14",
-                                    scale=3,
+                                comparison_market = gr.Dropdown(
+                                    [("A 股", "CN"), ("港股", "HK"), ("美股", "US")],
+                                    label="对比市场",
+                                    value=current_market(),
+                                    interactive=True,
                                 )
-                                backtest_compare_latest = gr.Slider(
-                                    1,
-                                    10,
-                                    value=5,
-                                    step=1,
-                                    label="最近任务数",
+                                comparison_page = gr.Number(
+                                    value=1, label="记录页码", minimum=1, precision=0, scale=0, interactive=True
+                                )
+                                comparison_refresh = gr.Button("刷新已完成记录", scale=0)
+                            backtest_compare_ids = gr.Dropdown(
+                                [],
+                                label="已保存的回测记录",
+                                multiselect=True,
+                                interactive=True,
+                                elem_id="saved-backtest-runs",
+                            )
+                            with gr.Row():
+                                comparison_benchmark = gr.Dropdown(
+                                    [("各回测保存的基准", "")], label="对比基准", value="", interactive=True
                                 )
                                 backtest_compare_run = gr.Button("对比回测", variant="primary")
-                            backtest_compare_status = gr.Markdown(elem_classes=["status-strip"])
-                            backtest_compare_plot = _plot(
-                                label="参数对比图",
-                                elem_classes=["chart-panel"],
-                            )
-                            backtest_compare_table = _table("回测指标对比", 260)
-                            backtest_compare_params = _table("回测参数摘要", 240)
+                            backtest_compare_status = gr.Markdown(elem_id="saved-backtest-status")
+                            backtest_compare_plot = _plot(label="净值与回撤对比", elem_classes=["chart-panel"])
+                            backtest_compare_table = _table("共同区间绩效指标", 300)
+                            backtest_compare_params = _table("原始回测范围与全期交易指标", 300)
                         with gr.Accordion("任务与引擎", open=False):
                             backtest_engine_status = _table("回测引擎状态", 220)
                             backtest_table = _table("回测任务", 300)
@@ -251,9 +259,27 @@ def render_simulation(service: DomainHandler) -> None:
                             inputs=backtest_task_id,
                             outputs=[backtest_export_status, backtest_trade_file],
                         )
+                        for event in (comparison_panel.expand, comparison_refresh.click, comparison_page.input):
+                            event(
+                                _safe(service.saved_backtest_catalog, cancel_outputs=2),
+                                [comparison_market, comparison_page, backtest_compare_ids],
+                                [backtest_compare_ids, comparison_benchmark],
+                                queue=False,
+                            )
+                        comparison_market.input(
+                            _safe(lambda market: service.saved_backtest_catalog(market, 1, []), cancel_outputs=2),
+                            comparison_market,
+                            [backtest_compare_ids, comparison_benchmark],
+                            queue=False,
+                        )
                         backtest_compare_run.click(
-                            _safe(service.compare_backtests),
-                            inputs=[backtest_compare_ids, backtest_compare_latest],
+                            _safe(
+                                lambda market, benchmark, records: service.compare_backtests(
+                                    "", None, market, benchmark, records
+                                ),
+                                cancel_outputs=4,
+                            ),
+                            inputs=[comparison_market, comparison_benchmark, backtest_compare_ids],
                             outputs=[
                                 backtest_compare_status,
                                 backtest_compare_table,

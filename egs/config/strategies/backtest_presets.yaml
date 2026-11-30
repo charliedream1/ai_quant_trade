@@ -1,0 +1,118 @@
+# File format: YAML, UTF-8
+version: 1
+directory: research_presets
+download: {timeout_seconds: 12, retries: 1, max_bytes: 8388608, lock_seconds: 90, parallel_symbols: 8}
+reference_archive:
+  root: https://raw.githubusercontent.com/AndyLongest/HistoricalIndexPrices/bdb5c01084b314a94edfad155547d9373d0d8191/data
+  mirrors:
+    - https://cdn.jsdelivr.net/gh/AndyLongest/HistoricalIndexPrices@bdb5c01084b314a94edfad155547d9373d0d8191/data
+  contents_api: https://api.github.com/repos/AndyLongest/HistoricalIndexPrices/contents/data/{path}?ref=bdb5c01084b314a94edfad155547d9373d0d8191
+  map: stock_company_map.parquet
+  coverage: ["2014-10-31", "2025-08-22"]
+markets:
+  CN:
+    benchmark: sh000300
+    medium_universe: csi300
+    large_universe: csi500
+    small: ["000001", "000858", "002594", "300750", "600036", "600276", "600519", "600900", "601318", "601857", "601888", "603259"]
+    stress:
+      bear: ["2022-01-04", "2022-12-30"]
+      bull: ["2025-01-02", "2025-12-31"]
+      mixed: ["2024-01-02", "2024-12-31"]
+  US:
+    benchmark: us.INX
+    medium_universe: sp500
+    large_universe: sp500
+    small: [AAPL, MSFT, JPM, XOM, JNJ, PG, WMT, CAT, UNH, NEE, LMT, AMZN]
+    stress:
+      bear: ["2022-01-03", "2022-12-30"]
+      bull: ["2024-01-02", "2024-12-31"]
+      mixed: ["2025-01-02", "2025-06-30"]
+  HK:
+    benchmark: HSI
+    medium_universe: hsci
+    large_universe: hsci
+    small: ["00002.HK", "00005.HK", "00011.HK", "00016.HK", "00027.HK", "00688.HK", "00700.HK", "00883.HK", "00939.HK", "00941.HK", "01299.HK", "02318.HK"]
+    stress:
+      bear: ["2022-01-03", "2022-10-31"]
+      bull: ["2025-01-02", "2025-12-31"]
+      mixed: ["2024-01-02", "2024-12-31"]
+sizes:
+  small: {label: 小池, count: 12, dates: ["2025-04-01", "2025-06-30"]}
+  medium: {label: 中池, count: 120, dates: ["2021-01-01", "2025-12-31"], train: ["2021-01-01", "2022-12-31"], validation: ["2023-01-01", "2023-12-31"], test: ["2024-01-01", "2025-12-31"]}
+  large: {label: 大池, count: 500, dates: ["2014-01-01", "2025-12-31"], train: ["2014-01-01", "2019-12-31"], validation: ["2020-01-01", "2021-12-31"], test: ["2022-01-01", "2025-12-31"]}
+stress_labels: {bear: 熊市, bull: 牛市, mixed: 混合}
+universe_benchmarks: {csi300: sh000300, csi500: sh000905, sp500: us.INX, nasdaq100: us.NDX, hsi: HSI, hsci: HSCI}
+picker:
+  market: {CN: A 股, US: 美股, HK: 港股}
+  universe: {csi300: 沪深300, csi500: 中证500, sp500: S&P 500, nasdaq100: Nasdaq-100, hsi: 恒生指数, hsci: 恒生综合指数}
+  benchmark: {sh000300: 沪深300, sh000905: 中证500, us.INX: S&P 500, us.NDX: Nasdaq-100, HSI: 恒生指数, HSCI: 恒生综合指数}
+  fixed_basket: 固定代表性股票篮子
+  workflow: 用少量标的快速检查数据、成交与报告流程。
+  timing: {next_day: 次日, close_to_close: 收盘至收盘, next_open: 下一交易日开盘}
+  purpose:
+    small: 快速验证策略能否加载数据、成交并生成报告。
+    medium: 验证策略效果、滚动稳定性与交易成本敏感性。
+    large: 上线前检查跨周期稳健性、流动性与组合容量。
+  scenario:
+    full: 连续运行并观察完整时间跨度内的表现。
+    bear: 观察持续下跌时的回撤、止损与流动性。
+    bull: 观察上涨期间的收益参与度与持仓集中度。
+    mixed: 观察涨跌交替期间的换手、成本与信号反复。
+  data:
+    market: 首次使用时从公开行情源下载日线。
+    hsci: 需要先导入恒生综合指数的历史成分和行情。
+    native: 名单与所选 Qlib 数据集取交集，行情取自该数据集。
+    paper: 部分复现，数据或执行协议可能与论文有差异。
+  existing:
+    manual: 从当前市场的证券目录手动勾选。
+    watchlist: 使用当前市场的自选证券。
+    resource: 使用已保存的自定义资源池。
+    etf: 使用该主题或市场的内置 ETF 名单。
+    index: 使用指数的当前成分，应用到历史需明确确认。
+    historical: 使用已登记的历史成分版本和生效区间。
+    native: 使用所选 Qlib 数据集的原生名单或已训练信号覆盖。
+papers:
+  alpha_agent:
+    label: AlphaAgent
+    source: https://arxiv.org/html/2502.16789v2
+    train: ["2015-01-01", "2019-12-31"]
+    validation: ["2020-01-01", "2020-12-31"]
+    test: ["2021-01-01", "2024-12-31"]
+    horizon: [1]
+    timing: next_day
+    portfolio: {top_k: 50, n_drop: 5}
+    universe:
+      CN: {csi500: {reference: {ic: 0.0212, annual_excess_return: 0.11, information_ratio: 1.488}, costs: {buy_bps: 5, sell_bps: 15}}}
+      US: {sp500: {reference: {ic: 0.0056, annual_excess_return: 0.0874, information_ratio: 1.0545}, costs: {buy_bps: 0, sell_bps: 5}}}
+  quanta_alpha:
+    label: QuantaAlpha
+    source: https://arxiv.org/html/2602.07085v1
+    train: ["2016-01-01", "2020-12-31"]
+    validation: ["2021-01-01", "2021-12-31"]
+    test: ["2022-01-01", "2025-12-26"]
+    horizon: [1]
+    timing: close_to_close
+    universe: {CN: {csi300: {}, csi500: {}}, US: {sp500: {}}}
+  rice_alpha:
+    label: RICE-Alpha
+    source: https://arxiv.org/html/2609.34004v1
+    warmup: ["2023-01-01", "2023-12-31"]
+    test: ["2024-01-02", "2026-03-30"]
+    horizon: [5]
+    timing: next_open
+    portfolio: {weighting: equal, top_fraction: 0.1, rebalance: weekly}
+    universe:
+      US: {nasdaq100: {reference: {ic: 0.0350, rank_ic: 0.0360}}}
+      HK: {hsi: {reference: {ic: 0.0283, rank_ic: 0.0395}}}
+  cog_alpha:
+    label: CogAlpha
+    source: https://arxiv.org/html/2511.18850v4
+    train: ["2011-01-01", "2019-12-31"]
+    validation: ["2020-01-01", "2020-12-31"]
+    horizon: [10]
+    timing: next_open
+    portfolio: {top_k: 50, n_drop: 5, buy_bps: 5, sell_bps: 15, minimum_fee_cny: 5}
+    universe:
+      CN: {csi300: {test: ["2021-01-01", "2024-12-01"], horizon: [10, 30]}}
+      HK: {hsi: {test: ["2021-01-01", "2025-12-01"]}, hsci: {test: ["2021-01-01", "2025-12-01"]}}

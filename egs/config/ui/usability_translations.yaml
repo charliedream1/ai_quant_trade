@@ -1,5 +1,73 @@
 # File format: YAML; encoding: UTF-8
 # Source labels remain stable component values; these strings are display text only.
+股票池类别: Stock Pool Category
+已有股票池: Existing Pools
+快速流程测试: Quick Workflow Check
+流程测试池: Workflow Test Pool
+策略自测: Strategy Self-test
+论文复现: Paper Replication
+股票池规模: Pool Size
+预设分组: Preset Group
+论文: Paper
+历史区间: Historical Period
+复现指数: Replication Index
+候选池来源: Candidate Source
+股票池来源: Pool Source
+加载名单: Load List
+刷新来源: Refresh Sources
+小池: Small Pool
+中池: Medium Pool
+大池: Large Pool
+全区间: Full Period
+牛市: Bull Market
+熊市: Bear Market
+混合: Mixed Market
+沪深300: CSI 300
+中证500: CSI 500
+恒生指数: Hang Seng Index
+恒生综合指数: Hang Seng Composite Index
+用少量标的快速检查数据、成交与报告流程。: Check data, fills and reporting with a handful of securities.
+适用场景: Best For
+成分来源: Constituents
+区间用途: Period Purpose
+预设日期: Preset Dates
+参考基准: Reference Benchmark
+固定标的数: Fixed Security Count
+目标标的数: Target Security Count
+标的上限: Security Limit
+预测周期（交易日）: Forecast Horizon (Trading Sessions)
+论文信号时点: Paper Signal Timing
+次日: Next Day
+收盘至收盘: Close to Close
+下一交易日开盘: Next Open
+论文来源: Paper Source
+训练区间: Training Period
+验证区间: Validation Period
+预热区间: Warm-up Period
+评估区间: Evaluation Period
+数据要求: Data Requirement
+行情来源: Price Data Source
+公开归档覆盖: Public Archive Coverage
+复现状态: Replication Status
+固定代表性股票篮子: Fixed basket of representative stocks
+快速验证策略能否加载数据、成交并生成报告。: Check strategy data loading, fills and report generation.
+验证策略效果、滚动稳定性与交易成本敏感性。: Evaluate strategy performance, rolling stability and sensitivity to trading costs.
+上线前检查跨周期稳健性、流动性与组合容量。: Check robustness across cycles, liquidity and portfolio capacity before deployment.
+连续运行并观察完整时间跨度内的表现。: Run continuously and assess performance over the full period.
+观察持续下跌时的回撤、止损与流动性。: Assess drawdowns, stop-loss behavior and liquidity in a persistent decline.
+观察上涨期间的收益参与度与持仓集中度。: Assess upside participation and position concentration in a rising market.
+观察涨跌交替期间的换手、成本与信号反复。: Assess turnover, costs and signal reversals as the market changes direction.
+首次使用时从公开行情源下载日线。: Daily prices download from public sources on first use.
+需要先导入恒生综合指数的历史成分和行情。: Import historical Hang Seng Composite constituents and prices first.
+名单与所选 Qlib 数据集取交集，行情取自该数据集。: The selected Qlib dataset supplies the prices and bounds the constituent list.
+部分复现，数据或执行协议可能与论文有差异。: Partial replication. Data or execution assumptions may differ from the paper.
+从当前市场的证券目录手动勾选。: Select securities manually from the current market directory.
+使用当前市场的自选证券。: Use watchlist securities for the current market.
+使用已保存的自定义资源池。: Use a saved custom pool.
+使用该主题或市场的内置 ETF 名单。: Use the built-in ETF list for this theme or market.
+使用指数的当前成分，应用到历史需明确确认。: Confirm before applying current index constituents to a historical period.
+使用已登记的历史成分版本和生效区间。: Use the registered historical constituents and effective dates.
+使用所选 Qlib 数据集的原生名单或已训练信号覆盖。: Use the selected Qlib dataset's universe or the trained signal coverage.
 先创建或选择账户，账户数据不会以零值代替缺失值。: Create or select an account. Missing account data is never replaced with zero.
 进入策略仿真 / 模拟交易创建账户: Create an account in Strategy Simulation / Paper Trading
 查看 ↗: View ↗

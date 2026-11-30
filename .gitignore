@@ -38,6 +38,7 @@ __pycache__/
 exp
 data
 datasets
+research_presets/
 results
 raw_wav
 tensorboard
@@ -172,3 +173,6 @@ docs/audit/**/*.ubj
 build/
 dist/
 !scripts/packaging/build_support.py
+
+# Lazily downloaded market research data, including under custom data roots.
+**/research_presets/

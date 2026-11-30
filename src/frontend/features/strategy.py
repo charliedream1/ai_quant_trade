@@ -117,7 +117,9 @@ def render_strategy(service: DomainHandler, strategy_examples: list[tuple[str, s
                                 strategy_quick_start = gr.Textbox(value=quick_defaults["start_date"], label="开始日期")
                                 strategy_quick_end = gr.Textbox(value=quick_defaults["end_date"], label="结束日期")
                             selected_pool = render_pool_picker(
-                                [strategy_quick_start], lambda before: {"market": current_market(), "before": before}
+                                [strategy_quick_start],
+                                lambda before: {"market": current_market(), "before": before},
+                                period_outputs=(strategy_quick_start, strategy_quick_end),
                             )
                             parameter_controls = render_parameter_controls(service, strategy_id)
                             quick_execution_costs = render_execution_controls(service, strategy_id=strategy_id)

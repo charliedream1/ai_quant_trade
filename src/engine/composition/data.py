@@ -13,6 +13,7 @@ from src.data import DataSourceManager
 from src.data.backtest_history import load_history
 from src.data.etf import ETFUniverseService
 from src.engine.backtest.engines import _mock_events_in_range
+from src.engine.backtest.preset_history import PresetHistory, frozen_preset
 from src.engine.market.resource_pool import ResourcePoolService
 from src.strategy.composition.config import config, fail
 from src.strategy.composition.validation import digest
@@ -78,9 +79,13 @@ def load_snapshot(payload: dict[str, Any], plan: dict[str, Any], emit, data: Any
         ]
     if not symbols or len(symbols) > cfg["defaults"]["max_symbols"]:
         raise fail("invalid", "symbol count")
+    cached = None
+    if saved := frozen_preset(payload, payload["market"]):
+        cached = PresetHistory(saved, payload["start_date"], payload["end_date"], "none", warmup=True)
+    source_name = cached.source if cached else provider.source_name
     pointer = snapshot_path(
         "last-"
-        + digest({"market": payload["market"], "symbols": sorted(symbols), "source": provider.source_name})[:16]
+        + digest({"market": payload["market"], "symbols": sorted(symbols), "source": source_name})[:16]
         + ".json"
     )
     previous = json.loads(pointer.read_text(encoding="utf-8")) if pointer.is_file() else {}
@@ -91,7 +96,9 @@ def load_snapshot(payload: dict[str, Any], plan: dict[str, Any], emit, data: Any
             payload["_checkpoint"]()
         emit("data", symbol, {"status": "started"})
         fetch = getattr(provider, "strategy_snapshot", provider.stock_detail)
-        if payload.get("start_date") and payload.get("end_date") and not provider.is_mock:
+        if cached:
+            detail = cached.detail(symbol)
+        elif payload.get("start_date") and payload.get("end_date") and not provider.is_mock:
             detail = load_history(provider, symbol, payload["start_date"], payload["end_date"], "none", warmup=True)
         else:
             detail = fetch(
@@ -175,8 +182,8 @@ def load_snapshot(payload: dict[str, Any], plan: dict[str, Any], emit, data: Any
     snapshot = {
         "history": history,
         "metadata": metadata,
-        "source": provider.source_name,
-        "is_mock": bool(provider.is_mock),
+        "source": source_name,
+        "is_mock": bool(provider.is_mock) and not cached,
         "market": payload["market"],
         "fetched_at": utc_now_iso(),
         "price_adjustment": "none",

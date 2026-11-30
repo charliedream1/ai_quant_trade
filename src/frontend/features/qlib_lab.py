@@ -102,6 +102,7 @@ def render_qlib_lab():
                     load=qlib_candidates,
                     screen=qlib_rank_history,
                     native=True,
+                    period_outputs=(dates[4], dates[5]),
                 )
                 rule_backtest = gr.Button("回测统计策略", variant="primary")
         with gr.Tab("信号回测"):
@@ -126,6 +127,7 @@ def render_qlib_lab():
                 load=qlib_candidates,
                 screen=qlib_rank_history,
                 native=True,
+                period_outputs=(backtest_start, backtest_end),
             )
             backtest = gr.Button("运行回测", variant="primary")
     cfg = lab_settings()

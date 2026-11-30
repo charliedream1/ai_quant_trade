@@ -15,6 +15,7 @@ class SimulationHandler(DomainHandler):
             "backtest_to_paper_account",
             "backtests",
             "compare_backtests",
+            "saved_backtest_catalog",
             "create_backtest",
             "create_paper_account",
             "delete_backtest",

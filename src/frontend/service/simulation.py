@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
-from src.core.panel_updates import panel_values
+import gradio as gr
 
+from src.core.panel_updates import panel_values
+from src.engine.backtest.benchmark_history import index_choices
+from src.engine.backtest.comparison import compare_saved_runs
+from src.engine.backtest.saved_runs import saved_run_choices
+
+from .backtest_comparison import presentation
 from .foundation import (
     BACKTEST_COMPARE_COLUMNS,
     BACKTEST_PARAM_COMPARE_COLUMNS,
@@ -210,7 +216,22 @@ class SimulationServiceMixin:
         initial_cash = float(capital or task.get("initial_cash") or 1000000)
         return self.create_paper_account(name, task.get("strategy_id"), initial_cash)
 
-    def compare_backtests(self, task_ids: str, latest_count: Any) -> tuple[str, pd.DataFrame, go.Figure, pd.DataFrame]:
+    def saved_backtest_catalog(self, market, page, selection):
+        choices = saved_run_choices(market, max(1, int(page or 1)))
+        visible = {key for _, key in choices}
+        previous = [value for value in selection or [] if value not in visible]
+        choices.extend((f"已选 · {value}", value) for value in previous)
+        indices = [("各回测保存的基准", ""), *[(label, key) for key, label in index_choices(market).items()]]
+        return gr.update(choices=choices, value=selection or []), gr.update(choices=indices, value="")
+
+    def compare_backtests(
+        self, task_ids: str, latest_count: Any, market=None, benchmark="", saved_keys=None
+    ) -> tuple[str, pd.DataFrame, go.Figure, pd.DataFrame]:
+        if market:
+            try:
+                return presentation(compare_saved_runs(saved_keys, market, benchmark))
+            except (ValueError, KeyError, TypeError) as exc:
+                return str(exc), pd.DataFrame(), empty_figure("回测曲线对比", "请选择已完成的回测", 360), pd.DataFrame()
         runner = BacktestRunner()
         ids = [int(item) for item in re.findall(r"\d+", str(task_ids or ""))]
         if not ids:

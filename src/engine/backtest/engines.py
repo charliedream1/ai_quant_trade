@@ -254,11 +254,19 @@ def _run_event_backtest(
     payload["_warmup"] = callable(getattr(runtime, "warmup", None))
     payload["_history_warmup"] = payload["_warmup"] or policy["max_participation"] < 1
     events_by_symbol = _load_events(data, symbols, payload)
+    source_name = payload.get("_preset_data_source") or data.source_name
     gaps = capability_gaps({s: [event.raw for event in values] for s, values in events_by_symbol.items()}, policy)
     if hk_root:
-        gaps.append("HKD research: broker cash clearing, intraday auctions and corporate-action cash flows are not simulated")
+        gaps.append(
+            "HKD research: broker cash clearing, intraday auctions and corporate-action cash flows are not simulated"
+        )
         if any(not value.get("calendar_completeness_verified") for value in payload.get("_coverage", {}).values()):
             gaps.append("Hong Kong exchange calendar is not verified for this historical year")
+    archive = any(value.get("archive") for value in payload.get("_coverage", {}).values())
+    if archive:
+        if policy["validation_mode"] == "strict":
+            raise BusinessError(ErrorCode.INVALID_PARAM, "参考归档缺少完整公司行为和交易日历，严格账户校验需要原始账本")
+        gaps.append("参考归档沿用其价格口径，实际口径见各标的覆盖记录")
     if _normalize_price_adjustment(payload.get("price_adjustment")) != "none":
         if policy["validation_mode"] == "strict":
             raise BusinessError(ErrorCode.INVALID_PARAM, "严格账户校验需要未复权行情及权益事件确认")
@@ -273,7 +281,7 @@ def _run_event_backtest(
         mode="backtest",
         metadata={
             "engine": DEFAULT_ENGINE,
-            "data_source": data.source_name,
+            "data_source": source_name,
             "start_date": payload["start_date"],
             "end_date": payload["end_date"],
             "order_type": _normalize_order_type(payload.get("order_type")),
@@ -373,7 +381,7 @@ def _run_event_backtest(
         "exposure": exposure,
         "position_count": position_count,
     }
-    metrics = _metrics(initial_cash, equity, benchmark, drawdown, trades, data.source_name, payload, curve)
+    metrics = _metrics(initial_cash, equity, benchmark, drawdown, trades, source_name, payload, curve)
     asset_type = str(context.metadata.get("asset_type") or "")
     if asset_type == "etf":
         metrics.update(
@@ -390,7 +398,9 @@ def _run_event_backtest(
     metrics.update(cost_summary(payload.get("_execution_orders", []), initial_cash, equity[-1]))
     metrics.update(execution_costs=policy, execution_gaps=gaps)
     if hk_root:
-        metrics.update(market="HK", currency="HKD", settlement_scope="Sale eligibility only; broker cash settlement excluded")
+        metrics.update(
+            market="HK", currency="HKD", settlement_scope="Sale eligibility only; broker cash settlement excluded"
+        )
         curve["currency"] = "HKD"
     metrics["bars_by_symbol"] = {symbol: len(events) for symbol, events in events_by_symbol.items()}
     if context.metadata.get("model_diagnostics"):
@@ -405,8 +415,25 @@ def _load_events(
 ) -> dict[str, list[MarketEvent]]:
     from src.data.backtest_history import load_history
 
+    from .preset_history import PresetHistory, frozen_preset
+
     adjustment = _normalize_price_adjustment(payload.get("price_adjustment"))
-    events: dict[str, list[MarketEvent]] = {}
+    if saved := frozen_preset(payload, payload.get("market") or getattr(data, "market", "CN")):
+        cached = PresetHistory(
+            saved,
+            payload["start_date"],
+            payload["end_date"],
+            adjustment,
+            warmup=payload.get("_history_warmup", payload.get("_warmup", False)),
+        )
+        payload["_preset_data_source"] = cached.source
+        try:
+            prepared = cached.prepare(symbols, payload.get("_checkpoint"))
+            results = {symbol: _save_history(payload, symbol, detail) for symbol, detail in prepared}
+        except ValueError as exc:
+            raise BusinessError(ErrorCode.DATA_SOURCE_ERROR, f"研究预设行情加载失败：{exc}") from exc
+        return {symbol: results[symbol] for symbol in symbols}
+    events = {}
     for symbol in symbols:
         if payload.get("_checkpoint"):
             payload["_checkpoint"]()
@@ -421,22 +448,22 @@ def _load_events(
             )
         except Exception as exc:
             raise BusinessError(ErrorCode.DATA_SOURCE_ERROR, f"{symbol} 历史行情加载失败：{exc}") from exc
-        rows = detail.get("kline") or []
-        if payload.get("_history_warmup", payload.get("_warmup")) and detail.get("coverage"):
-            payload.setdefault("_warmup_history", {})[symbol] = [
-                row for row in rows if row["date"] < payload["start_date"]
-            ]
-        payload.setdefault("_coverage", {})[symbol] = detail.get("coverage") or {
-            "calendar_source": "mock-weekdays" if data.source_name.startswith("mock-local") else "provider-dates"
-        }
-        events[symbol] = _filter_events(symbol, rows, payload["start_date"], payload["end_date"])
-        if not events[symbol] and rows and data.source_name.startswith("mock-local"):
-            events[symbol] = _mock_events_in_range(
-                symbol,
-                rows,
-                payload["start_date"],
-                payload["end_date"],
-            )
+        mock = data.source_name.startswith("mock-local")
+        events[symbol] = _save_history(payload, symbol, detail, mock=mock)
+    return events
+
+
+def _save_history(payload, symbol, detail, *, mock=False):
+    rows = detail.get("kline") or []
+    first, last = payload["start_date"], payload["end_date"]
+    if payload.get("_history_warmup", payload.get("_warmup")) and detail.get("coverage"):
+        payload.setdefault("_warmup_history", {})[symbol] = [row for row in rows if row["date"] < first]
+    payload.setdefault("_coverage", {})[symbol] = detail.get("coverage") or {
+        "calendar_source": "mock-weekdays" if mock else "provider-dates"
+    }
+    events = _filter_events(symbol, rows, first, last)
+    if not events and rows and mock:
+        return _mock_events_in_range(symbol, rows, first, last)
     return events
 
 

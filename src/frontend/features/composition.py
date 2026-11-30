@@ -136,7 +136,10 @@ def render_composition(service):
             enable = gr.Button("保存监控状态")
             reset = gr.Button(ui["risk_reset"])
         selected_pool = render_pool_picker(
-            [run_market, mode, phase, model_fit, start, snapshot_id, *split_dates], pool_context
+            [run_market, mode, phase, model_fit, start, snapshot_id, *split_dates],
+            pool_context,
+            period_outputs=(start, end),
+            symbol_limit=cfg["defaults"]["max_symbols"],
         )
         with gr.Accordion(research_config()["ui"]["title"], open=False):
             gr.Markdown(research_config()["ui"]["intro"])
