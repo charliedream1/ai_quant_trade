@@ -12,6 +12,7 @@ from ..common.components import plot as _plot
 from ..common.components import table as _table
 from ..constants import DEFAULT_JOB_PARAMS, JOB_TYPE_OPTIONS
 from ..handlers import DomainHandler
+from .channels import render_channels
 from .remote_access_help import render_remote_access_help
 
 
@@ -68,6 +69,7 @@ def render_admin(service: DomainHandler) -> None:
 
             with gr.Tab("系统配置"):
                 with gr.Tabs(selected="system-settings"):
+                    render_channels()
                     with gr.Tab("系统设置", id="system-settings"):
                         initial_settings = service.settings()
                         settings_status = gr.Markdown(

@@ -1,0 +1,26 @@
+# File format: YAML; encoding: UTF-8
+source: Explicit synthetic PIT and raw-price acceptance fixture
+first_date: '2024-01-02'
+sessions: 190
+available_at: '2023-12-29T10:00:00+08:00'
+report_period: '2023-09-30'
+published_at: '2023-10-30T10:00:00+08:00'
+benchmark: user_declared_index
+price:
+  initial: 100.0
+  growth: 0.0007
+  amplitude: 0.003
+  volume: 1000000
+  spread: 0.005
+financials:
+  '600519': {roe: 0.22, cashflow_to_assets: 0.18, debt_to_assets: 0.25, earnings_yield: 0.05, book_to_price: 0.2, dividend_yield: 0.03, dividend_coverage: 2.0}
+  '000858': {roe: 0.18, cashflow_to_assets: 0.14, debt_to_assets: 0.3, earnings_yield: 0.08, book_to_price: 0.4, dividend_yield: 0.04, dividend_coverage: 1.5}
+  '000001': {roe: 0.1, cashflow_to_assets: 0.08, debt_to_assets: 0.8, earnings_yield: 0.12, book_to_price: 0.9, dividend_yield: 0.05, dividend_coverage: 1.2}
+symbols:
+  '510300': {asset_class: equity, asset_type: etf, sector: broad}
+  '511010': {asset_class: bond, asset_type: etf, sector: government_bond}
+  '518880': {asset_class: gold, asset_type: etf, sector: gold}
+  '511880': {asset_class: cash, asset_type: etf, sector: money_market}
+  '600519': {asset_class: equity, asset_type: stock, sector: consumer, weight: 0.4, beta: 1.1, size_exposure: 0.8}
+  '000858': {asset_class: equity, asset_type: stock, sector: consumer, weight: 0.35, beta: 0.9, size_exposure: 0.6}
+  '000001': {asset_class: equity, asset_type: stock, sector: financial, weight: 0.25, beta: 1.0, size_exposure: 0.5}

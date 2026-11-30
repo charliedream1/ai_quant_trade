@@ -32,5 +32,7 @@
 | [Gradio 交互](gradio_ui_principles.md) | 延迟挂载、页面组织和视觉验证 |
 | [运行隔离与入口整合](runtime_navigation.md) | 实际版本、来源、锁文件和唯一编辑入口 |
 | [验证原则](testing_principles.md) | 单元、集成、浏览器和真实证据边界 |
+| [消息渠道与远程操作](messaging_channels.md) | 渠道身份、授权确认、持久投递、任务控制和隐私边界 |
+| [Strategy methods and sources](strategy_methods.md) | ETF, sector breadth, financial factors, benchmark-relative optimization and return accounting |
 
 正式架构与接口设计保留在项目 `doc/`；13 号设计为本地 Skill 洞察，14 号为策略编排、Risk 与 Portfolio，A/B 已接入、C 待扩展。机构应用调研在 `docs/research/`，外部参考在 `docs/reference/`，历史验收在 `docs/audit/`。它们是资料档案，不混入日常操作目录，也不随帮助站点复制历史附件。

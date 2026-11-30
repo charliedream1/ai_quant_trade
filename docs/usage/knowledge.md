@@ -39,38 +39,14 @@
 
 图96为2026-10-31隔离服务实测：连续选择不同章节后刷新，当前内容与选择一致，不再丢失章节ID。
 
-## Classified report and paper batches
+## 研报与论文批量分类入库 {#classified-report-and-paper-batches}
 
-Open **Research Reports & Papers** and prepare the current search scope in
-**Batch classification and import**. Select one or more results or choose
-**Import all results in this batch**. The preparation step shows the available
-count and source coverage. Increase the source batch number when the prepared
-window reaches the configured page limit. A submitted job keeps its original
-selection. Reopen it from history to see progress and retry unfinished items.
-For Eastmoney reports, the importer follows the publisher's PDF link. It can
-use the system `curl` client when the primary connection returns a web page
-instead of the original PDF.
+打开「研报与论文 → 批量分类入库」，准备当前筛选范围。可勾选资料，也可选择「导入本批全部结果」。准备后会显示可用条数和来源覆盖范围。达到页数上限时，可增加来源批次。提交的任务会保存原选项，可从历史查看进度或重试未完成项。东方财富研报使用发布页面的 PDF 链接，若请求返回网页内容，可通过系统 `curl` 获取原件。
 
-Choose **Traditional TF-IDF**, **Local zero-shot**, or an enabled model
-profile. To run the optional local model, supply its ONNX and tokenizer files
-through `ALL_IN_ONE_RESEARCH_CLASSIFIER_DIR` or confirm installation in the
-batch panel. The local adapter uses ONNX Runtime and Tokenizers from the
-existing `news-bge` dependency extra. The installer uses the pinned model
-version and checksums. External model profiles process a bounded excerpt.
+分类方式包括「传统 TF-IDF」「本地零样本」和已启用的大模型。可通过 `ALL_IN_ONE_RESEARCH_CLASSIFIER_DIR` 指定本地 ONNX 和分词文件，也可在批量面板确认安装。依赖来自 `news-bge` 扩展，安装时校验固定模型版本及文件。选用远端模型时只发送限定长度的文本。
 
-In **Knowledge Ingestion**, use **Refresh libraries** to load the publication
-years and institutions available in the chosen library. Combine those with
-document type and research topic. Report institutions come from the report
-publisher field and paper institutions from available author affiliations.
-Choose **Needs Review** for uncertain classifications. Open a document row to
-select it, then use **Change research topic** and **Save classification**.
-In Q&A, refresh the library lists and choose a category by name to narrow
-retrieval.
+在「知识库入库」刷新库名后，可组合筛选发表年份、机构、文档类型和研究主题。研报的机构取自发布方，论文的机构取自可用的作者署名。分类待定的资料可从「待审核」筛出。选择文档后可调整主题，点击「保存分类」生效。问答页可刷新库名并按类别缩小检索范围。
 
-## SAG2 retrieval
+## SAG2 检索 {#sag2-retrieval}
 
-Select SAG2 for local BM25 recall, evidence selection and multi-round term
-expansion. JEV, embedding similarity and standard reranking are interchangeable
-selectors; original model-guided zvec-grep remains an independent option.
-Original SAG has been retired. See the [SAG2 guide](sag_knowledge_qa.md) for
-configuration, data boundaries and migration.
+SAG2 支持本地 BM25 召回、证据筛选及多轮关键词扩展。筛选可选 JEV、向量相似度或标准重排。模型引导的 zvec-grep 仍可作为独立选项。配置、数据范围及旧版迁移见 [SAG2 使用指南](sag_knowledge_qa.md)。

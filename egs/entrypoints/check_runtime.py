@@ -16,8 +16,9 @@ from src.core.runtime_environment import inspect_runtime  # noqa: E402
 def main():
     parser = argparse.ArgumentParser(description="核对运行环境隔离、版本和包来源")
     parser.add_argument("--role", default="web")
+    parser.add_argument("--mode", choices=("strict", "non-strict", "warn"), help="Override the configured runtime mode")
     args = parser.parse_args()
-    result = inspect_runtime(args.role)
+    result = inspect_runtime(args.role, mode=args.mode)
     logger.info(json.dumps(result, ensure_ascii=False, indent=2))
     return 0 if result["passed"] else 1
 

@@ -118,6 +118,7 @@ workbuddy:
   installation_env: ALL_IN_ONE_WORKBUDDY_INSTALLATION
   authentication_env: ALL_IN_ONE_WORKBUDDY_AUTHENTICATION
   product_env: ALL_IN_ONE_WORKBUDDY_PRODUCT
+  cache_prefix: acc-product-config-v3-
   model: hy3
   catalog_max_bytes: 2097152
   authentication_timeout_seconds: 15

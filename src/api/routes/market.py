@@ -15,8 +15,10 @@ def indices(refresh: bool = False):
 
 
 @router.get("/market/sectors")
-def sectors(board: str = "industry", sort: str = "涨跌幅", limit: int = Query(20, ge=1, le=100)):
-    return ok(QuoteService().sectors(board=board, sort=sort, limit=limit))
+def sectors(
+    board: str = "industry", sort: str = "涨跌幅", limit: int = Query(20, ge=1, le=100), direction: str = "desc"
+):
+    return ok(QuoteService().sectors(board=board, sort=sort, limit=limit, direction=direction))
 
 
 @router.get("/market/heatmap")

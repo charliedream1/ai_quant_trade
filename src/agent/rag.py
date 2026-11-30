@@ -15,6 +15,7 @@ from src.core.repository import Repository
 from src.core.timeutil import utc_now_iso
 from src.knowledge.answer_retrieval import AnswerRetrieval
 from src.knowledge.config import knowledge_config, library_name
+from src.observability.instrumentation import traced
 
 from .llm_client import LLMClient
 
@@ -39,6 +40,7 @@ class RAGService:
         self.fts = fts or FTSService()
         self.llm = llm or LLMClient()
 
+    @traced("agent.knowledge_answer", "agent")
     def ask(self, payload: dict[str, Any]) -> dict[str, Any]:
         question = payload.get("question") or ""
         top_k = max(1, min(int(payload.get("top_k") or 5), knowledge_config()["search"]["top_k_max"]))

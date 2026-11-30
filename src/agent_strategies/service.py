@@ -11,6 +11,7 @@ from src.alpha_mining.config import digest
 from src.alpha_mining.store import AlphaStore
 from src.core.task_control import TaskEvent, cancel_lease
 from src.engine.execution.config import resolve_costs
+from src.observability.instrumentation import traced
 from src.strategy.composition.contracts import Frame
 from src.strategy.composition.validation import settings as execution_settings
 
@@ -128,6 +129,7 @@ class AgentStrategyService:
             result.extend(page)
             after = page[-1]["id"]
 
+    @traced("agent.strategy_workflow", "agent")
     def phase(self, run_id: int, final: bool, frame: Frame, emit=None, cancelled=None, budget=None) -> dict:
         run = self.store.get(run_id)
         expected = "prepared" if final else "created"

@@ -33,6 +33,6 @@ def test_browser_economic_views(economic_sources, cli_command, tmp_path, monkeyp
         frame.locator("#fundamentals-load").click()
         expect(frame.locator("#fundamentals-status")).to_contain_text("当前公开版本", timeout=30000)
         assert len(calls) == 12
-        expect(frame.get_by_text("营收TTM", exact=True)).to_be_visible()
+        expect(frame.get_by_text("营收TTM", exact=True).first).to_be_visible()
         page.screenshot(path=str(tmp_path / "fundamentals.png"))
         browser.close()

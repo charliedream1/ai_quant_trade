@@ -27,9 +27,9 @@ def invoke(*args):
     return result, json.loads(result.stdout.splitlines()[-1])
 
 
-def test_ten_examples_preview_and_no_server_catalog(client):
+def test_registered_examples_preview_and_no_server_catalog(client):
     result, value = invoke("catalog")
-    assert result.returncode == 0 and len(value["workflows"]) == 10
+    assert result.returncode == 0 and len(value["workflows"]) == 11
     assert value["web_required"] is False
     for name in settings()["workflows"]:
         result, value = invoke("preview", "--config", f"egs/examples/skills_examples/{name}.yaml")
@@ -70,7 +70,7 @@ def test_export_is_idempotent_and_preserves_modified_skill(client, tmp_path, mon
         source.write_bytes((PROJECT_ROOT / "src/skills" / name / "SKILL.md").read_bytes())
     monkeypatch.setattr(export_module, "PROJECT_ROOT", tmp_path)
     first = export_skills("codex")
-    assert first == export_skills("codex") and first["skills"] == 10
+    assert first == export_skills("codex") and first["skills"] == 11
     target = tmp_path / ".agents/skills/quant-market-review/SKILL.md"
     target.write_text("user-owned modification", encoding="utf-8")
     with pytest.raises(ValueError, match="同名内容"):
@@ -82,7 +82,7 @@ def test_export_is_idempotent_and_preserves_modified_skill(client, tmp_path, mon
 
 def test_api_catalog_preview_failure_artifacts_and_origin(client):
     catalog = client.get("/api/v1/research-skills").json()["data"]
-    assert len(catalog["workflows"]) == 10
+    assert len(catalog["workflows"]) == 11
     providers = client.get("/api/v1/agent-providers").json()["data"]["providers"]
     assert {row["backend"] for row in providers} == {"api", "codex", "qoder", "trae", "codebuddy"}
     payload = {"skill": "quant-backtest-review", "request": {"backtest_id": 9999999, "objective": "missing"}}
@@ -107,7 +107,7 @@ def test_api_catalog_preview_failure_artifacts_and_origin(client):
 
 def test_remote_mode_uses_existing_client(cli_command):
     result, value = invoke("catalog", "--base-url", cli_command.base_url)
-    assert result.returncode == 0 and len(value["workflows"]) == 10
+    assert result.returncode == 0 and len(value["workflows"]) == 11
     result = cli_command("provider", "list")
     assert len(result["data"]["providers"]) == 5
 

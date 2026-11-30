@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from src.agent.llm_client import LLMClient
 from src.core.config import get_settings
+from src.observability.instrumentation import traced
 
 from .config import provider_config
 from .events import collect_response
@@ -18,6 +19,7 @@ class ProviderClient:
     def __init__(self, llm=None):
         self.llm = llm
 
+    @traced("provider.invoke", "span")
     def complete(
         self,
         prompt: str,
@@ -70,6 +72,7 @@ class ProviderClient:
             prompt, selected, options, emit, cancelled, expected_provider, timeout_seconds, max_output_chars
         )
 
+    @traced("provider.native", "generation")
     def _native(self, prompt, selected, options, emit, cancelled, expected, timeout, output_limit):
         cfg = provider_config()
         if int(os.environ.get("ALL_IN_ONE_PROVIDER_DEPTH", "0")) >= cfg["defaults"]["max_provider_depth"]:

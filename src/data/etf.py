@@ -70,7 +70,8 @@ class ETFUniverseService:
                 "updated_at": utc_now_iso(),
             }
             try:
-                detail = self.data.stock_detail(symbol=symbol, kline_count=60, kline_period="daily")
+                fetch = getattr(self.data, "strategy_snapshot", self.data.stock_detail)
+                detail = fetch(symbol=symbol, kline_count=60, kline_period="daily")
                 quote = detail.get("quote") or {}
                 kline = detail.get("kline") or []
                 row.update(

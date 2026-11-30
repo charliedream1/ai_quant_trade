@@ -14,6 +14,7 @@ from src.core.process_control import stop_process_tree
 from src.core.process_env import process_environment
 from src.core.repository import Repository
 from src.core.tool_paths import runtime_path
+from src.observability.instrumentation import traced
 
 from .config import knowledge_config
 from .files import KnowledgeFiles
@@ -24,6 +25,7 @@ class KeywordSearch:
         self.repo = repo or Repository()
         self.files = KnowledgeFiles(self.repo)
 
+    @traced("tool.knowledge_search", "tool")
     def search(
         self,
         keywords: list[str],

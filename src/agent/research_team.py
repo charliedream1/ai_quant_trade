@@ -22,8 +22,9 @@ from src.core.repository import Repository
 from src.core.timeutil import utc_now_iso
 from src.data.etf import ETFUniverseService
 from src.engine.backtest import BacktestRunner
+from src.observability.instrumentation import traced_stream
 
-CONFIG_PATH = PROJECT_ROOT / "egs" / "research_team.yaml"
+CONFIG_PATH = PROJECT_ROOT / "egs" / "config" / "agents" / "research_team.yaml"
 LOG = get_logger("agent.research_team")
 ROLE_ORDER = ("analyst", "risk", "reviewer", "chair")
 
@@ -46,6 +47,7 @@ class ResearchTeam:
     ) -> dict[str, Any]:
         return list(self.run_stream(backtest_id, objective, model_id, workflow, provider, role_models, cancelled))[-1]
 
+    @traced_stream("agent.research_team", "agent")
     def run_stream(
         self,
         backtest_id: int,

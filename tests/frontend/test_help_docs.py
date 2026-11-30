@@ -29,6 +29,9 @@ def test_help_docs_builds_mkdocs_site(tmp_path):
     content = status.index_path.read_text(encoding="utf-8")
     assert "AIQuant智投帮助中心" in content
     assert "使用文档" in content and "原理文档" in content
+    assert "站点范围" in content and ":material-compass-outline:" not in content
+    assert "命令行模型与计费" in content and "CLI models and billing" not in content
+    assert "搜索" in content
     assert not (status.site_dir / "audit").exists()
 
     app = FastAPI()
@@ -37,6 +40,11 @@ def test_help_docs_builds_mkdocs_site(tmp_path):
         for route in ("/usage/backtest/", "/principles/backtest_metrics/", "/quick_start/", "/help/ai_workspace/"):
             response = client.get(settings.help_docs_mount_path + route)
             assert response.status_code == 200
+        research = client.get(settings.help_docs_mount_path + "/usage/research_workspace/")
+        assert "投研工作台操作" in research.text
+        assert "市场与个股研究" in research.text
+        assert "company-and-sector-research" in research.text
+        assert client.get(settings.help_docs_mount_path + "/usage/research_workspace.en/").status_code == 404
         image = client.get(settings.help_docs_mount_path + "/usage/assets/screenshots/07-backtest-charts.jpg")
         assert image.status_code == 200 and image.headers["content-type"].startswith("image/jpeg")
         for asset in (

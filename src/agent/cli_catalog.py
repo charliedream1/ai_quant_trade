@@ -23,6 +23,7 @@ from .cli_catalog_transport import metadata
 from .composer_config import normalize_backend
 from .providers.native import executable
 from .qoder_cli import QoderCliRunner
+from .workbuddy_catalog import product_catalog_path
 
 
 @lru_cache(maxsize=1)
@@ -116,11 +117,11 @@ def discover(backend, refresh=False):
     backend = normalize_backend(backend)
     cfg = catalog_config()
     configured = resolve_env_value(cfg["catalog_env"][backend])
-    path = Path(configured) if configured else None
+    path = product_catalog_path() if backend == "workbuddy" else Path(configured) if configured else None
     runner = QoderCliRunner() if backend == "qoder" else None
     command = runner.executable() if runner else executable(backend) if backend != "workbuddy" else None
     environment = runner.environment() if runner else process_environment(backend)
-    scope = (backend, configured, command, sorted(environment.items()))
+    scope = (backend, str(path) if path else configured, command, sorted(environment.items()))
     policy = {**cfg["cache"], "max_bytes": cfg["max_bytes"], "max_models": cfg["max_models"]}
     return reuse(scope, backend, refresh, policy, lambda: _discover(backend, path, command, environment, cfg))
 

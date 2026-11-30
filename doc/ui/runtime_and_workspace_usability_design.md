@@ -19,6 +19,35 @@ Build-tool pins remain installation requirements rather than runtime gates.
 A different pip version alone does not prevent a compatible application from
 starting. Preflight never installs packages or modifies Conda environments.
 
+### Selectable startup policies
+
+The default non-strict policy reports tested-version and package-origin
+differences as warnings. Strict policy promotes those differences to blocking
+errors, including distributions visible outside the selected prefix. Both
+policies preserve supported Python bounds, required dependency availability,
+dedicated-environment recognition and explicit directory selection. Neither
+policy infers compatibility solely from version numbering.
+
+Selection precedence is explicit diagnostic mode, process environment, local
+dotenv, then YAML. The diagnostic entry point and service launchers use the same
+policy resolver. The legacy warn spelling aliases non-strict and no longer
+bypasses missing dependencies. Reports include the resolved canonical mode,
+blocking errors and non-blocking warnings.
+
+### Repair of incomplete environments
+
+Treat missing required distributions separately from version/origin differences.
+An accepted interpreter with missing dependencies is incomplete, not forbidden
+because it is Conda. Keep both strict and non-strict missing-package checks.
+Repair guidance must select the same interpreter as the IDE, preview transitive
+changes and preserve unrelated packages. Startup must not install packages,
+switch interpreters or modify installed library source automatically.
+
+The 2026-11-14 repair retained the existing application versions and installed
+only the authorized missing dependency set. Actual Conda launcher/browser and
+selected dependency checks confirmed the startup failure was repaired without
+changing runtime policy. Shared-environment conflicts remain separately visible.
+
 ## Provider output
 
 BaoStock emits stdout for each authentication call. Use a call-local adapter to

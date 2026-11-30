@@ -4,7 +4,7 @@ The administration module's Help page contains an expanded **远程接入说明*
 
 ## Connect a chat account
 
-Open System configuration → Messaging channels. Configure Feishu's `FEISHU_APP_ID` and `FEISHU_APP_SECRET`, or WeCom's `WECOM_BOT_ID` and `WECOM_BOT_SECRET`, in local `.env` or `.llm_env`. For WeChat, request a QR code, scan it in the eligible account and check the login result. Never paste credentials into a shared chat or commit environment files.
+Open System configuration → Messaging channels. Configure Feishu's `FEISHU_APP_ID` and `FEISHU_APP_SECRET`, or WeCom's `WECOM_BOT_ID` and `WECOM_BOT_SECRET`, in local `.env`. For WeChat, request a QR code, scan it in the eligible account and check the login result. Never paste credentials into a shared chat or commit environment files.
 
 Enable the selected channel and the gateway. Long-connection adapters initiate outbound connections; they do not need another public inbound webhook. Keep the platform or standalone gateway running while using a remote client.
 

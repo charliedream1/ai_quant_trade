@@ -13,6 +13,7 @@ from src.api.ws_hub import ws_hub
 from src.core.config import get_settings
 from src.core.database import Database
 from src.data import DataSourceManager
+from src.observability.runtime import observation_status
 from src.scheduler import scheduler_runtime
 from src.scheduler.calendar_updater import trading_calendar_alerts, trading_calendar_status
 
@@ -21,6 +22,11 @@ START_TS = time.time()
 PYTHON_VERSION = sys.version.split()[0]
 OS_INFO = platform.platform()
 _SIZE_CACHE = {"ts": 0.0, "value": 0}
+
+
+@router.get("/system/observability")
+def observability():
+    return ok(observation_status())
 
 
 @router.get("/system/capabilities")

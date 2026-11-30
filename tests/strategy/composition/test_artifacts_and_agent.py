@@ -3,7 +3,7 @@
 import json
 import sys
 from copy import deepcopy
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
@@ -126,7 +126,7 @@ def test_agent_replay_requires_exact_evidence_and_original_timestamp(client, mon
     with pytest.raises(ValueError):
         replay(node, Frame.create(frame.as_of, {}, account={"positions": {}}), scores)
     path = store.root / "decisions" / (original["id"] + ".json")
-    original["generated_at"] = datetime.now(UTC).isoformat()
+    original["generated_at"] = datetime.now(timezone.utc).isoformat()
     path.write_text(json.dumps(original), encoding="utf-8")
     with pytest.raises(ValueError):
         replay(node, frame, scores)

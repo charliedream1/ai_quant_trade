@@ -7,7 +7,8 @@
   const query = new URLSearchParams(location.search);
   const prefix = document.currentScript.src.replace(/\/workspace\/lifetime\.js.*$/, "");
   const embedded = query.get("embedded") === "1" || (preview && parent !== window);
-  const randomOwner = () => crypto.randomUUID().replaceAll("-", "");
+  const randomOwner = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), byte =>
+    byte.toString(16).padStart(2, "0")).join("");
   const parentScope = () => {
     try { return embedded && parent.aiquantWorkspaceLifetime; } catch { return null; }
   };

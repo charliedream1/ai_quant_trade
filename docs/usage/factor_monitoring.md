@@ -55,7 +55,11 @@ python egs/entrypoints/cli.py factor job <任务ID> --format json
 
 当前服务的因子诊断会真实探测该工作进程。Qlib 缺失时，内置监控仍可用；显式选择 Qlib 后出错不会静默回退。此信号分析使用平台提供的对齐面板，不要求每次训练模型或准备完整 provider。
 
-“Qlib实验”和回测页的原生 Workflow 是另一项能力，仍需 qrun、真实 provider、Workflow 与模型依赖；本轮信号分析成功不等于完整原生训练回测已验证。
+## Qlib 实验操作 {#guided-qlib-experiments}
+
+打开「策略构建 → Qlib 实验」。可直接登记项目或数据目录下已准备好的 Qlib 数据集。外部数据集可在本地 `egs/config/models/qlib.yaml` 的 `datasets` 下配置，填写 `provider_uri`、`market`、`benchmark` 和 `region`，再刷新目录。
+
+选择数据集、模型和策略，再填写互不重叠的训练、验证及回测区间。基准可沿用数据集设置。点击「训练并回测」后，独立 Qlib 进程会保存指标并导出净值和回撤图。可从历史运行打开结果，也可取消正在运行的实验。
 
 ## 数据与性能边界
 

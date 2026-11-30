@@ -11,12 +11,15 @@ from json_repair import loads as repair_json_loads
 
 from src.agent.llm_client import LLMClient
 from src.agent.providers import ProviderClient
+from src.observability.instrumentation import traced
+from src.observability.tools import read_item
 
 TOOL_PATTERN = re.compile(r"<tool_use>(.*?)</tool_use>", re.DOTALL | re.IGNORECASE)
 FINAL_PATTERN = re.compile(r"<final>(.*?)</final>", re.DOTALL | re.IGNORECASE)
 VERDICTS = {"approve", "watch", "reject"}
 
 
+@traced("agent.research_role", "agent")
 def run_role(
     role: str,
     objective: str,
@@ -96,7 +99,7 @@ def run_role(
                     reads.add(key)
                 elif name == "read_peer":
                     peer_reads.add(key)
-                content = json.dumps(source[key], ensure_ascii=False)
+                content = json.dumps(read_item(name, source, key), ensure_ascii=False)
                 if len(content) > int(config["max_evidence_chars"]):
                     raise ValueError("单项证据超过长度预算，请缩小回测报告")
                 observations.append({"tool": name, "id": key, "content": source[key]})

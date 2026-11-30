@@ -1,4 +1,4 @@
-"""timezone.utc time helpers used by storage and API responses."""
+"""UTC time helpers used by storage and API responses."""
 
 from datetime import datetime, timezone
 

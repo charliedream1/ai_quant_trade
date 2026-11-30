@@ -12,6 +12,8 @@ from src.agent.providers import ProviderClient, provider_snapshot
 from src.agent.providers.config import backend_names
 from src.agent.providers.registry import check_identity
 from src.core.config import get_settings
+from src.observability.instrumentation import traced_stream
+from src.observability.runtime import current_observation
 
 
 def validate_backend(payload: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
@@ -48,8 +50,9 @@ def validate_backend(payload: dict[str, Any], config: dict[str, Any]) -> dict[st
     return state
 
 
+@traced_stream("llm.stream", "generation")
 def _api_text(prompt: str, payload: dict[str, Any], config: dict[str, Any]) -> Iterator[str]:
-    if config["tasks"].get(payload.get("kind", ""), {}).get("shared_model_client"):
+    if config.get("tasks", {}).get(payload.get("kind", ""), {}).get("shared_model_client"):
         client = LLMClient()
         try:
             check_identity(payload.get("_provider_snapshot"), provider_snapshot(payload, client=client))
@@ -68,6 +71,7 @@ def _api_text(prompt: str, payload: dict[str, Any], config: dict[str, Any]) -> I
         return
     client = LLMClient()
     profile = client._select_config(payload.get("model_id"))
+    current_observation().finish(model=profile.get("model_name"), metadata={"api_backend": "http"})
     check_identity(payload.get("_provider_snapshot"), provider_snapshot(payload, client=client))
     defaults = config["defaults"]
     base = str(profile.get("base_url") or "").rstrip("/")
@@ -89,7 +93,7 @@ def _api_text(prompt: str, payload: dict[str, Any], config: dict[str, Any]) -> I
     if payload.get("reasoning_effort"):
         request["reasoning_effort"] = payload["reasoning_effort"]
     started = perf_counter()
-    failure: Exception | None = None
+    failure: BaseException | None = None
     try:
         with client.session.post(
             url,
@@ -101,7 +105,11 @@ def _api_text(prompt: str, payload: dict[str, Any], config: dict[str, Any]) -> I
             response.raise_for_status()
             response.encoding = "utf-8"
             if "text/event-stream" not in response.headers.get("content-type", ""):
-                yield str(response.json()["choices"][0]["message"]["content"])
+                body = response.json()
+                current_observation().finish(
+                    model=body.get("model") or profile.get("model_name"), usage=body.get("usage")
+                )
+                yield str(body["choices"][0]["message"]["content"])
                 return
             for line in response.iter_lines(chunk_size=1, decode_unicode=True):
                 if perf_counter() - started > defaults["deadline_seconds"]:
@@ -112,6 +120,10 @@ def _api_text(prompt: str, payload: dict[str, Any], config: dict[str, Any]) -> I
                 if raw == "[DONE]":
                     return
                 event = json.loads(raw)
+                if event.get("usage"):
+                    current_observation().finish(
+                        model=event.get("model") or profile.get("model_name"), usage=event["usage"]
+                    )
                 if event.get("error"):
                     raise ValueError(str(event["error"]))
                 for choice in event.get("choices") or []:
@@ -120,7 +132,7 @@ def _api_text(prompt: str, payload: dict[str, Any], config: dict[str, Any]) -> I
                     content = (choice.get("delta") or {}).get("content")
                     if isinstance(content, str) and content:
                         yield content
-    except Exception as exc:
+    except BaseException as exc:
         failure = exc
         raise
     finally:

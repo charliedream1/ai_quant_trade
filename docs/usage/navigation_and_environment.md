@@ -1,5 +1,7 @@
 # 统一入口与独立运行环境
 
+Python 3.10–3.14 compatibility, conditional dependency pins and E-drive environment configuration are documented in [Python compatibility](python_compatibility.md). Use a current patch release (minimum 3.10.1); separate Qlib/image workers require 3.11 or later. [Langfuse monitoring](langfuse_monitoring.md) covers optional agent/model tracing.
+
 2026-10-26更新。工作台仍采用Gradio，左侧九个一级入口在同一浏览器页面切换。较大的业务模块继续按需构建，浏览器最多保留三个模块实例。图50至59来自8894，图60至64来自本轮8895隔离mock服务实际操作；真实行情与模型验证另存验收报告。
 
 ## 现在到哪里找功能

@@ -17,6 +17,7 @@ from src.core.redaction import redact_text
 from src.core.repository import Repository
 from src.core.timeutil import utc_now_iso
 from src.core.work_progress import progress
+from src.observability.instrumentation import traced
 
 from .model_calls import call_model
 from .real_models import REQUIRE_REAL_MODEL, real_profile
@@ -29,6 +30,7 @@ class LLMClient:
         self.repo = repo or Repository()
         self.session = session or network_session()
 
+    @traced("llm.complete", "generation")
     def complete(
         self,
         prompt: str,
@@ -91,6 +93,7 @@ class LLMClient:
         result["purpose"] = purpose
         return result
 
+    @traced("llm.connectivity", "generation")
     def test_config(self, config: dict[str, Any]) -> dict[str, Any]:
         started = time.perf_counter()
         test_config = dict(config, temperature=0, max_tokens=16)
@@ -152,7 +155,9 @@ class LLMClient:
             enable_thinking=enable_thinking,
         )
 
-    def _record_usage(self, config: dict[str, Any], success: bool, duration_ms: int, error: Exception | None) -> None:
+    def _record_usage(
+        self, config: dict[str, Any], success: bool, duration_ms: int, error: BaseException | None
+    ) -> None:
         model_id = config.get("id") or config.get("model_id")
         if not model_id:
             return

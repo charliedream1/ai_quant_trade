@@ -500,6 +500,10 @@
       "src.frontend.service.simulation",
       "SimulationServiceMixin"
     ],
+    "saved_backtest_catalog": [
+      "src.frontend.service.simulation",
+      "SimulationServiceMixin"
+    ],
     "create_backtest": [
       "src.frontend.service.simulation",
       "SimulationServiceMixin"

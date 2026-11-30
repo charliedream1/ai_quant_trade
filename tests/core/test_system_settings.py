@@ -8,7 +8,7 @@ from src.core.system_settings import global_settings_payload, save_global_settin
 
 
 def test_global_settings_save_yaml_and_report_sources(tmp_path, monkeypatch):
-    config_path = tmp_path / "egs" / "config.yaml"
+    config_path = tmp_path / "egs/config/platform/config.yaml"
     monkeypatch.delenv("ALL_IN_ONE_DATA_DIR", raising=False)
     result = save_global_settings(
         {
@@ -20,8 +20,8 @@ def test_global_settings_save_yaml_and_report_sources(tmp_path, monkeypatch):
             "data_timeout_seconds": 10,
             "data_http_retries": 2,
             "data_cache_ttl_seconds": 120,
-            "trading_calendar_path": "egs/trading_calendar.yaml",
-            "scheduler_executors_path": "egs/scheduler_executors.yaml",
+            "trading_calendar_path": "egs/config/data/trading_calendar.yaml",
+            "scheduler_executors_path": "egs/config/operations/scheduler_executors.yaml",
         },
         config_path=config_path,
     )

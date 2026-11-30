@@ -275,6 +275,69 @@ RPM（0不限流）: RPM (0 = Unlimited)
 可恢复错误重试次数: Retry Count for Recoverable Errors
 扩展请求参数: Extra Request Parameters
 
+基本面与财务分析: Fundamentals & Financial Analysis
+
+利润表: Income statement
+资产负债表: Balance sheet
+现金流量表: Cash flow
+财务比率: Financial ratios
+财务历史: Financial history
+
+板块榜单: Sector ranking
+涨跌两侧: Gainers and decliners
+涨幅榜: Top gainers
+跌幅榜: Top decliners
+
+初始化交易日历: Initialize calendar
+核验官方交易日历: Refresh official calendar
+日历操作结果: Calendar operation
+取消规则图谱: Cancel rule graph
+规则图谱任务编号: Rule graph run ID
+已保存规则图谱导出: Saved rule graph export
+
+A股代码或名称: A-share code or company name
+报告期（YYYY-MM-DD，留空为最新）: Reporting period (YYYY-MM-DD; blank selects latest)
+同业代码（逗号分隔，最多5个）: Peer codes (comma-separated; up to five)
+报告期: Reporting period
+单位: Unit
+营业总收入: Revenue (YTD)
+归母净利润: Net profit attributable to parent (YTD)
+合并净利润: Consolidated net profit (YTD)
+利润总额: Total profit (YTD)
+所得税费用: Income tax expense (YTD)
+营业成本: Operating cost (YTD)
+总资产: Total assets
+总负债: Total liabilities
+合并股东权益: Consolidated equity
+短期借款: Short-term borrowings
+长期借款: Long-term borrowings
+应付债券: Bonds payable
+经营活动现金流净额: Operating cash flow (YTD)
+投资活动现金流净额: Investing cash flow (YTD)
+筹资活动现金流净额: Financing cash flow (YTD)
+销售毛利率（来源口径）: Gross margin (provider definition)
+加权ROE（报告期累计）: Weighted ROE (YTD)
+营收累计同比: Revenue growth (YTD YoY)
+归母利润累计同比: Parent net profit growth (YTD YoY)
+资产负债率: Liabilities / assets
+经营现金流/合并净利润: Operating cash flow / consolidated net profit
+营收单季: Revenue (single quarter)
+归母利润单季: Parent net profit (single quarter)
+经营现金流单季: Operating cash flow (single quarter)
+营收TTM: Revenue (TTM)
+归母利润TTM: Parent net profit (TTM)
+经营现金流TTM: Operating cash flow (TTM)
+已披露借款债券小计（覆盖不全时非总有息债务）: Disclosed borrowing/bond subtotal (coverage may be incomplete)
+
+宏观经济: Macroeconomics
+快照: Snapshot
+当前公开版本，发布时间未知时保留为空；首次观测不等于原始发布日期。: Current public revision; publication time may be unknown. First observed time is not publication time.
+借款和债券科目覆盖不全，无法据此评估总有息债务、期限结构或流动性压力。: Borrowing/bond coverage is incomplete; total debt, maturity and liquidity cannot be inferred.
+
+图谱构建模式: Graph construction mode
+数据与规则: Data and rules
+CLI 与 Skill 研究: CLI + Skill research
+
 行业与概念板块: Industry and Concept Sectors
 
 板块涨跌概览: Sector performance overview

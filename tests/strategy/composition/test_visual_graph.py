@@ -102,8 +102,7 @@ def test_layout_api_does_not_change_published_definition(client):
     )
 
 
-def test_actual_run_events_are_readable_by_visual_node_without_rerunning(client, monkeypatch):
-    _use_isolated_run_root(monkeypatch)
+def test_actual_run_events_are_readable_by_visual_node_without_rerunning(client):
     service = PipelineService()
     job = service.start(
         {
@@ -179,8 +178,7 @@ def test_failed_component_is_identified_in_actual_stage_events(monkeypatch):
     assert failure["node"] == "eligibility" and failure["as_of"] == "2026-10-22"
 
 
-def test_cli_layout_and_node_evidence_use_the_registered_http_contract(cli_command, monkeypatch):
-    _use_isolated_run_root(monkeypatch)
+def test_cli_layout_and_node_evidence_use_the_registered_http_contract(cli_command):
     service = PipelineService()
     draft = service.store.save_draft(template("rule_trend"))
     first = cli_command("pipeline", "layout", "show", draft["id"])["data"]
@@ -204,17 +202,7 @@ def test_cli_layout_and_node_evidence_use_the_registered_http_contract(cli_comma
     assert "main/trend" in nodes["nodes"] and nodes["cursor"] > 0
 
 
-def _use_isolated_run_root(monkeypatch):
-    from src.core.config import get_settings
-    from src.engine.composition import data
-    from src.strategy.composition import model_artifacts
-
-    monkeypatch.setattr(data, "PROJECT_ROOT", get_settings().data_dir.parent)
-    monkeypatch.setattr(model_artifacts, "PROJECT_ROOT", get_settings().data_dir.parent)
-
-
-def test_save_two_graph_versions_and_backtest_the_original(client, monkeypatch):
-    _use_isolated_run_root(monkeypatch)
+def test_save_two_graph_versions_and_backtest_the_original(client):
     service = CompositionServiceMixin()
     text = yaml.safe_dump(template("rule_trend"))
     first_value = document_payload(text)

@@ -4,6 +4,7 @@ from copy import deepcopy
 
 import pytest
 
+from src.engine.composition.preflight import preflight
 from src.engine.composition.simulation import CompositionSimulation
 from src.strategy.composition.config import template, templates
 from src.strategy.composition.validation import compile_plan
@@ -20,9 +21,16 @@ def run(plan, data, end=None, state=None, mode="backtest"):
 
 
 @pytest.mark.parametrize("name", [row["id"] for row in templates()])
-def test_all_seven_templates_actually_execute_batch_path(name):
+def test_templates_execute_or_require_dated_financial_evidence(name):
     data = snapshot()
     plan = small_models(compile_plan(template(name)))
+    if plan["portfolio"]["component"] == "index_enhancement" or any(
+        node["component"] == "financial_score" for node in plan["nodes"]
+    ):
+        dates = [row["date"] for row in next(iter(data["history"].values()))]
+        with pytest.raises(ValueError, match="dated research import"):
+            preflight(plan, data, {"mode": "backtest", "start_date": dates[0], "end_date": dates[-1], "market": "CN"})
+        return
     simulation, result, events = run(plan, data)
     assert not result["decision_errors"], result["decision_errors"]
     assert len(result["curve"]["dates"]) == len(next(iter(data["history"].values())))

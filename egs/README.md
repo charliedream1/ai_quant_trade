@@ -41,3 +41,10 @@ profiles must remain in their own environments when their lock files require it.
 
 Do not put credentials in this directory. Copy `.env.example` to the ignored
 root `.env` and configure provider keys there.
+
+The stock relationship Skill template is
+`examples/skills_examples/quant-stock-relations.yaml`. Preview it with
+`python egs/entrypoints/skills.py preview --config egs/examples/skills_examples/quant-stock-relations.yaml`;
+replace the listing, evidence and CLI selection before running. The
+[relationship graph guide](../docs/usage/model_stock_relationships.md) explains
+WorkBuddy/Qoder configuration, provenance, budgets and immutable exports.

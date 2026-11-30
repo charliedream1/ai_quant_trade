@@ -6,10 +6,13 @@ site_dir: data/help_site
 use_directory_urls: true
 theme:
   name: mkdocs
+  locale: zh_CN
   highlightjs: false
   search_index_only: true
   navigation_depth: 3
 exclude_docs: '**/.codex/**
+
+  **/*.en.md
 
   **/.trae/**
 
@@ -98,13 +101,13 @@ nav:
   - 阅读路线: usage/README.md
   - 安装与启动:
     - 环境安装: usage/installation.md
-    - Installable Python package: usage/python_package.md
-    - Runtime and workspace: usage/runtime_and_workspace.md
-    - Docker deployment: usage/docker.md
+    - Python 软件包安装: usage/python_package.md
+    - 运行环境与工作台: usage/runtime_and_workspace.md
+    - Docker 部署: usage/docker.md
     - AI CLI安装与接入: usage/cli_installation.md
-    - CLI models and billing: usage/cli_model_catalog.md
-    - Page Skill analysis and HTML: usage/page_skill_analysis.md
-    - Floating assistant page context: usage/floating_assistant_context.md
+    - 命令行模型与计费: usage/cli_model_catalog.md
+    - 页面分析与报告: usage/page_skill_analysis.md
+    - 悬浮助手页面上下文: usage/floating_assistant_context.md
     - 工作台使用路线: usage/workspace.md
     - 快速上手: usage/quick_start.md
     - 导航与功能入口: usage/modules.md
@@ -113,13 +116,18 @@ nav:
   - 行情与资料:
     - 总览与图表: usage/dashboard.md
     - 行情、因子和图谱: usage/market_research.md
-    - Hong Kong market: usage/hong_kong_market.md
-    - Macroeconomics and fundamentals: usage/economic_analysis.md
-    - Runtime and market research: usage/runtime_market_research.md
-    - Page navigation and cancellation: usage/page_navigation.md
-    - Research workspace controls: usage/research_workspace.md
-    - CLI and Skill relationship graphs: usage/model_stock_relationships.md
-    - Relationship graph validation: usage/model_stock_relationship_validation.md
+    - 港股市场: usage/hong_kong_market.md
+    - 运行诊断与市场研究: usage/runtime_market_research.md
+    - 页面切换与任务取消: usage/page_navigation.md
+    - 投研工作台操作: usage/research_workspace.md
+    - 个股关系图谱与助手: usage/model_stock_relationships.md
+    - 个股关系图谱验收: usage/model_stock_relationship_validation.md
+    - 宏观经济与公司基本面: usage/economic_analysis.md
+    - Python 版本兼容: usage/python_compatibility.md
+    - Langfuse 监控: usage/langfuse_monitoring.md
+    - 消息渠道与远程操作指南: usage/messaging_channels.md
+    - 扩展策略方案: usage/strategy_extensions.md
+    - 实盘行情回测验证: usage/strategy_backtest_validation.md
     - 通用因子监控与Qlib: usage/factor_monitoring.md
     - 资源池模板与导入: usage/resource_pools.md
     - 研报与论文: usage/reports.md
@@ -144,8 +152,8 @@ nav:
     - 工作台与量化课程入口: usage/workspace_learning.md
   - 配置与命令:
     - 提醒中心与助手形象: usage/notifications.md
-    - Remote access setup: usage/remote_access.md
-    - SAG2 knowledge and document questions: usage/sag_knowledge_qa.md
+    - 远程接入设置: usage/remote_access.md
+    - SAG2 知识库与单文档问答: usage/sag_knowledge_qa.md
     - 自动化与能力配置: usage/automation.md
     - 配置说明: usage/configuration.md
     - 模型接口与RPM: usage/model_interfaces.md
@@ -190,14 +198,17 @@ nav:
   - 命令行协议: principles/cli_protocol.md
   - 存储分工: principles/storage.md
   - 图谱建模: principles/relation_graph_principles.md
+  - 有据可查的公司关系建模: principles/model_stock_relationships.md
   - 前端交互: principles/gradio_ui_principles.md
   - 运行隔离与入口整合: principles/runtime_navigation.md
   - 文件预览与版本保存: principles/file_preview.md
   - 知识库文件检索: principles/knowledge_retrieval.md
   - 模型接口与共享配额: principles/model_interfaces.md
-  - Economic evidence and accounting: principles/economic_analysis.md
-  - Evidence-grounded company relationships: principles/model_stock_relationships.md
+  - 经济数据证据与会计口径: principles/economic_analysis.md
+  - 智能体与模型观测: principles/agent_observability.md
+  - 策略方法与研究来源: principles/strategy_methods.md
   - 验证原则: principles/testing_principles.md
+  - 消息渠道与远程操作: principles/messaging_channels.md
 - 新仓库入口: platform/migration.md
 plugins:
 - search:

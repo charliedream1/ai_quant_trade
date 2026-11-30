@@ -12,7 +12,7 @@
 
 ---
 
-## :material-compass-outline: 站点范围
+## 站点范围
 
 本站点发布 `docs/` 下维护的工作台使用与原理指南、环境配置、常见问题、社区说明和部署运维。
 仓库代码与独立 README 不再镜像进 MkDocs 站点，避免发布链路依赖站点外文档。
@@ -23,25 +23,25 @@
 
 <div class="grid cards" markdown>
 
--   :material-cog-outline: __[环境配置](environment/02_python环境配置/README.md)__
+-   __[环境配置](environment/02_python环境配置/README.md)__
 
     ---
 
     Python、Conda、GPU 与本地开发环境准备说明。
 
--   :material-help-circle-outline: __[常见问题](faq/01_python包依赖问题/README.md)__
+-   __[常见问题](faq/01_python包依赖问题/README.md)__
 
     ---
 
     依赖、GitHub、运行时版本等常见问题集中整理。
 
--   :material-account-group: __[知识星球](community/01_星球介绍.md)__
+-   __[知识星球](community/01_星球介绍.md)__
 
     ---
 
     社区入口、新人指南、资源导航和求助规则。
 
--   :material-cloud-upload-outline: __[部署运维](deployment/发布操作指南.md)__
+-   __[部署运维](deployment/发布操作指南.md)__
 
     ---
 
@@ -51,11 +51,11 @@
 
 ---
 
-## :material-star-circle: 重点推荐：知识星球社区 {#community}
+## 知识星球社区 {#community}
 
 <div class="grid cards" markdown>
 
--   :material-account-group: __[知识星球 · AIQuant 智投](community/01_星球介绍.md)__
+-   __[知识星球 · AIQuant 智投](community/01_星球介绍.md)__
 
     ---
 
@@ -68,10 +68,10 @@
     - 策略思路、代码片段、踩坑记录
     - 研报、论文、工具与数据源一手资源
 
-    [:octicons-arrow-right-24: 查看星球介绍](community/01_星球介绍.md){ .md-button .md-button--primary }
-    [:octicons-arrow-right-24: 新人必读指南](community/02_新人使用指南.md){ .md-button }
+    [查看星球介绍](community/01_星球介绍.md){ .md-button .md-button--primary }
+    [新人必读指南](community/02_新人使用指南.md){ .md-button }
 
--   :material-book-open-page-variant: __[新人指南](community/02_新人使用指南.md)__
+-   __[新人指南](community/02_新人使用指南.md)__
 
     ---
 
@@ -82,13 +82,13 @@
     - 资料查找路径 & 常见问题
     - 项目跑通前的环境准备清单
 
-    [:octicons-arrow-right-24: 开始阅读新人指南](community/02_新人使用指南.md){ .md-button }
+    [开始阅读新人指南](community/02_新人使用指南.md){ .md-button }
 
 </div>
 
 ---
 
-## :material-trophy: 核心亮点
+## 核心亮点
 
 | 维度 | 说明 |
 |:---:|:---|
@@ -100,10 +100,10 @@
 
 ---
 
-## :material-handshake: 贡献
+## 贡献
 
 - 提交 PR：请参考仓库根目录 [CONTRIBUTING.md](https://github.com/charliedream1/ai_quant_trade/blob/master/CONTRIBUTING.md)
-- 加入社区 / 实战答疑：见上方 [重点推荐：知识星球社区](#community)
+- 加入社区 / 实战答疑：见上方 [知识星球社区](#community)
 
 ---
 

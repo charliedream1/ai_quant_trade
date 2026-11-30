@@ -26,14 +26,6 @@
 
 ---
 
-**Economic research · 2026-11-03:** Chinese macroeconomic trends and A-share financial statements, accounting metrics, peer comparisons and optional evidence-backed model reports. See the [economic analysis guide](docs/usage/economic_analysis.md).
-
-**模型接口 · 2026-11-03：**新增OpenAI/LiteLLM SDK选择与共享RPM、并发和重试控制，详见[模型接口指南](docs/usage/model_interfaces.md)。
-
-**知识库更新 · 2026-11-02：**新增按库隔离的文件入库、Markdown标题切分、zvec-grep多轮关键词问答、会话附件、引用预览与研报论文下载入库。详见[知识库指南](docs/usage/knowledge.md)。
-
-**最近更新 · 2026-11-01：** [一体化量化工作台](#integrated-workspace)串起行情、图形策略、回测、AI会话和带引用的知识问答；从[工作台使用指南](docs/usage/workspace.md)开始。
-
 ## 📑 目录
 
 - [1. ✨ 核心亮点](#1--核心亮点)
@@ -79,10 +71,16 @@
 | **时间** | **特性** |
 |:---|:---|
 | 2026.11 | [**Responsive workspace navigation**](docs/usage/page_navigation.md): cancel obsolete reads, graphs and previews while retaining drafts, shared readers and independent backtests. |
+| 2026.11.05 | [**Python compatibility and Langfuse monitoring**](docs/usage/python_compatibility.md): Python 3.10–3.14 with conditional dependency pins; [agent/model/tool observations](docs/usage/langfuse_monitoring.md), metadata-only defaults, safe exporter failure handling and [page navigation cancellation](docs/usage/page_navigation.md). |
+| 2026.11.06 | [**消息渠道与远程操作**](docs/usage/messaging_channels.md)：接入飞书/Lark、微信 iLink、企业微信，支持持久通知、授权确认和受限任务操作。 |
 | 2026.11.06 | [**SAG knowledge and document Q&A**](docs/usage/sag_knowledge_qa.md): optional SAG retrieval, isolated single-document questions, JEV/vector/standard rerank alternatives and explicit fallback traces. |
+| 2026.11.04 | [**Extended strategy recipes and sources**](docs/usage/strategy_extensions.md): cross-asset/sector ETF allocation, dated financial factors, benchmark-relative enhancement and historical evidence/accounting; [methods and references](docs/principles/strategy_methods.md); [real backtest findings and limits](docs/usage/strategy_backtest_validation.md). |
+| 2026.11.03 | [**Macroeconomics and corporate fundamentals**](docs/usage/economic_analysis.md): Chinese macroeconomic trends, A-share financial statements, accounting metrics, peer comparisons and optional evidence-backed model reports. |
+| 2026.11.03 | [**Model SDKs and shared RPM controls**](docs/usage/model_interfaces.md): selectable OpenAI/LiteLLM backends, shared request quotas, concurrency limits and unified retries. |
+| 2026.11.02 | [**File-based knowledge libraries**](docs/usage/knowledge.md): named libraries, Markdown heading chunks, multi-round keyword retrieval with zvec-grep, session attachments, source previews and report/paper downloads. |
 | 2026.11.01 | 🆕 [**一体化量化研究工作台**](docs/usage/workspace.md)：在同一Gradio应用内完成账户总览、行情研究、图形策略、含成本回测、AI项目会话和带引用的知识问答。 |
 | 2026.10.31 | [**执行管理与研究证据**](docs/usage/access_and_execution.md)：自定义源码复核、冻结参数快照、后端过程状态、RAG引用及文件阅读/Markdown编辑。 |
-| 2026.10.29 | [**Agent API/CLI后端与十类原生研究Skill**](docs/usage/agent_cli_skills.md)，展示实际过程并核验可用性。 |
+| 2026.10.29 | [**Agent API/CLI and eleven research Skills**](docs/usage/agent_cli_skills.md), including optional [evidence-grounded company graphs](docs/usage/model_stock_relationships.md), actual process traces and capability checks. |
 | 2026.10.28 | [**多空辩论、双团队竞赛**](docs/usage/agent_strategies.md)，以及[Alpha挖掘、主题与体制研究](docs/usage/alpha_mining.md)。 |
 | 2026.10.24 | [**图形策略工坊**](docs/usage/strategy_composition.md)：级联、并行评分、因子/模型组件及Portfolio/Risk组合。 |
 | 2026.07.25 | 🆕 [**上班"摸鱼炒股"神器 V2：模块化盯盘系统 + 预警监控 + K线图 + 多源 fallback**](egs_aide/excel_stock_monitor/v2) |
@@ -171,10 +169,10 @@
 | [`src/core`](src/core)、[`src/scheduler`](src/scheduler)、[`src/notifications`](src/notifications) | 配置、存储、访问/执行基础设施、任务所有权和提醒。 |
 | [`egs/`](egs)、[`tests/`](tests)、[`doc/`](doc)、[`docs/`](docs) | YAML和启动样例、回归测试、设计、使用/原理文档。 |
 
-工作台要求**Python3.11+**及根目录固定依赖。按[环境安装](docs/usage/installation.md)准备后，在仓库根目录启动：
+工作台要求**Python 3.10–3.14**及根目录固定依赖。按[环境安装](docs/usage/installation.md)准备后，在仓库根目录启动：
 
 ```text
-.venv-secure/Scripts/python.exe -B egs/check_runtime.py --role web
+.venv-secure/Scripts/python.exe -B egs/entrypoints/check_runtime.py --role web
 .venv-secure/Scripts/python.exe -B start.py --host 127.0.0.1 --port 8000
 ```
 
@@ -297,7 +295,7 @@ ai_quant_trade
 
 ## 6. 🚀 快速开始
 
-使用新的**`src`工作台**，先按[环境安装](docs/usage/installation.md)和[快速上手](docs/usage/quick_start.md)准备Python3.11+项目环境，在仓库根目录运行`start.py`；主要能力与操作见[工作台章节](#integrated-workspace)。
+使用新的**`src`工作台**，先按[环境安装](docs/usage/installation.md)和[快速上手](docs/usage/quick_start.md)准备Python 3.10–3.14项目环境，在仓库根目录运行`start.py`；主要能力与操作见[工作台章节](#integrated-workspace)。
 
 使用历史示例时，克隆仓库后进入对应`egs_*/`目录，按该项目自己的requirements和README安装运行。示例的Python/可选依赖要求可能不同，不默认复用工作台环境。
 
@@ -513,7 +511,7 @@ ai_quant_trade
 
 ### 💎 收费资源 — 知识星球
 
-> 知识星球官网注册，用户权益有保障。[星球内容介绍](docs/03_星球使用和介绍)
+> 知识星球官网注册，用户权益有保障。[星球内容介绍](docs/community)
 
 <font face="逐浪立楷" color=#00bfff>
 🔥低至每日1毛|独家速成课|无痛学课|📺视频教程|答疑解惑|
@@ -532,8 +530,8 @@ ai_quant_trade
 - [AI速成营](https://t.zsxq.com/q42Js)：深入补充编程、大模型、AI基础、原理及金融方向实战及求职等的速成和案例分享，与 AI智投星球 形成互补
 
 **星球介绍：**
-- [**星球内容介绍**](docs/03_星球使用和介绍/01_星球介绍.md)
-- [**新人使用指南**](docs/03_星球使用和介绍/02_新人使用指南.md)
+- [**星球内容介绍**](docs/community/01_星球介绍.md)
+- [**新人使用指南**](docs/community/02_新人使用指南.md)
 
 👇 扫码查看"星球"更详细的介绍（里面有搞笑漫画哦）！
 
@@ -603,7 +601,7 @@ ai_quant_trade
 
 ## 21. ❓ 常见问题
 
-请查看文档 → [**常见问题**](docs/02_常见问题)
+请查看文档 → [**常见问题**](docs/faq)
 
 ## 22. 📄 引用
 

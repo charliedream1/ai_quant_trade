@@ -13,6 +13,7 @@ from src.core.logger import get_logger
 from src.core.repository import Repository, json_loads
 from src.core.task_control import TaskLease
 from src.core.timeutil import utc_now_iso
+from src.notifications.events import terminal_task
 from src.scheduler.cron import next_run_iso, normalize_cron
 from src.scheduler.jobs import SKIPPED_STATUS, SUCCESS_STATUS, execute_scheduled_job
 from src.scheduler.policies import (
@@ -285,6 +286,7 @@ class SchedulerService:
         )
         _reload_runtime_jobs()
         row["history_id"] = row["id"]
+        terminal_task(self.repo, "job", row["id"], status, finished_at)
         log_message = (
             "scheduled job execution finished | job_id={} job_name={} job_type={} trigger_type={} status={} "
             "history_id={} duration_ms={} attempts={} summary={}"

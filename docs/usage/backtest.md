@@ -1,5 +1,7 @@
 # 回测与结果核对
 
+Validated [strategy research imports](strategy_extensions.md) now support declared net cash distributions, splits, residual-cash interest and an explicitly labeled theoretical total-return comparison in the composition engine. Ordinary provider histories and other engines retain their existing corporate-action coverage warnings. Supported accounting and unsupported composite/fractional events are described in [Strategy methods](../principles/strategy_methods.md).
+
 多阶段筛选或多子策略资金组合请使用[图形策略工坊](strategy_composition.md)。工坊发布的组合策略需要 `composition` 引擎；策略库“一键回测”默认跟随策略，自动识别普通/组合执行器。显式选择不兼容引擎会提前说明。快捷入口、后台任务及实际日期核对见[工作台指南](workspace_learning.md)。
 
 2026-10-26：一键回测状态提供“打开统一回测结果”，携带原任务ID自动读取，不重新提交；运行归因统一在策略仿真中按来源与账户查看。新入口与配图见[统一入口指南](navigation_and_environment.md)。

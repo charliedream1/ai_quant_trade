@@ -1,8 +1,13 @@
 from datetime import date
 from pathlib import Path
+from uuid import uuid4
 
+import pytest
 import yaml
 
+import src.core.config as config
+from src.core.config import get_settings
+from src.core.database import Database
 from src.scheduler.calendar_updater import (
     refresh_official_trading_calendar,
     refresh_trading_calendar,
@@ -13,6 +18,17 @@ from src.scheduler.calendar_updater import (
 )
 from src.scheduler.jobs import execute_scheduled_job
 from src.scheduler.policies import is_trading_day
+
+
+@pytest.fixture(autouse=True)
+def isolated_calendar_storage(tmp_path, monkeypatch):
+    monkeypatch.setenv("ALL_IN_ONE_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ALL_IN_ONE_DB_PATH", str(tmp_path / "data/test.db"))
+    config._SETTINGS = None
+    Database.reset_instance()
+    yield
+    Database.reset_instance()
+    config._SETTINGS = None
 
 
 def test_refresh_trading_calendar_writes_compact_yaml():
@@ -144,7 +160,7 @@ def test_trading_calendar_status_reports_counts_and_missing_file():
             "range_end": "2026-10-03",
         }
     )
-    status = trading_calendar_status({"calendar_path": str(calendar_path)})
+    status = trading_calendar_status({"calendar_path": str(calendar_path), "as_of_date": "2026-10-01"})
 
     assert status["status"] == "ok"
     assert status["holiday_count"] == 4
@@ -434,8 +450,6 @@ class _FakeUrlResponse:
 
 
 def _project_tmp_calendar(name: str) -> Path:
-    path = Path.cwd() / ".pytest_tmp" / "scheduler_calendar" / name
+    path = get_settings().data_dir / "scheduler_calendar" / uuid4().hex / name
     path.parent.mkdir(parents=True, exist_ok=True)
-    if path.exists():
-        path.unlink()
     return path

@@ -1,0 +1,97 @@
+# File format: YAML; encoding: UTF-8
+version: 1
+output: docs/audit/strategy_real_backtest_2026-11-04
+data_directory: .pytest_tmp/strategy-real-backtest/data
+cache: .pytest_tmp/strategy-real-backtest/source
+history_start: '2023-09-01'
+start_date: '2024-05-06'
+end_date: '2024-12-31'
+timeout_seconds: 20
+workers: 3
+history_count: 640
+capital: 1000000
+commission: 0.0003
+slippage: 0.0005
+dividend_withholding_assumption: 0.0
+cash_interest_assumption: 0.0
+benchmark_id: user_declared_index
+benchmark_policy: Fixed three-stock custom research benchmark; not an official CSI constituent index
+financial_policy: Frozen FY2023 annual-only factors, valuation uses previous completed close, gross distributions; not a complete evolving financial database
+financial_values:
+  '600519': {assets: 272699660092.25, liabilities: 49043190797.43, parent_equity: 215668571607.43, parent_profit: 74734071550.75, operating_cash: 66593247721.09, roe: 0.3419, shares: 1256197800, reported_scale: 1, pages: [5, 60, 61]}
+  '000858': {assets: 165432981684.75, liabilities: 33083608497.58, parent_equity: 129558241040.51, parent_profit: 30210585269.30, operating_cash: 41742479908.23, roe: 0.2506, shares: 3881608005, reported_scale: 1, pages: [7, 55]}
+  '300750': {assets: 717168041100, liabilities: 497284890500, parent_equity: 197708052400, parent_profit: 44121248300, operating_cash: 92826124400, roe: 0.2404, shares: 4399041236, reported_scale: 10000, pages: [7, 117]}
+asset_classes:
+  '510300': equity
+  '511010': government_bond
+  '518880': gold
+  '511880': cash
+  '512880': securities
+  '512010': medical
+  '515030': electric_vehicle
+  '512480': semiconductor
+etf_symbols: ['510300', '511010', '518880', '511880']
+sector_etfs: ['512880', '512010', '515030', '512480']
+stock_symbols: ['600519', '000858', '300750']
+calendar_symbol: sh000001
+filings:
+  '600519':
+    url: https://static.cninfo.com.cn/finalpage/2024-04-03/1219506510.PDF
+    publication_date: '2024-04-03'
+    sector: consumer_liquor
+  '000858':
+    url: https://static.cninfo.com.cn/finalpage/2024-04-29/1219873658.PDF
+    publication_date: '2024-04-29'
+    sector: consumer_liquor
+  '300750':
+    url: https://static.cninfo.com.cn/finalpage/2024-03-16/1219313047.PDF
+    publication_date: '2024-03-16'
+    sector: battery_industrial
+action_corrections:
+  - symbol: '511880'
+    replaces_date: '2024-12-30'
+    date: '2024-12-31'
+    pay_date: '2025-01-06'
+    gross_cash_per_share: 1.5521
+    published_at: '2024-12-26T23:59:59+08:00'
+    url: https://static.cninfo.com.cn/finalpage/2024-12-26/1222146837.PDF
+    reason: Original notice separates exchange ex-date from registration day; third-party summary uses wrong date
+  - symbol: '511880'
+    replaces_date: '2023-12-28'
+    date: '2023-12-29'
+    pay_date: '2024-01-04'
+    gross_cash_per_share: 1.783
+    published_at: '2023-12-26T23:59:59+08:00'
+    url: https://www.sse.com.cn/disclosure/fund/announcement/c/new/2023-12-26/511880_20231226_116U.pdf
+    reason: Original notice exchange ex-date; correct the same registration-day error in warmup
+  - symbol: '510300'
+    date: '2024-01-18'
+    pay_date: '2024-01-23'
+    gross_cash_per_share: 0.069
+    published_at: '2024-01-11T23:59:59+08:00'
+    url: https://www.sse.com.cn/disclosure/fund/announcement/c/new/2024-01-11/510300_20240111_QQFV.pdf
+    reason: Original notice verifies publication, ex-date and payment date
+  - symbol: '600519'
+    date: '2023-12-20'
+    pay_date: '2023-12-20'
+    gross_cash_per_share: 19.106
+    published_at: '2023-12-14T23:59:59+08:00'
+    url: https://www.moutaichina.com/eportal/attachDir/mtgf/2023/12/2023122716424647784.pdf
+    reason: Special distribution omitted by annual-only third-party summary
+  - symbol: '300750'
+    date: '2024-04-30'
+    pay_date: '2024-04-30'
+    gross_cash_per_share: 5.028
+    reference_price_adjustment_per_share: 5.0147304
+    published_at: '2024-04-23T23:59:59+08:00'
+    url: https://static.cninfo.com.cn/finalpage/2024-04-23/1219767154.PDF
+    reason: Original implementation notice includes ordinary and special distribution; third-party summary omits part
+cases: [etf_cross_asset_rotation, sector_etf_rotation, sector_breadth_rotation, etf_risk_allocation, etf_volatility_overlay, financial_quality, financial_value, financial_dividend, index_enhancement]
+diagnostics:
+  - {name: etf_risk_allocation_erc, template: etf_risk_allocation, variant: erc, group: cross_asset}
+  - {name: etf_risk_allocation_minimum_variance, template: etf_risk_allocation, variant: minimum_variance, group: cross_asset}
+  - name: index_enhancement_reentry_diagnostic
+    template: index_enhancement
+    group: stocks
+    overrides: {portfolio: {params: {index_turnover_limit: 1.0}}}
+    policy: Post-discovery diagnostic only; expands reentry budget to reconcile prior stops with full investment; not a default or out-of-sample result

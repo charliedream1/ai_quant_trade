@@ -14,8 +14,6 @@
 
 论文收藏、知识入库和模型输出不等于内容经过事实验证。遇到下载失败或模型错误时保留具体错误，避免反复提交同一生成请求。文档处理与引用见[知识库指南](knowledge.md)。
 
-## Standalone broker research skill
+## 独立研报分析助手 {#standalone-broker-research-skill}
 
-Install `egs_skill/broker-research-analyst/requirements.txt` in a separate
-Python 3.11+ environment. The skill pins pypdf 6.21.4 for PDF text extraction
-and Pillow 13.0.0 for image extraction.
+在独立的 Python 3.11 或更高版本环境中安装 `egs_skill/broker-research-analyst/requirements.txt`。助手使用固定版本的 pypdf 6.21.4 提取 PDF 文本，使用 Pillow 13.0.0 提取图片。

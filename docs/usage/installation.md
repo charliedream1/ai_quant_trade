@@ -1,12 +1,25 @@
 # 依赖安装与环境复现
 
-For wheel/sdist installation, editable development and runtime workspace selection, see the [installable Python package guide](python_package.md).
+软件包安装、可编辑开发及工作区选择见 [Python 软件包安装指南](python_package.md)。
 
-Dedicated non-base Conda environments support direct PyCharm startup. Python
-support bounds and missing application dependencies remain mandatory; compatible
-package-version or package-origin differences are warnings. Build-tool versions
-alone never block startup. See [runtime and workspace](runtime_and_workspace.md).
+可在独立的 Conda 环境中通过 PyCharm 直接启动。两种模式均检查 Python 支持范围和应用依赖是否齐备。默认的 `ALL_IN_ONE_RUNTIME_MODE=non-strict` 将版本及来源差异记录为警告，`strict` 要求版本和安装来源符合声明。构建工具的版本差异只影响诊断提示。 [运行环境与工作台](runtime_and_workspace.md)
 
+## 新检出的快速配置 {#fresh-clone-bootstrap}
+
+第一次检出项目时，可运行初始化脚本。若有 E 盘，脚本会将虚拟环境、包缓存、临时文件及可选的 `.tools` 工具放在 E 盘，并生成激活脚本。凭据由使用者另行配置。
+
+```powershell
+py -3.11 scripts/setup_project.py --manager uv --profile base --install-zvec
+# Run the activation command printed by the setup script.
+```
+
+PowerShell 可使用 `scripts/setup_project.ps1`，Linux 可运行 `bash scripts/setup_project.sh`。将 `--manager uv` 换成 `--manager pip` 可用 pip 安装相同的固定版本。可选配置包括 `base`、`models`、`llm`、`channels`、`observability`、`docs` 和 `development`。各配置定义在 `scripts/setup_project.py`。生成的 `runtime.env` 记录所用路径。
+
+手动安装时，先在 E 盘创建虚拟环境，再运行 `python -m pip install -r requirements.txt`。也可运行 `uv pip install --python <E-drive-environment-python> -r requirements.txt` 或使用初始化脚本。使用 LiteLLM 时可安装 `requirements-llm.txt` 或选择 `llm` 配置。直接依赖使用 `==` 固定版本，由解释器标记为 Python 3.10 至 3.14 选择已验证的版本。
+
+使用消息网关时安装 `egs/requirements/channels.txt`。Python 3.10.1 至 3.14 的已验证依赖也可从 `egs/requirements/channels.lock.txt` 安装。完成安装后，可按需要配置账号并启用网关。
+
+Python 最低支持 3.10.1，建议使用对应版本的最新补丁。独立的 Qlib 与图片工作进程需要 Python 3.11 或更高版本。解释器、条件依赖、E 盘配置及智能体追踪见下列指南。 [Python 版本兼容](python_compatibility.md) · [Langfuse 监控](langfuse_monitoring.md)
 
 Codex、Qoder、TRAE以及WorkBuddy/CodeBuddy的独立安装、登录、E盘路径和项目接入区别，见[AI CLI安装与接入](cli_installation.md)。这些工具不属于Python requirements，也不要求全部安装。
 
@@ -29,9 +42,9 @@ Codex、Qoder、TRAE以及WorkBuddy/CodeBuddy的独立安装、登录、E盘路�
 
 Qlib使用Pandas3.1，Web使用Pandas2.3.3，分别安装；不要把两套清单直接混装。模型在拟合时加载，基础启动不强制安装Torch。CPU Torch来自PyTorch官方索引，导出锁文件包含索引和包哈希。
 
-## Windows：复现本轮完整开发环境
+## 在 Windows 安装完整开发环境
 
-在项目根目录执行。先确认所选Python至少3.11；已有Conda时，可先激活合适环境再创建项目虚拟环境。不要使用system-site-packages，也不要修改Conda中的包源码。
+在项目根目录执行。先确认所选Python符合上述兼容范围；已有Conda时，可先激活合适环境再创建项目虚拟环境。不要使用system-site-packages，也不要修改Conda中的包源码。
 
 ```powershell
 python --version
@@ -40,7 +53,7 @@ $env:UV_CACHE_DIR = (Join-Path (Get-Location) '.uvc')
 $env:TEMP = (Join-Path (Get-Location) '.uvc/tmp')
 $env:TMP = $env:TEMP
 New-Item -ItemType Directory -Path $env:TEMP -Force
-uv pip install --python .venv-secure/Scripts/python.exe pip==26.2 setuptools==84.1.0 wheel==0.46.2
+uv pip install --python .venv-secure/Scripts/python.exe pip==25.0.1 setuptools==84.1.0 wheel==0.46.2
 uv pip install --python .venv-secure/Scripts/python.exe --index-strategy unsafe-best-match --require-hashes --no-build-isolation -r egs/requirements/development.lock.txt
 .venv-secure/Scripts/python.exe -B -m pip check
 .venv-secure/Scripts/python.exe -B egs/entrypoints/check_runtime.py --role models
@@ -61,7 +74,7 @@ python3 -m venv .venv-secure --without-pip
 export UV_CACHE_DIR="$PWD/.uvc"
 export TMPDIR="$PWD/.uvc/tmp"
 mkdir -p "$TMPDIR"
-uv pip install --python .venv-secure/bin/python pip==26.2 setuptools==84.1.0 wheel==0.46.2
+uv pip install --python .venv-secure/bin/python pip==25.0.1 setuptools==84.1.0 wheel==0.46.2
 uv pip install --python .venv-secure/bin/python --index-strategy unsafe-best-match --require-hashes --no-build-isolation -r egs/requirements/development.lock.txt
 .venv-secure/bin/python -B -m pip check
 .venv-secure/bin/python -B egs/entrypoints/check_runtime.py --role models
@@ -76,7 +89,7 @@ Windows示例；Linux将Scripts/python.exe换成bin/python。
 
 ```powershell
 python -m venv .venv-qlib-secure --without-pip
-uv pip install --python .venv-qlib-secure/Scripts/python.exe pip==26.2 setuptools==84.1.0 wheel==0.46.2
+uv pip install --python .venv-qlib-secure/Scripts/python.exe pip==25.0.1 setuptools==84.1.0 wheel==0.46.2
 uv pip install --python .venv-qlib-secure/Scripts/python.exe --require-hashes -r egs/requirements/qlib.lock.txt
 .venv-qlib-secure/Scripts/python.exe -B -m pip check
 .venv-qlib-secure/Scripts/python.exe -B egs/entrypoints/check_runtime.py --role qlib
@@ -90,7 +103,7 @@ uv pip install --python .venv-qlib-secure/Scripts/python.exe --require-hashes -r
 
 ### 独立图片校验环境
 
-图片附件需要项目内`.venv-image-secure`。文本附件不启动该进程；未安装图片环境时明确拒绝图片，不会回退到Web的旧Pillow解码。
+图片附件使用项目内的 `.venv-image-secure` 工作进程进行检查。文本附件可直接处理。图片工作进程的依赖缺失时，上传界面会提示配置错误。
 
 ```powershell
 python -m venv .venv-image-secure --without-pip
@@ -101,17 +114,17 @@ uv pip install --python .venv-image-secure/Scripts/python.exe --require-hashes -
 
 Linux将创建命令中的python换为python3，解释器路径换为`.venv-image-secure/bin/python`。配置在`egs/config/models/image_validation.yaml`：JPEG/PNG/WebP真实格式必须与后缀一致，默认单帧、1600万像素、6400万解码字节，整批校验超时8秒；另受附件8文件/20MiB总量限制。不接受动画。校验程序每批启动一次，显式使用UTF-8。它是依赖及进程隔离，不是操作系统权限沙箱。
 
-不要把images.txt或images.lock.txt装入Gradio环境，也不要强制升级主环境Pillow。两套环境的审计结果分别记录；增加新格式前需要同步白名单、测试和文档。
+用 Python 3.11 或更高版本创建图片工作进程环境，并从 `egs/requirements/images.lock.txt` 安装依赖。Web 和图片工作进程使用各自的锁文件。
 
 ### 启动自动预检
 
-`start.py`、`python -m src.main`及`aiquant system serve`会在打印可用地址前校验环境。默认`strict`，检查失败不启动监听；帮助及远程CLI查询不执行本地服务预检。规则在`egs/config/operations/runtime_environments.yaml`，默认只检查Web角色，不因没有可选Torch而阻断规则策略。
+`start.py`、`python -m src.main` 和 `aiquant system serve` 会在服务开始监听前检查运行环境。帮助命令和远程查询可以直接运行。规则位于 `egs/config/operations/runtime_environments.yaml`。Torch 适用于需要模型依赖的角色。
 
-确需排查兼容问题，可在`.env`显式设置`ALL_IN_ONE_RUNTIME_MODE=warn`，启动仍会列出所有偏差；这不表示安全验收通过。`ALL_IN_ONE_RUNTIME_ROLE=web|models`选择启动角色，日常保持`strict`。预检不安装包、不修改Conda、不自动切换解释器；它也不会每次回调都运行漏洞扫描。
+使用 `ALL_IN_ONE_RUNTIME_MODE=strict` 可严格核对版本和安装来源。通过 Conda 或 PyCharm 调试可使用默认的 `non-strict`，版本与来源差异记录为警告，旧别名 `warn` 仍可使用。缺少必需包、Python 版本不受支持或环境隔离无效时，两种模式均会阻止启动。使用 `ALL_IN_ONE_RUNTIME_ROLE=web|models` 选择启动角色。预检只读取当前环境信息。
 
 ### 审计结论的范围
 
-最近一次业务环境审计（2026-10-31）为Pillow12.3.0的39条与pypdf6.21.2的7条，共46条；数量随公告数据库变化，不把历史37条当作当前结果。Gradio的Pillow约束及pypdf候选升级验证见[访问与依赖边界](access_and_execution.md)。Qlib环境当次未匹配已知漏洞，也不代表后续永远为0。
+Web 环境使用 Gradio 6.32.0。Python 3.11 至 3.14 使用包含上游图像解码安全修复的 Pillow 13.0.0。Python 3.10 使用 Pillow 12.3.0，仍受已发布安全公告影响。生产环境或处理不可信图片时，请使用 Python 3.11 或更高版本。 [访问控制与依赖说明](access_and_execution.md)
 
 每次调整版本后都应运行pip check、pip-audit和对应功能回归；修改直接依赖时同时更新pyproject、requirements和锁文件。仅修改文本清单不会改变服务实际加载的版本，可用check_runtime检查解释器、版本、来源和基础包继承。
 

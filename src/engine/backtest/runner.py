@@ -17,6 +17,7 @@ from src.data import DataSourceManager, current_market, normalize_market
 from src.data.hong_kong import hk_symbol
 from src.data.manager import REQUEST_MARKET
 from src.engine.execution.config import resolve_costs
+from src.notifications.events import backtest_finished
 from src.strategy import StrategyLoader, StrategyStore
 from src.strategy.parameters import StrategyParameters
 
@@ -188,6 +189,7 @@ class BacktestRunner:
         finally:
             if lease:
                 lease.close()
+            backtest_finished(self.repo, task_id)
 
     def _execute_task(
         self, task_id: int, *, run_payload: dict[str, Any] | None = None, checkpoint=None, data=None

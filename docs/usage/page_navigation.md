@@ -1,56 +1,19 @@
-# Cancelling work when changing pages
+# 页面切换与任务取消
 
-Change the sidebar destination or an in-page module tab to leave a slow page.
-The destination appears immediately. Loading, searches, temporary previews and
-page-created relationship graph runs on the previous page are cancelled. Hidden
-pages stop issuing timer requests. Returning to a cached page retains its form
-inputs and completed display; refresh or repeat the action to start new work.
-A cancellation notice can appear when an outstanding load was abandoned.
-The lightweight Gradio session heartbeat remains available to retain cached
-session state; it does not continue the abandoned source reads.
+点击侧栏或切换模块页签时，目标页面先显示。上一页的加载、搜索、临时预览和由页面发起的关系图谱任务会停止。隐藏页暂停定时请求，保留用于恢复界面的 Gradio 会话心跳。返回缓存页面时可继续使用已有输入和已完成的内容。刷新或重新操作可启动新的读取。
 
-This applies to initial dashboard loads, quotes/news, company and financial
-analysis, knowledge Q&A, document previews and both rule/CLI relationship modes.
-Knowledge attachments already imported before cancellation and completed saved
-reports remain stored. Cancellation does not undo completed writes or consumed
-model requests.
+此规则适用于看板首次加载、行情、新闻、个股、财务、知识问答、文档预览、规则和 AI 关系图谱。已经入库的附件、保存的报告及完成的写入继续保留。已发送的模型请求按提供方规则计费。
 
-Windows and browser tabs have separate lifetimes. If another window still needs
-the same shared query or graph, leaving one window only detaches that window.
-The backend terminates the producer after its last consumer leaves. Closing or
-reloading the browser also cancels its transient work. If a close signal is lost,
-the inactive lifetime expires after the configured heartbeat grace period.
-Side-panel document readers keep a separate preview lifetime. Leaving their
-parent view stops pending Office conversion and preview polling; unsaved Markdown
-stays in the cached reader. Return to that view to recover the draft. Use the
-reader's **Reload** control to restart an abandoned conversion.
+每个浏览器窗口及标签页都具有自己的生命周期。若另一窗口仍在使用同一个查询或图谱，切页只取消当前窗口的等待。最后一个使用方离开后，后端才终止处理。关页或刷新也会发出取消信号。关闭信号丢失时，闲置会话在心跳宽限后到期。
 
-Submitted independent backtests/research campaigns, schedules, paper trading and
-live services keep their own lifecycle. Leaving a result viewer stops viewing
-updates; use that job's explicit stop control to cancel the producer. Closing the
-browser does not shut down the application server.
+侧边文档阅读器单独跟踪预览。离开所属页面时，会停止排队中的 Office 转换和预览轮询。未保存的 Markdown 草稿可在返回页面后继续编辑。用阅读器的「重新加载」可以重新发起转换。
 
-## Configuration and diagnosis
+已提交的独立回测、研究、定时任务、模拟交易和实盘服务按各自的生命周期运行。在对应任务页面使用停止按钮可终止任务。
 
-`egs/config/ui/page_work.yaml` defines the worker count, read deadline, heartbeat,
-document capacity and explicit transient callback/source policies. The default
-pool allows four processes, warms one lightweight worker and grows on demand.
-Homepage callbacks run independently. Raw news/account observations share a
-JSON cache and file lock, rather than serializing the entire homepage in one
-process. Cache scope includes runtime, database, market, data mode and local day;
-explicit refresh fetches again while overlapping refreshes coalesce. Idle
-workers are reused, and a worker stopped during a read is replaced when needed.
-No new Python dependency or special Conda environment is required.
+## 配置与诊断 {#configuration-and-diagnosis}
 
-Explicit action cancellation is recorded once at INFO; polling stays DEBUG. Detailed
-diagnostics remain private; see [runtime diagnostics](runtime_market_research.md).
-Unexpected worker failures retain their original error type and redacted details
-in the private backend log; the browser receives the public error message.
-Completed reads preserve table styling and charts across the worker boundary.
-Model RPM admission records remain counted after cancellation, while concurrency
-slots owned by a terminated worker are released.
+`egs/config/ui/page_work.yaml` 配置工作进程数量、读取超时、心跳、文档容量和可取消的回调。默认最多四个进程，先预热一个轻量进程，再按需扩充。首页账户和新闻原始观测共享按运行时、数据库、市场、数据模式和日期划分的 JSON 缓存。手动刷新会重新读取，同时发生的重复刷新会合并。读取被终止后，新操作可调度替代进程。
 
-For remote access, keep the existing authentication, host and TLS settings.
-Lifetime control requires the same origin and an unpredictable per-document
-capability. Never publish runtime files or private test evidence. See
-[runtime principles](../principles/runtime_navigation.md#page-owned-work).
+显式取消记录在 INFO，轮询日志留在 DEBUG。工作进程失败时，后端日志保留脱敏后的错误类型与详情，浏览器显示可公开的错误说明。已完成的表格和图表保留各自的样式。模型限流仍统计已接收的请求，工作进程结束后释放并发槽位。 [运行诊断与市场研究](runtime_market_research.md)
+
+远程访问需沿用认证、主机和 TLS 配置。生命周期控制依赖同源和文档专属的随机标识。运行文件与验收证据应留在本地。 [运行与导航原理](../principles/runtime_navigation.md#page-owned-work)

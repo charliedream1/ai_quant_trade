@@ -1,54 +1,15 @@
-# Ask about the active page
+# 悬浮助手页面上下文
 
-The floating assistant has a default-enabled **Use current page context** control.
-It applies to model/API conversation, CLI conversation and knowledge Q&A. Click
-**Preview current page context** to inspect the scope and bounded evidence before
-sending. Previewing does not call a model or reload market sources.
+悬浮助手默认开启「使用当前页面上下文」，适用于模型问答、命令行对话和知识库问答。点击「预览当前页面上下文」可检查页面范围与证据。预览只读取已有结果。
 
-Load the page's normal rule data first, then ask a concrete question such as
-"What does this ratio mean?" or "Which assumptions explain this result?" The
-assistant receives the active module/view, market, available selected inputs and
-server-completed observations. These may include indicator tables, compact chart
-series, reporting periods and saved task IDs. It does not scrape the whole screen.
+先加载页面上的行情、财务或回测数据，再提出明确的问题，例如解释某个比率或回撤。助手可以获取当前页面、市场、已选输入和服务端完成的观测。观测可包括指标表、精简后的时间序列、报告期及已保存的任务编号。
 
-The scope line identifies the page and source-group count. Page observations use
-`P1`, `P2`, etc.; knowledge-document citations keep their independent numeric IDs
-and original previews. A page number is not a quoted document passage. Knowledge
-retrieval retains its existing library/document/session access restrictions.
+范围行会显示观测组数量。页面证据用 `P1`、`P2` 等编号。知识库引用沿用自身编号及原文预览，知识库、文档与会话权限继续适用。
 
-If nothing has been loaded, the assistant gets page identity and a missing-data
-state. If current inputs no longer match the loaded result, old observations are
-excluded; refresh the rule view before asking about the new selection. Data can
-also be unavailable after navigation because page snapshots are isolated by
-window/revision. Unsupported configuration/login views provide safe page identity
-only, without credentials or form values.
+页面尚未加载数据时，助手收到页面名称与缺数据状态。输入变化后，应先刷新对应数据。不同浏览器窗口和导航版本各有自己的快照，配置和登录页仅提供页面名称。超出预算的表格和文本会被压缩或省略，观测仍会注明来源时间和模拟标记。
 
-Large sources are compacted or omitted within configured row/text/total budgets,
-and the context reports this limitation. The original rule view remains the
-complete source. Preview values are not silently treated as full-market coverage,
-real-time prices or independently verified calculations. Source timestamps and
-mock markings remain inspectable.
+关闭功能后，发送提问、历史消息和附件。开启时，用户消息原文照常显示，模型对话记录经过脱敏的范围标识及内容摘要校验值。切换页面或数据范围会开启相应范围的新对话，先前记录可在历史中查阅。
 
-Turning the control off sends the ordinary question/history/attachments without
-page evidence. The visible user message remains unchanged when context is on;
-redacted scope identity and a digest are stored with model-chat turns. Changing
-the page/data scope starts a fresh floating conversation to prevent prior page
-facts being reused as current evidence. Older stored sessions remain in history.
-Knowledge Q&A uses a scope-specific floating session for the same reason.
+上下文在预览或发送时生成。切换页面会使旧页面的后续观测和答复失效。模型调用继续使用已有权限、限流和取消机制。配置位于 `egs/config/ui/assistant_context.yaml`，页面字段与数据映射见 `egs/config/ui/page_analysis.yaml`。
 
-The context is assembled when previewing or sending, with no hidden polling.
-Navigation invalidates old source/answer updates through existing page lifetimes.
-Generation retains the existing model guards, backend permissions, RPM and stop
-behavior; this feature does not grant trading, filesystem or publishing rights.
-
-Policy, prompts and English copy live in `egs/config/ui/assistant_context.yaml`.
-The page input/method mapping reuses `egs/config/ui/page_analysis.yaml`. Context
-sources are server-owned completed results, not browser-provided arbitrary facts.
-Only currently supported mappings receive data; unavailable fields are not guessed.
-
-Acceptance inspects API and CLI prompts using declared controlled responses,
-tests context off, stale inputs, window/revision isolation, budget/privacy guards,
-knowledge citation separation and both installed Gradio versions. This establishes
-context delivery and UI behavior, not external model answer quality or live data
-completeness. See [page Skill analysis](page_skill_analysis.md) for the separate
-one-click report workflow.
+回归检查覆盖 API 和命令行工具收到的页面证据、开关、旧输入、窗口隔离、隐私及文档引用。 [页面分析与报告](page_skill_analysis.md)

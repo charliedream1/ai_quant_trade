@@ -23,9 +23,13 @@
 - 关系类型筛选要先服务可读性，再服务完整性。
 - 图谱摘要需要说明节点数、边数、主导关系和筛选条件。
 
-## 后续演进
+## Optional model research and future extensions
 
-当前已提供显式关系、收益相关和证据展示。最小生成树、实体语义模型、行业政策影响推断及动态多关系模型仍属后续扩展，未将简单共现称为因果关系。
+The rule graph remains the default. An explicit
+[CLI + Skill mode](model_stock_relationships.md) now extracts and reviews business
+claims from original documents. Minimum spanning trees, causal policy-impact
+models and dynamic relationship models remain future extensions; co-occurrence
+is not treated as causation.
 
 ## 当前实现与证据
 

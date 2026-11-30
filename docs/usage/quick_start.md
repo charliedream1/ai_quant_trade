@@ -1,26 +1,38 @@
 # 快速上手
 
+Python 3.10–3.14 compatibility, conditional dependency pins and E-drive environment configuration are documented in [Python compatibility](python_compatibility.md). Use a current patch release (minimum 3.10.1); separate Qlib/image workers require 3.11 or later. [Langfuse monitoring](langfuse_monitoring.md) covers optional agent/model tracing.
+
 以下命令均在当前仓库根目录执行。先让网页、CLI使用同一个Python环境和后端地址，再检查具体功能；迁移后的文档构建与目录说明见[新仓库入口](../platform/migration.md)。
 
 ## 启动前检查
 
 | 检查项 | 说明 |
 |--------|------|
-| Python 环境 | Python3.11+；当前完整回归在不继承Conda包的项目.venv-secure执行，先运行环境预检 |
+| Python 环境 | Python 3.10–3.14；当前完整回归在不继承Conda包的项目.venv-secure执行，先运行环境预检 |
 | 依赖安装 | 使用固定直接依赖与哈希锁文件，完整步骤见[依赖安装](installation.md)；Qlib使用单独环境 |
-| 配置文件 | 默认读取 `egs/config.yaml`，没有该文件时使用内置默认值 |
-| 环境变量 | 模型密钥建议放入 `.env` 或 `.llm_env`，也可以在系统配置页导入 |
+| 配置文件 | 默认读取 `egs/config/platform/config.yaml`，没有该文件时使用内置默认值 |
+| 环境变量 | 模型密钥建议放入 `.env` 或 `.env`，也可以在系统配置页导入 |
 | 数据模式 | 默认是真实行情模式；本地回归可显式设置为 mock |
 | 端口占用 | `start.py` 启动前会检查端口，占用时不会继续打印误导地址 |
 
 ## 启动与连接
+
+Startup uses **non-strict mode by default**. With dependencies installed, select
+your dedicated Conda interpreter in PyCharm and run `start.py` directly.
+No mode setting is required. Version and package-origin differences are warnings;
+missing packages, unsupported Python and invalid isolation still block startup.
+
+To make the choice explicit, set `ALL_IN_ONE_RUNTIME_MODE=non-strict` in local
+`.env` or the PyCharm Run Configuration. Set it to `strict` only when exact tested
+versions and package origins must be enforced. An existing process or `.env`
+setting overrides the default. See [runtime modes](runtime_and_workspace.md).
 
 1. 按已选环境安装 `requirements.txt` 中的固定依赖。模型策略还需要 `requirements-models.txt`；普通规则策略不依赖该可选文件。
 2. 项目 `.env` 设置所需环境变量。首次只验证流程时可填写 `ALL_IN_ONE_DATA_MODE=mock`；使用真实行情时填写 `real` 并核对数据源可达性。模型密钥也保存在环境文件，不写入策略参数。
 3. 启动前台服务：
 
 ```text
-.venv-secure/Scripts/python.exe -B egs/check_runtime.py --role models
+.venv-secure/Scripts/python.exe -B egs/entrypoints/check_runtime.py --role models
 .venv-secure/Scripts/python.exe -B start.py --host 127.0.0.1 --port 8000
 ```
 
@@ -31,7 +43,7 @@
 图 1：左侧按业务切换，顶部可收起导航、切换市场和主题；截图中账户与行情均为隔离模拟数据。
 
 ```text
-python egs/cli.py --base-url http://127.0.0.1:8000 system capabilities --format json
+python egs/entrypoints/cli.py --base-url http://127.0.0.1:8000 system capabilities --format json
 ```
 
 检查 data_mode、data_source 和 is_mock。`mock-local` 表示模拟行情，不能作为真实策略表现；`system capabilities` 只说明接入边界，真实可执行性仍以具体调用结果为准。启动命令在 PowerShell 和 Linux shell 中相同；如 python 命令指向其他环境，改用该环境 Python 的实际路径。

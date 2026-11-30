@@ -1,0 +1,47 @@
+# File format: YAML 1.2; encoding: UTF-8
+sender: fixture-sender
+other_sender: fixture-other-sender
+conversation: fixture-conversation
+bot: fixture-bot
+question: Explain momentum and its limitations.
+library: fixture-library
+answer: Controlled research answer; this is not a live account result.
+secret: fixture-private-value-never-for-production
+auth_response: {code: 0, tenant_access_token: fixture-tenant-token, expire: 7200}
+bot_response: {code: 0, bot: {open_id: fixture-bot}}
+send_response: {code: 0, ret: 0, errcode: 0}
+qr_response: {qrcode: fixture-qr-session, qrcode_img_content: 'https://example.com/fixture-qr'}
+qr_confirmed: {status: confirmed, bot_token: fixture-bot-token, ilink_bot_id: fixture-bot}
+local_path: 'D:\fixture-private\research.txt'
+job:
+  name: Fixture health check
+  cron: '0 16 * * 1-5'
+  job_type: system_health_check
+  enabled: false
+  target: {}
+weixin:
+  message_id: fixture-inbound
+  message_type: 1
+  from_user_id: fixture-sender
+  context_token: fixture-context-only
+  item_list: [{type: 1, text_item: {text: /status}}]
+feishu:
+  event:
+    sender: {sender_type: user, sender_id: {open_id: fixture-sender}}
+    message:
+      message_id: fixture-inbound
+      chat_id: fixture-conversation
+      chat_type: group
+      message_type: text
+      content: '{"text":"@_user_1 /status"}'
+      mentions: [{key: '@_user_1', id: {open_id: fixture-bot}}]
+wecom:
+  cmd: aibot_msg_callback
+  headers: {req_id: fixture-frame}
+  body:
+    msgid: fixture-inbound
+    msgtype: text
+    from: {userid: fixture-sender}
+    chattype: single
+    chatid: fixture-conversation
+    text: {content: /status}

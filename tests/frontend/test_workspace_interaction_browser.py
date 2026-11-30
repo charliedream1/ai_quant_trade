@@ -55,6 +55,10 @@ def test_news_geography_and_topic_clicks(cli_command, tmp_path):
             )
             expect(frame.get_by_text(fixtures[0]["title"], exact=True)).to_have_count(0)
             expect(frame.get_by_text(fixtures[4]["title"], exact=True)).to_have_count(0)
+            expect(frame.locator("#market-news-results")).to_contain_text("Declared browser fixture")
+            expect(frame.locator("#market-news-results").get_by_role("link", name="查看原文").first).to_have_attribute(
+                "href", rows[1]["url"]
+            )
             frame.locator('#market-news-results [data-row="0"][data-col="0"]').click()
             article = frame.locator("#market-news-detail")
             expect(article).to_contain_text(fixtures[1]["title"], timeout=20000)

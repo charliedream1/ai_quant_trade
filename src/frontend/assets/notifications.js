@@ -39,7 +39,11 @@
     document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!box.hidden)close.click();});
     style.onchange=()=>{localStorage.setItem('aiquant-assistant-style',style.value);document.querySelectorAll('iframe.workspace-frame').forEach(frame=>frame.contentWindow.postMessage({type:'aiquant:assistant-style',style:style.value},location.origin));};
     let client=localStorage.getItem('aiquant-notification-client');
-    if(!client){client=crypto.randomUUID();localStorage.setItem('aiquant-notification-client',client);}
+    if(!client){
+      client=Array.from(crypto.getRandomValues(new Uint8Array(16)), byte =>
+        byte.toString(16).padStart(2, "0")).join("");
+      localStorage.setItem('aiquant-notification-client',client);
+    }
     const cursorKey='aiquant-notification-cursor:'+client;
     let cursor=Number(localStorage.getItem(cursorKey)||0),initial=!localStorage.getItem(cursorKey),busy=false,again=false,timer,older=0,items=[];
     const seen=new Set(),visible=new Map();

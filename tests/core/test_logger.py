@@ -1,10 +1,10 @@
 import sys
 from pathlib import Path
 
+import gradio as gr
 import pytest
 from loguru import logger
 
-import gradio as gr
 import src.core.logger as logger_module
 from src.core.exceptions import BusinessError
 from src.frontend.app import _callback_location, _safe
@@ -37,7 +37,25 @@ def test_log_format_is_plain_loguru_text():
     assert "{extra[module]}" in logger_module.LOG_FORMAT
     assert "{name}:{function}:{line}" in logger_module.LOG_FORMAT
     assert "<level>" in logger_module.CONSOLE_LOG_FORMAT
-    assert "<cyan>" in logger_module.CONSOLE_LOG_FORMAT
+    assert "{name}:{function}:{line}" not in logger_module.CONSOLE_LOG_FORMAT
+
+
+def test_debug_file_keeps_normal_console_concise(tmp_path, monkeypatch):
+    logger.remove()
+    logger_module._CONFIGURED = False
+    monkeypatch.setenv("ALL_IN_ONE_LOG_FILE_LEVEL", "DEBUG")
+    try:
+        logger_module.setup_logging(tmp_path, "INFO")
+        logger_module.get_logger("frontend.callback").debug("private detailed callback acceptance")
+        logger.complete()
+        assert "private detailed callback acceptance" in next(tmp_path.glob("app_*.log")).read_text(encoding="utf-8")
+        assert not logger_module._CONSOLE_VERBOSE
+        assert not logger_module._should_emit_console(
+            {"extra": {"module": "frontend.callback"}, "level": logger.level("DEBUG")}
+        )
+    finally:
+        logger.remove()
+        logger_module._CONFIGURED = False
 
 
 def test_log_messages_and_tracebacks_redact_credentials(monkeypatch):
@@ -90,7 +108,8 @@ def test_third_party_console_records_are_filtered():
     assert not logger_module._should_emit(
         {"extra": {"module": "urllib3.connectionpool"}, "level": logger.level("WARNING")}
     )
-    assert logger_module._should_emit({"extra": {"module": "startup"}, "level": logger.level("INFO")})
+    assert not logger_module._should_emit({"extra": {"module": "startup"}, "level": logger.level("INFO")})
+    assert logger_module._should_emit({"extra": {"module": "service.lifecycle"}, "level": logger.level("INFO")})
 
 
 def test_business_sources_do_not_use_print_calls():

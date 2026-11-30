@@ -1,5 +1,14 @@
 # Gradio 图形化策略工坊设计
 
+2026-11-21. The workshop opens with the default graph and a compact
+toolbar. The component palette and node inspector appear on demand.
+Layout, file actions and fullscreen share a menu. Gradio accordions group
+execution, history, results, publishing and advanced editing around the
+same graph document. Gradio 6.16 observes server patches through its
+HTML component lifecycle. Gradio 6.3 receives the same patches through
+its custom component property updates. The browser forwards both to the
+existing document revision checks.
+
 2026-10-25费用控件补充：图形画布外的全宽执行区提供统一成本方案、覆盖与预览；费用实验分别冻结，原图形版本ID保持不变。动态图形渲染中的输入明确可编辑，提交一次读取当前表单。见[19号设计](backtest_execution_costs_design.md)。
 
 2026-10-24追加：画布组件目录增加“因子研究”，面板型依赖在前后端校验，合成后才能进入融合、Agent和组合。参数面板提供研究摘要、实际日期、IC/ICIR及权重条，保留原始证据；继续使用Gradio，不引入Panda代码。计算契约见16号设计。

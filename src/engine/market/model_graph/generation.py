@@ -104,17 +104,18 @@ class GraphGeneration:
 
 def workbuddy_paths():
     """Resolve the configured desktop profile without exposing its paths to callers."""
+    from src.agent.workbuddy_catalog import product_catalog_path
+
     cfg = config()["workbuddy"]
-    paths = tuple(
-        Path(resolve_env_value(cfg[key])) for key in ("installation_env", "authentication_env", "product_env")
-    )
-    installation, authentication, product = paths
+    paths = tuple(Path(resolve_env_value(cfg[key])) for key in ("installation_env", "authentication_env"))
+    installation, authentication = paths
+    product = product_catalog_path()
     if (
         not all(path.is_absolute() for path in paths)
         or not (installation / "WorkBuddy.exe").is_file()
         or not (installation / "resources/app.asar").is_file()
         or not authentication.is_file()
-        or not product.is_file()
+        or product is None
     ):
         raise ValueError(cfg["messages"]["configuration"])
     return installation, authentication, product

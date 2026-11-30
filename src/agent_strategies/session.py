@@ -9,6 +9,8 @@ from json_repair import loads as repair_json
 from src.agent.llm_client import LLMClient
 from src.agent.providers import ProviderClient
 from src.agent.providers.contracts import merge_selection
+from src.observability.instrumentation import traced
+from src.observability.tools import read_item
 
 from .evidence import market_view
 from .store import LOCK
@@ -30,6 +32,7 @@ class Session:
         self.store.event(self.run["id"], kind, payload)
         self.emit(kind, payload.get("role", kind), {**payload, "agent_strategy_run": self.run["id"]})
 
+    @traced("agent.strategy_role", "agent")
     def role(self, role: str, evidence: dict, contract: str) -> dict:
         cfg, request = self.run["config"], self.run["request"]
         request = merge_selection(request, cfg["policy"]["role_models"].get(role, {}))
@@ -135,7 +138,9 @@ class Session:
                             for row in evidence[evidence_id]
                             if isinstance(row, dict) and isinstance(row.get("id"), str)
                         )
-                    observations.append({"id": evidence_id, "content": evidence[evidence_id]})
+                    observations.append(
+                        {"id": evidence_id, "content": read_item("read_evidence", evidence, evidence_id)}
+                    )
                     self.event("tool", {"role": role, "id": evidence_id, "content": evidence[evidence_id]})
                 prompt = prompts["observation"].replace("{observations}", json.dumps(observations, ensure_ascii=False))
                 continue

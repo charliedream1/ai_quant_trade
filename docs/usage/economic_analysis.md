@@ -21,6 +21,12 @@ Eastmoney and MOFCOM are identified as the actual upstream sources. Publication 
 
 Enter an A-share code or a recognized company name. Leave the report-period field blank for the latest available period, or enter a calendar-quarter endpoint such as `2025-12-31`. Optional peers are comma-separated and limited to five. Click **读取数据**.
 
+The configured default is `600519`; blank input is rejected before a source call.
+The financial section tabs expose income, balance-sheet and cash-flow summaries,
+ratios and period history from one snapshot. See the
+[runtime and market guide](runtime_market_research.md) for ranking, calendar and
+background rule-graph controls.
+
 The table combines income, balance-sheet and cash-flow summaries with reported financial indicators. Raw amounts use CNY. Reported gross margin and weighted ROE use percentages and retain their provider definitions. Values that cannot be calculated stay missing.
 
 Selecting a report period also limits the displayed history and report evidence to that endpoint. Security aliases do not create duplicate peer samples. If a controlled integration supplies simulated source data, the snapshot and report retain the simulation marker; a simulated peer also marks the combined comparison as simulated.

@@ -28,6 +28,7 @@ from src.api.routes import (
     ai_workspace,
     alpha_mining,
     backtests,
+    channels,
     cli_sessions,
     economics,
     etfs,
@@ -66,6 +67,7 @@ from src.api.routes import (
 from src.api.schemas.common import ok
 from src.api.security import AccessControl, access_options
 from src.api.ws_hub import ws_hub
+from src.channels.runtime import start_gateway, stop_gateway
 from src.core.asyncio_diagnostics import install_client_close_diagnostics
 from src.core.config import get_settings
 from src.core.database import Database
@@ -284,6 +286,7 @@ def create_app() -> FastAPI:
         scheduler_runtime.start()
         paper_risk_monitor = PaperRiskMonitor()
         paper_risk_monitor.start()
+        start_gateway()
         log.info(
             "Service starting | listen={}:{} data_mode={} ({}, source={}) | "
             "scheduler={} jobs={} log_level={} startup_ms={:.0f}",
@@ -315,6 +318,7 @@ def create_app() -> FastAPI:
         finally:
             page_work.shutdown()
             page_reads.shutdown()
+            stop_gateway()
             paper_risk_monitor.stop()
             shutdown_started = time.perf_counter()
             log.info(
@@ -475,6 +479,7 @@ def create_app() -> FastAPI:
         ai_workspace.router,
         system.router,
         notifications.router,
+        channels.router,
         news.router,
         market.router,
         watchlist.router,

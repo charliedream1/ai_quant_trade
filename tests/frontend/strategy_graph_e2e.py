@@ -31,13 +31,14 @@ def file_roundtrip(a):
     a.preset("规则趋势基础")
     a.edit_number("trend", "短窗口", "8")
     with a.page.expect_download() as pending:
-        a.button("导出方案").click()
+        a.more_button("导出方案").click()
     downloaded = a.output / "browser-export.json"
     pending.value.save_as(downloaded)
     exported = json.loads(downloaded.read_text(encoding="utf-8"))
     assert exported["document"]["nodes"][1]["params"]["short"] == 8
     a.preset("ETF多资产配置")
     with a.page.expect_file_chooser() as pending_file:
+        a.show_more()
         a.frame.locator(".graph-import").click()
     pending_file.value.set_files(downloaded)
     expect(a.frame.locator(".graph-breadcrumb")).to_contain_text("规则趋势基础")
@@ -49,15 +50,15 @@ def file_roundtrip(a):
 def edit_and_wire(a):
     a.preset("规则趋势基础")
     before = a.compiled_digest()
-    a.button("全屏画布").click()
+    a.more_button("全屏画布").click()
     a.node("trend").click()
     a.button("rules ↗").click()
     a.button("trend ↖").click()
     a.edit_number("trend", "短窗口", "7")
-    expect(a.button("撤销")).to_be_enabled()
-    a.button("撤销").click()
+    expect(a.more_button("撤销")).to_be_enabled()
+    a.more_button("撤销").click()
     expect(a.frame.get_by_role("spinbutton", name="短窗口", exact=True)).to_have_value("5")
-    a.button("重做").click()
+    a.more_button("重做").click()
     expect(a.frame.get_by_role("spinbutton", name="短窗口", exact=True)).to_have_value("7")
     edge = a.frame.locator('.svelte-flow__edge[data-id="eligibility>trend"] .svelte-flow__edge-path')
     edge.click(force=True)
@@ -81,6 +82,7 @@ def guard_and_risk(a):
     original = a.compiled_digest()
     before = len(a.api("/strategy-pipeline-runs"))
     a.edit_number("trend", "短窗口", "9")
+    a.show_panel("run")
     a.button("执行当前方案").click()
     expect(a.frame.get_by_text(re.compile("图形修改尚未应用到策略草稿"))).to_be_visible(timeout=15_000)
     assert len(a.api("/strategy-pipeline-runs")) == before
@@ -112,7 +114,7 @@ def nested_ui(a):
     expect(a.frame.locator(".graph-breadcrumb button")).to_have_count(1)
     a.page.evaluate("history.forward()")
     expect(a.frame.locator(".graph-breadcrumb button")).to_have_count(2)
-    a.button("全屏画布").click()
+    a.more_button("全屏画布").click()
     a.node("trend").click()
     return {"child": "main/trend", "short": 7, "browser_back_forward": True}
 
@@ -130,7 +132,7 @@ def publish_backtest(a):
     row = a.run_ui()
     assert row["result"]["metrics"]["trade_count"] > 0
     a.save("ui-cli-consistency.json", a.cli_replay(row))
-    a.button("全屏画布").click()
+    a.more_button("全屏画布").click()
     a.node("trend").click()
     expect(a.frame.locator(".node-evidence pre")).to_contain_text("as_of")
     expect(a.frame.locator(".node-status").first).to_have_text("已完成", timeout=10_000)
@@ -138,8 +140,8 @@ def publish_backtest(a):
 
 
 def layout_history(a):
-    if a.button("退出全屏").is_visible():
-        a.button("退出全屏").click()
+    if a.fullscreen():
+        a.more_button("退出全屏").click()
     run_id = a.run_ids[-1]
     row = a.api("/strategy-pipeline-runs/" + run_id)
     plans = a.api("/strategy-pipelines")
@@ -147,19 +149,20 @@ def layout_history(a):
         p for p in plans if any(v["id"] == row["version_id"] for v in a.api(f"/strategy-pipelines/{p['id']}/versions"))
     )
     before = a.api(f"/strategy-pipelines/{plan['id']}/layout")
-    a.button("全屏画布").click()
+    a.more_button("全屏画布").click()
     box = a.node("trend").bounding_box()
     assert box
     a.page.mouse.move(box["x"] + 30, box["y"] + 20)
     a.page.mouse.down()
     a.page.mouse.move(box["x"] + 80, box["y"] + 60, steps=12)
     a.page.mouse.up()
-    a.button("保存布局").click()
+    a.more_button("保存布局").click()
     expect(a.frame.locator(".graph-note")).to_have_text("布局已保存；计算定义未改变")
     after = a.api(f"/strategy-pipelines/{plan['id']}/layout")
     assert after["revision"] == before["revision"] + 1
-    a.button("退出全屏").click()
+    a.more_button("退出全屏").click()
     count = len(a.api("/strategy-pipeline-runs"))
+    a.show_panel("history")
     a.button("刷新历史").click()
     a.frame.get_by_role("listbox", name="历史运行", exact=True).click()
     a.frame.get_by_role("option").filter(has_text="backtest").first.click()
@@ -171,16 +174,16 @@ def layout_history(a):
 
 
 def theme_lifecycle(a):
-    if a.button("退出全屏").is_visible():
-        a.button("退出全屏").click()
+    if a.fullscreen():
+        a.more_button("退出全屏").click()
     a.preset("形态模型级联")
-    a.button("自动布局").click()
+    a.more_button("自动布局").click()
     a.node("tree").click()
     a.page.locator("#app-theme-toggle").click()
     expect(a.page.locator("html")).to_have_attribute("data-theme", "dark")
-    a.button("全屏画布").click()
+    a.more_button("全屏画布").click()
     a.page.screenshot(path=str(a.output / "dark-cascade.jpg"), type="jpeg", quality=90)
-    a.button("退出全屏").click()
+    a.more_button("退出全屏").click()
     a.page.locator("#app-theme-toggle").click()
     a.page.locator("#workspace-sidebar-toggle").click()
     expect(a.page.locator("#quant-workspace-shell")).to_have_class(re.compile("sidebar-collapsed"))
@@ -199,12 +202,12 @@ def theme_lifecycle(a):
 
 def template_layout_isolation(a):
     a.preset("规则趋势基础")
-    a.button("全屏画布").click()
+    a.more_button("全屏画布").click()
     # Capturing a layout is a normal UI action, as are apply, export and navigating a subgraph.
-    a.button("保存布局").click()
+    a.more_button("保存布局").click()
     expect(a.frame.locator(".graph-note")).to_have_text("布局已保存；计算定义未改变")
     a.preset("形态模型级联")
-    a.button("全屏画布").click()
+    a.more_button("全屏画布").click()
     positions = a.nodes().evaluate_all("""es => es.map(e => ({id:e.dataset.id,
         x:e.getBoundingClientRect().x,y:e.getBoundingClientRect().y,
         width:e.getBoundingClientRect().width,height:e.getBoundingClientRect().height}))""")
@@ -222,7 +225,7 @@ def template_layout_isolation(a):
 
 def sample_ui_backtest(a, name):
     a.preset(name)
-    a.button("自动布局").click()
+    a.more_button("自动布局").click()
     row = a.run_ui()
     assert len(row["result"]["curve"]["dates"]) > 20
     return {
@@ -235,7 +238,7 @@ def sample_ui_backtest(a, name):
 
 def cancel_ui(a):
     a.preset("行业轮动增强")
-    a.button("自动布局").click()
+    a.more_button("自动布局").click()
     run_id = a.run_ui(mode="目标组合", end=a.config["current_date"], backend="Codex CLI", wait=False)
     expect(a.textbox("实际过程")).to_have_value(re.compile("Codex.*|model_fit"), timeout=90_000)
     a.button("取消当前运行").click()
@@ -255,7 +258,7 @@ def reload_same_preset(a):
     a.preset("规则趋势基础")
     a.node("trend").click()
     expect(a.frame.get_by_role("spinbutton", name="短窗口", exact=True)).to_have_value("5", timeout=5000)
-    expect(a.button("撤销")).to_be_disabled()
+    expect(a.more_button("撤销")).to_be_disabled()
     expect(a.frame.locator(".graph-note")).to_have_text("查看、拖动、缩放不会执行策略")
     return {"reloaded_original_short": 5}
 
@@ -276,16 +279,17 @@ def paper_same_day(a):
 
 def drag_and_invalid_import(a):
     a.start()
-    a.button("全屏画布").click()
+    a.more_button("全屏画布").click()
+    a.button("添加组件").click()
     a.frame.locator(".graph-palette").get_by_role("button", name="市场状态", exact=True).drag_to(
         a.frame.locator(".graph-canvas"),
         target_position={"x": 400, "y": 150},
     )
     expect(a.node("regime")).to_have_count(1)
-    a.button("撤销").click()
+    a.more_button("撤销").click()
     expect(a.node("regime")).to_have_count(0)
     with a.page.expect_download() as download:
-        a.button("导出方案").click()
+        a.more_button("导出方案").click()
     exported = a.output / "invalid-import-base.json"
     download.value.save_as(exported)
     document = json.loads(exported.read_text(encoding="utf-8"))
@@ -294,6 +298,7 @@ def drag_and_invalid_import(a):
     invalid.write_text(json.dumps(document, ensure_ascii=False), encoding="utf-8")
     before = a.frame.locator(".graph-breadcrumb button").all_text_contents()
     with a.page.expect_file_chooser() as pending:
+        a.show_more()
         a.frame.locator(".graph-import").click()
     pending.value.set_files(invalid)
     expect(a.frame.locator(".graph-breadcrumb")).to_contain_text("仅支持本工坊导出的JSON方案")
@@ -305,6 +310,7 @@ def navigation_performance(a):
     a.start()
     fixture = PROJECT_ROOT / a.config["navigation_fixture"]
     with a.page.expect_file_chooser() as pending:
+        a.show_more()
         a.frame.locator(".graph-import").click()
     pending.value.set_files(fixture)
     expect(a.frame.locator(".graph-breadcrumb")).to_contain_text("导航性能验收")
@@ -335,8 +341,8 @@ def navigation_performance(a):
 
 def fullscreen_fit(a):
     a.start()
-    a.button("全屏画布").click()
-    expect(a.button("退出全屏")).to_be_visible()
+    a.more_button("全屏画布").click()
+    expect(a.frame.locator(".strategy-graph-app:fullscreen")).to_be_visible()
     expect(a.frame.locator(".graph-canvas")).to_have_attribute("data-fit-pending", "false")
 
     def geometry():
@@ -361,6 +367,7 @@ def history_then_template(a):
     observations = []
     for _ in range(5):
         a.start()
+        a.show_panel("history")
         a.button("刷新历史").click()
         a.frame.get_by_role("listbox", name="历史运行", exact=True).click()
         a.frame.get_by_role("option").filter(has_text="backtest").first.click()
@@ -410,7 +417,7 @@ def saved_evidence_focus(a):
     a.textbox("运行ID").fill(run_id)
     a.button("查看当前步骤").click()
     expect(a.frame.locator(".graph-footer")).to_contain_text(run_id)
-    a.button("全屏画布").click()
+    a.more_button("全屏画布").click()
     expect(a.frame.locator(".graph-canvas")).to_have_attribute("data-fit-pending", "false")
     a.node("trend").click()
     a.button("rules ↗").click()

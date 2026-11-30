@@ -56,7 +56,7 @@ class Database:
         self.logger = get_logger("database")
         migrated_secrets = self._migrate_legacy_llm_secrets()
         if migrated_secrets:
-            self.logger.info("Migrated {} legacy LLM secret(s) to .llm_env", migrated_secrets)
+            self.logger.info("Migrated {} legacy LLM secret(s) to .env", migrated_secrets)
         self.logger.info("Database initialized: {}", self.db_path)
         self._initialized = True
 

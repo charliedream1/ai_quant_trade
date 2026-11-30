@@ -15,6 +15,10 @@ Below the canvas, open **Run strategy** to set other execution modes.
 validation and frozen versions. **Advanced editing** contains the
 structured editor and component catalog.
 
+2026-11-04: [Extended strategy recipes](strategy_extensions.md) add cross-asset/sector ETF allocation, dated financial factors, benchmark-relative enhancement and an evidence-import panel. Exact signal definitions, timing, accounting and public sources are retained in [Strategy methods](../principles/strategy_methods.md).
+
+The November 21 non-Agent research study records the candidate grids, holdout performance, execution-cost stress and independent ledger checks for the registered strategy templates. [Backtests and tuning](non_agent_strategy_tuning.md)
+
 2026-10-26：图形策略工坊为“策略构建”的默认二级入口，策略管理提供快捷链接；ETF和统一因子研究也已列入同级导航。界面整合、结果与实际截图见[统一入口指南](navigation_and_environment.md)。
 
 2026-10-25更新：纯量化回测的费用可在全宽“交易成本与执行假设”区覆盖，单独冻结本次执行配置，保留原策略版本。结构、模型和风控变化仍需重新发布；前向模拟沿用冻结执行条件。操作与配图见[交易成本指南](backtest_execution.md)。
@@ -40,7 +44,7 @@ structured editor and component catalog.
 这些是研究起点，不是收益推荐。默认模板、组件参数及固定提示词位于 `egs/examples/strategy_pipelines/` 与 `egs/config/strategies/strategy_components.yaml`。模型需要额外的 `requirements-models.txt` 依赖；缺失时明确失败，不生成替代评分。
 
 1. 选择预置或已发布版本，点击“载入方案”。股票池留空使用方案默认；填写代码时覆盖单层方案母池，多子策略仍保留各自范围。
-2. Choose **Edit**, select a node and update its properties in the inspector. Choose **Save version** to persist the changes. The advanced editor exposes the existing form and YAML controls.
+2. 在画布点击阶段，在右侧编辑参数并点击“更新节点”，再点“应用到策略草稿”。也可展开“步骤、组合与风控编辑”使用原有表单。应用计算修改后，发布版本ID会清空；未应用的图形变更会阻止运行旧 YAML。
 3. 展开“策略定义与发布”，选择参数方案或本次覆盖，点击“校验与预览”。预览展示完整生效值，不请求行情、不训练、不调用 Agent。
 4. 点击“保存发布版本”。发布会生成不可变版本，并登记为标准组合策略；后续修改应再次发布。
 

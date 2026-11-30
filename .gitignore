@@ -93,6 +93,10 @@ egs_trade/vanilla/double_ma/exp_e2e/
 !/egs/**
 !/tests/
 !/tests/**
+# Expose the reviewed graph design without adding unrelated ignored data files.
+!/doc/data/
+/doc/data/*
+!/doc/data/model_assisted_stock_relation_graph_design.md
 __pycache__/
 *.py[cod]
 .pytest_cache/

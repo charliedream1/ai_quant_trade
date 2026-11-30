@@ -83,8 +83,6 @@ html.gradio-embedded #page-skill-standalone-slot, #page-skill-panel:not(:has(> .
 .research-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .research-actions[hidden], .research-actions button[hidden] { display: none; }
 .research-actions button { padding: 8px 14px; border: 1px solid var(--border-color-primary); border-radius: 8px; cursor: pointer; }
-.research-standalone-nav { display: flex; gap: 16px; }
-html.gradio-embedded .research-standalone-nav { display: none; }
 .research-page:not([data-research-visible]) { display: none !important; }
 .research-native-tabs > .tab-wrapper {
   position: absolute; visibility: hidden; pointer-events: none;

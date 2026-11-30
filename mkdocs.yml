@@ -20,14 +20,15 @@ hooks:
   - scripts/docs/docs_language.py
 
 exclude_docs: |
-  /archive/**
   **/.codex/**
   **/.trae/**
   **/.workbuddy/**
+  /.trae_work_ui/**
+  /archive/**
   /intro.md
   /snippets/**
   /CHANGELOG.md
-  /.trae_work_ui/**
+  /archive/assets/workbench/**
   /ai_composer_enhancement_plan.md
   /audit/**
   /dependency_installation.md
@@ -160,6 +161,30 @@ plugins:
             部署运维: Deployment
             发布操作指南: Publishing Guide
             Cloudflare Pages 部署: Cloudflare Pages
+            Python 软件包安装: Installable Python package
+            运行环境与工作台: Runtime and workspace
+            Docker 部署: Docker deployment
+            命令行模型与计费: CLI models and billing
+            页面分析与报告: Page Skill analysis and HTML
+            悬浮助手页面上下文: Floating assistant page context
+            港股市场: Hong Kong market
+            运行诊断与市场研究: Runtime and market research
+            页面切换与任务取消: Page navigation and cancellation
+            投研工作台操作: Research workspace controls
+            个股关系图谱与助手: CLI and Skill relationship graphs
+            个股关系图谱验收: Relationship graph validation
+            宏观经济与公司基本面: Macroeconomics and fundamentals
+            Python 版本兼容: Python compatibility
+            Langfuse 监控: Langfuse monitoring
+            消息渠道与远程操作指南: Messaging channels
+            扩展策略方案: Extended strategy recipes
+            实盘行情回测验证: Real strategy backtest validation
+            远程接入设置: Remote access setup
+            SAG2 知识库与单文档问答: SAG2 knowledge and document questions
+            有据可查的公司关系建模: Evidence-grounded company relationships
+            经济数据证据与会计口径: Economic evidence and accounting
+            智能体与模型观测: Agent observations
+            策略方法与研究来源: Strategy methods and sources
 
 nav:
   - 首页: index.md
@@ -170,13 +195,13 @@ nav:
       - 阅读路线: usage/README.md
       - 安装与启动:
         - 环境安装: usage/installation.md
-        - Installable Python package: usage/python_package.md
-        - Runtime and workspace: usage/runtime_and_workspace.md
-        - Docker deployment: usage/docker.md
+        - Python 软件包安装: usage/python_package.md
+        - 运行环境与工作台: usage/runtime_and_workspace.md
+        - Docker 部署: usage/docker.md
         - AI CLI安装与接入: usage/cli_installation.md
-        - CLI models and billing: usage/cli_model_catalog.md
-        - Page Skill analysis and HTML: usage/page_skill_analysis.md
-        - Floating assistant page context: usage/floating_assistant_context.md
+        - 命令行模型与计费: usage/cli_model_catalog.md
+        - 页面分析与报告: usage/page_skill_analysis.md
+        - 悬浮助手页面上下文: usage/floating_assistant_context.md
         - 工作台使用路线: usage/workspace.md
         - 快速上手: usage/quick_start.md
         - 导航与功能入口: usage/modules.md
@@ -185,13 +210,18 @@ nav:
       - 行情与资料:
         - 总览与图表: usage/dashboard.md
         - 行情、因子和图谱: usage/market_research.md
-        - Hong Kong market: usage/hong_kong_market.md
-        - Macroeconomics and fundamentals: usage/economic_analysis.md
-        - Runtime and market research: usage/runtime_market_research.md
-        - Page navigation and cancellation: usage/page_navigation.md
-        - Research workspace controls: usage/research_workspace.md
-        - CLI and Skill relationship graphs: usage/model_stock_relationships.md
-        - Relationship graph validation: usage/model_stock_relationship_validation.md
+        - 港股市场: usage/hong_kong_market.md
+        - 运行诊断与市场研究: usage/runtime_market_research.md
+        - 页面切换与任务取消: usage/page_navigation.md
+        - 投研工作台操作: usage/research_workspace.md
+        - 个股关系图谱与助手: usage/model_stock_relationships.md
+        - 个股关系图谱验收: usage/model_stock_relationship_validation.md
+        - 宏观经济与公司基本面: usage/economic_analysis.md
+        - Python 版本兼容: usage/python_compatibility.md
+        - Langfuse 监控: usage/langfuse_monitoring.md
+        - 消息渠道与远程操作指南: usage/messaging_channels.md
+        - 扩展策略方案: usage/strategy_extensions.md
+        - 实盘行情回测验证: usage/strategy_backtest_validation.md
         - 通用因子监控与Qlib: usage/factor_monitoring.md
         - 资源池模板与导入: usage/resource_pools.md
         - 研报与论文: usage/reports.md
@@ -216,8 +246,8 @@ nav:
         - 工作台与量化课程入口: usage/workspace_learning.md
       - 配置与命令:
         - 提醒中心与助手形象: usage/notifications.md
-        - Remote access setup: usage/remote_access.md
-        - SAG2 knowledge and document questions: usage/sag_knowledge_qa.md
+        - 远程接入设置: usage/remote_access.md
+        - SAG2 知识库与单文档问答: usage/sag_knowledge_qa.md
         - 自动化与能力配置: usage/automation.md
         - 配置说明: usage/configuration.md
         - 模型接口与RPM: usage/model_interfaces.md
@@ -262,31 +292,34 @@ nav:
       - 命令行协议: principles/cli_protocol.md
       - 存储分工: principles/storage.md
       - 图谱建模: principles/relation_graph_principles.md
+      - 有据可查的公司关系建模: principles/model_stock_relationships.md
       - 前端交互: principles/gradio_ui_principles.md
       - 运行隔离与入口整合: principles/runtime_navigation.md
       - 文件预览与版本保存: principles/file_preview.md
       - 知识库文件检索: principles/knowledge_retrieval.md
       - 模型接口与共享配额: principles/model_interfaces.md
-      - Economic evidence and accounting: principles/economic_analysis.md
-      - Evidence-grounded company relationships: principles/model_stock_relationships.md
+      - 经济数据证据与会计口径: principles/economic_analysis.md
+      - 智能体与模型观测: principles/agent_observability.md
+      - 策略方法与研究来源: principles/strategy_methods.md
       - 验证原则: principles/testing_principles.md
+      - 消息渠道与远程操作: principles/messaging_channels.md
   - 环境配置:
-      - GPU 环境配置: 01_环境配置/01_GPU环境配置/README.md
-      - GPU 配置 (Windows): 01_环境配置/01_GPU环境配置/01_Win下GPU配置.md
-      - Python 环境配置: 01_环境配置/02_python环境配置/README.md
-      - Conda 安装: 01_环境配置/02_python环境配置/01_conda安装.md
-      - Conda 国内源配置: 01_环境配置/02_python环境配置/02_conda配置国内源.md
-      - Miniconda 安装: 01_环境配置/02_python环境配置/03_mini_conda安装.md
+      - GPU 环境配置: environment/01_GPU环境配置/README.md
+      - GPU 配置 (Windows): environment/01_GPU环境配置/01_Win下GPU配置.md
+      - Python 环境配置: environment/02_python环境配置/README.md
+      - Conda 安装: environment/02_python环境配置/01_conda安装.md
+      - Conda 国内源配置: environment/02_python环境配置/02_conda配置国内源.md
+      - Miniconda 安装: environment/02_python环境配置/03_mini_conda安装.md
   - 常见问题:
-      - Python 包依赖问题: 02_常见问题/01_python包依赖问题/README.md
-      - GitHub 问题: 02_常见问题/02_Github问题.md
-      - numpy 版本问题: 02_常见问题/03_numpy_version_issue.md
+      - Python 包依赖问题: faq/01_python包依赖问题/README.md
+      - GitHub 问题: faq/02_Github问题.md
+      - numpy 版本问题: faq/03_numpy_version_issue.md
   - 星球使用:
-      - 星球介绍: 03_星球使用和介绍/01_星球介绍.md
-      - 新人使用指南: 03_星球使用和介绍/02_新人使用指南.md
+      - 星球介绍: community/01_星球介绍.md
+      - 新人使用指南: community/02_新人使用指南.md
   - 部署运维:
-      - 发布操作指南: 04_website_deployment/发布操作指南.md
-      - Cloudflare Pages 部署: 04_website_deployment/Cloudflare_Pages_部署指南.md
+      - 发布操作指南: deployment/发布操作指南.md
+      - Cloudflare Pages 部署: deployment/Cloudflare_Pages_部署指南.md
 
 not_in_nav: |
   /help/

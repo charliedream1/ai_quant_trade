@@ -41,7 +41,7 @@ def sag_server(values):
                             "source_id": source,
                             "chunk_id": document["id"],
                             "heading": document["title"],
-                            "content": document["text"],
+                            "content": "# " + document["title"] + "\n\n" + document["text"],
                             "score": 0.9,
                             "rank": 0,
                         }
@@ -50,8 +50,19 @@ def sag_server(values):
                     ]
                     if state["foreign"] and sections:
                         sections[0]["source_id"] = "ungranted-source"
+                    stats = (
+                        {"effective_strategy": state["effective_strategy"], "fallback_used": True}
+                        if state.get("effective_strategy")
+                        else {}
+                    )
                     self.reply(
-                        200, {"query": body["query"], "sections": sections, "summary": "unused upstream summary"}
+                        200,
+                        {
+                            "query": body["query"],
+                            "sections": sections,
+                            "summary": "unused upstream summary",
+                            "stats": stats,
+                        },
                     )
             elif self.path.endswith("/rerank"):
                 self.reply(

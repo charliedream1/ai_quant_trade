@@ -141,13 +141,14 @@ except BusinessError:sys.exit(3)
         assert sorted(pool.map(invoke, range(2))) == [0, 3]
 
 
-def test_busy_database_wait_is_bounded_by_call_deadline(client):
+@pytest.mark.parametrize("wait_on_limit", [False, True])
+def test_busy_database_wait_is_bounded_by_call_deadline(client, wait_on_limit):
     connection = sqlite3.connect(Repository().db.db_path)
     try:
         connection.execute("BEGIN IMMEDIATE")
         started = monotonic()
         with pytest.raises(BusinessError, match="整体超时"):
-            with limiter(rpm=1).permit(CallBudget(0.04)):
+            with limiter(rpm=1, wait_on_limit=wait_on_limit).permit(CallBudget(0.04)):
                 pass
         assert monotonic() - started < 0.5
     finally:

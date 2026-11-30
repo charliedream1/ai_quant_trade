@@ -32,6 +32,8 @@ def test_financial_defaults_sections_and_saved_rule_export(
             expect(symbol).to_have_value("600519", timeout=90000)
             frame.locator("#fundamentals-load").click()
             expect(frame.locator("#fundamentals-status")).to_contain_text("快照", timeout=90000)
+            frame.get_by_text("财报披露记录", exact=True).click()
+            expect(frame.locator("#financial-disclosures")).to_contain_text("2025-03-31", timeout=10000)
             snapshots = (folder / "economics/snapshots").glob("*.json")
             assert any("explicit-test-fixture" in path.read_text(encoding="utf-8") for path in snapshots)
             cash_flow = frame.locator("#financial-analysis-sections").get_by_role("radio", name="现金流量表")

@@ -1,0 +1,19 @@
+# File format: YAML; encoding: UTF-8
+backend: workbuddy
+model_name: hy3
+lookback_days: 3650
+cases:
+  - name: catl_stellantis
+    market: CN
+    symbol: '300750'
+    urls: [https://www.stellantis.com/content/dam/stellantis-corporate/news/press-releases/2024/december/10-12-24/en/EN-20241210-CATL-Stellantis-Joint-Announcement-Gigafactory.pdf]
+    expected_entity: Stellantis
+    expected_relation: partnership
+    caveat: The source described a planned plant and conditions; do not infer that production has started.
+  - name: tencent_vantage
+    market: HK
+    symbol: 00700.HK
+    urls: [https://staticctf.ubisoft.com/8aefmxkxpxwl/75tVaQDaf9A5X8N97roq4K/5fc21239bb19bfc7ee1a8599a216e1fc/Closing_press_release_21.11.25_EN.pdf]
+    expected_entity: Vantage
+    expected_relation: ownership
+    caveat: Tencent has a minority economic interest; Ubisoft retains exclusive control.

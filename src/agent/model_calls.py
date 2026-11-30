@@ -12,6 +12,7 @@ from src.core.exceptions import BusinessError, ErrorCode
 from src.core.llm_config import llm_config
 from src.core.network_policy import validate_url
 from src.core.repository import Repository
+from src.observability.instrumentation import traced
 
 from .model_backends import ModelRequestError, sdk_request
 from .model_budget import CallBudget
@@ -19,6 +20,7 @@ from .model_options import model_options
 from .model_rate_limit import ModelRateLimiter
 
 
+@traced("llm.request", "generation")
 def call_model(
     config: dict,
     messages: list[dict[str, Any]],
@@ -94,6 +96,7 @@ def call_model(
     raise RuntimeError("Unreachable request state")
 
 
+@traced("llm.http_attempt", "span")
 def _http(cfg, payload, key, session, budget):
     base = cfg["base_url"]
     url = base if base.endswith("/chat/completions") else base + "/chat/completions"

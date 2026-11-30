@@ -12,7 +12,7 @@
 
 ---
 
-## :material-compass-outline: Site Scope
+## Site Scope
 
 This documentation site is intentionally focused on maintained docs that live
 under `docs/`: workspace usage and principles, environment setup, FAQs,
@@ -25,26 +25,26 @@ repository and are not mirrored into the published MkDocs site.
 
 <div class="grid cards" markdown>
 
--   :material-cog-outline: __[Environment Setup](environment/02_python环境配置/README.md)__
+-   __[Environment Setup](environment/02_python环境配置/README.md)__
 
     ---
 
     Python, Conda, GPU, and local environment notes for preparing a runnable
     development workstation.
 
--   :material-help-circle-outline: __[FAQ](faq/01_python包依赖问题/README.md)__
+-   __[FAQ](faq/01_python包依赖问题/README.md)__
 
     ---
 
     Dependency, GitHub, and common runtime issues collected in one place.
 
--   :material-account-group: __[Knowledge Planet](community/01_星球介绍.md)__
+-   __[Knowledge Planet](community/01_星球介绍.md)__
 
     ---
 
     Community entry points, onboarding, resource navigation, and support rules.
 
--   :material-cloud-upload-outline: __[Deployment Ops](deployment/发布操作指南.md)__
+-   __[Deployment Ops](deployment/发布操作指南.md)__
 
     ---
 
@@ -54,11 +54,11 @@ repository and are not mirrored into the published MkDocs site.
 
 ---
 
-## :material-star-circle: Featured: Knowledge Planet Community
+## Knowledge Planet Community
 
 <div class="grid cards" markdown>
 
--   :material-account-group: __[AIQuant Knowledge Planet](community/01_星球介绍.md)__
+-   __[AIQuant Knowledge Planet](community/01_星球介绍.md)__
 
     ---
 
@@ -70,10 +70,10 @@ repository and are not mirrored into the published MkDocs site.
     - Strategy ideas, code snippets, and lessons learned
     - Research reports, papers, tools, and data sources
 
-    [:octicons-arrow-right-24: Planet Overview](community/01_星球介绍.md){ .md-button .md-button--primary }
-    [:octicons-arrow-right-24: Newbie Guide](community/02_新人使用指南.md){ .md-button }
+    [Planet Overview](community/01_星球介绍.md){ .md-button .md-button--primary }
+    [Newbie Guide](community/02_新人使用指南.md){ .md-button }
 
--   :material-book-open-page-variant: __[Newbie Guide](community/02_新人使用指南.md)__
+-   __[Newbie Guide](community/02_新人使用指南.md)__
 
     ---
 
@@ -84,13 +84,13 @@ repository and are not mirrored into the published MkDocs site.
     - Resource navigation and FAQs
     - Environment checklist before running projects
 
-    [:octicons-arrow-right-24: Read the Newbie Guide](community/02_新人使用指南.md){ .md-button }
+    [Read the Newbie Guide](community/02_新人使用指南.md){ .md-button }
 
 </div>
 
 ---
 
-## :material-trophy: Highlights at a Glance
+## Highlights at a Glance
 
 | Dimension | Description |
 |:---:|:---|
@@ -102,7 +102,7 @@ repository and are not mirrored into the published MkDocs site.
 
 ---
 
-## :material-handshake: Contributing
+## Contributing
 
 - Open a PR: see [CONTRIBUTING.md](https://github.com/charliedream1/ai_quant_trade/blob/master/CONTRIBUTING.md)
 - Join the community: see the Knowledge Planet box above

@@ -9,9 +9,10 @@ pyyaml==6.0.3
 python-dotenv==1.2.2
 apscheduler==3.11.3
 python-multipart==0.0.31
-gradio==6.16.0
+gradio==6.32.0
 huggingface-hub==1.33.0
 mkdocs==1.6.1
+babel==2.18.0
 pandas==2.3.3
 pyarrow==23.0.1
 duckdb==1.5.6
@@ -45,10 +46,11 @@ mypy==1.20.2
 pip-audit==2.10.1
 tzdata==2026.2
 
-# Audited transitive boundaries; Gradio is verified with Pillow 12.3.0.
+# Python 3.10 uses the last compatible Pillow release. Prefer Python 3.11+ for the patched image library.
 # Read-only Office runtime: LibreOffice26.8.1, PDF.js6.4.299 and markdown-it15.0.3 are pinned separately in egs/config/knowledge/file_preview_runtime.yaml and the viewer package lock.
 # Image validation uses egs/requirements/images.lock.txt in .venv-image-secure, never merged here.
-pillow==12.3.0
+pillow==12.3.0 ; python_version < "3.11"
+pillow==13.0.0 ; python_version >= "3.11"
 urllib3==2.8.0
 
 # Python 3.10 TOML compatibility

@@ -5,12 +5,17 @@ import secrets
 import shutil
 import string
 import subprocess
-import tomllib
+import sys
 from pathlib import Path
 
 import pytest
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+if sys.version_info >= (3, 11):
+    import tomllib
+else:
+    import tomli as tomllib
+
 CONFIG = PROJECT_ROOT / ".gitleaks.toml"
 COMMAND_TIMEOUT_SECONDS = 30
 CANARY_BODY_LENGTH = 48

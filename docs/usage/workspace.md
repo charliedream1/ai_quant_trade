@@ -1,10 +1,12 @@
 # 一体化工作台使用指南
 
+Python 3.10–3.14 compatibility, conditional dependency pins and E-drive environment configuration are documented in [Python compatibility](python_compatibility.md). Use a current patch release (minimum 3.10.1); separate Qlib/image workers require 3.11 or later. [Langfuse monitoring](langfuse_monitoring.md) covers optional agent/model tracing.
+
 本页是`src`应用的统一入口。工作台把行情、策略、回测、AI会话与知识资料放在同一Gradio网页，并提供共用业务规则的API和CLI。第一次使用建议先完成一轮规则策略回测，再接入模型、原生CLI或外部服务。
 
 ## 1. 准备运行环境 {#environment}
 
-在`ai_quant_trade`仓库根目录操作。工作台要求Python3.11+，根`requirements.txt`、`pyproject.toml`和`egs/requirements/`属于本应用；历史`egs_*/`示例有独立依赖，不要全部混装。安装和哈希锁文件步骤见[环境安装](installation.md)。
+在`ai_quant_trade`仓库根目录操作。工作台要求Python 3.10–3.14，根`requirements.txt`、`pyproject.toml`和`egs/requirements/`属于本应用；历史`egs_*/`示例有独立依赖，不要全部混装。安装和哈希锁文件步骤见[环境安装](installation.md)。
 
 | 目的 | 环境与前提 |
 | --- | --- |

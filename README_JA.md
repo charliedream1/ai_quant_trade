@@ -26,14 +26,6 @@
 
 ---
 
-**Economic research · 2026-11-03:** Chinese macroeconomic trends and A-share financial statements, accounting metrics, peer comparisons and optional evidence-backed model reports. See the [economic analysis guide](docs/usage/economic_analysis.md).
-
-**モデルAPI · 2026-11-03：**OpenAI/LiteLLM SDKと共有RPM・同時実行・再試行制御に対応。[利用ガイド](docs/usage/model_interfaces.md)。
-
-**ナレッジ更新 · 2026-11-02：**名前付きファイルライブラリ、Markdown見出し分割、zvec-grepによる複数回キーワード検索、会話添付、出典プレビュー、レポート・論文のダウンロード取り込みに対応。[利用ガイド](docs/usage/knowledge.md)。
-
-**最新更新 · 2026-11-01：** [統合リサーチワークスペース](#integrated-workspace)で、市場、戦略、バックテスト、AI会話と知識の引用をつなぎます。[利用ガイド](docs/usage/workspace.md)から開始できます。
-
 ## 📑 目次
 
 - [1. ✨ コアハイライト](#1--コアハイライト)
@@ -79,10 +71,16 @@
 | **日時** | **機能** |
 |:---|:---|
 | 2026.11 | [**Responsive workspace navigation**](docs/usage/page_navigation.md): cancel obsolete reads, graphs and previews while retaining drafts, shared readers and independent backtests. |
+| 2026.11.05 | [**Python compatibility and Langfuse monitoring**](docs/usage/python_compatibility.md): Python 3.10–3.14 with conditional dependency pins; [agent/model/tool observations](docs/usage/langfuse_monitoring.md), metadata-only defaults, safe exporter failure handling and [page navigation cancellation](docs/usage/page_navigation.md). |
+| 2026.11.06 | [**Messaging channels and remote control**](docs/usage/messaging_channels.md): Feishu/Lark, WeChat iLink and WeCom bindings, durable notifications, authorized confirmations and bounded task actions. |
 | 2026.11.06 | [**SAG knowledge and document Q&A**](docs/usage/sag_knowledge_qa.md): optional SAG retrieval, isolated single-document questions, JEV/vector/standard rerank alternatives and explicit fallback traces. |
+| 2026.11.04 | [**Extended strategy recipes and sources**](docs/usage/strategy_extensions.md): cross-asset/sector ETF allocation, dated financial factors, benchmark-relative enhancement and historical evidence/accounting; [methods and references](docs/principles/strategy_methods.md); [real backtest findings and limits](docs/usage/strategy_backtest_validation.md). |
+| 2026.11.03 | [**Macroeconomics and corporate fundamentals**](docs/usage/economic_analysis.md): Chinese macroeconomic trends, A-share financial statements, accounting metrics, peer comparisons and optional evidence-backed model reports. |
+| 2026.11.03 | [**Model SDKs and shared RPM controls**](docs/usage/model_interfaces.md): selectable OpenAI/LiteLLM backends, shared request quotas, concurrency limits and unified retries. |
+| 2026.11.02 | [**File-based knowledge libraries**](docs/usage/knowledge.md): named libraries, Markdown heading chunks, multi-round keyword retrieval with zvec-grep, session attachments, source previews and report/paper downloads. |
 | 2026.11.01 | 🆕 [**統合クオンツリサーチワークスペース**](docs/usage/workspace.md)：Gradioアプリ内で資産概要、市場調査、戦略グラフ、コスト付きバックテスト、AI会話と引用付き知識Q&Aを利用。 |
 | 2026.10.31 | [**実行管理と研究記録**](docs/usage/access_and_execution.md)：カスタムソースのレビュー、固定パラメーター、処理状態、RAG引用、文書閲覧とMarkdown編集。 |
-| 2026.10.29 | [**AgentのAPI/CLIバックエンドと10種類の研究Skill**](docs/usage/agent_cli_skills.md)。処理イベントと実際の利用条件を確認。 |
+| 2026.10.29 | [**Agent API/CLI and eleven research Skills**](docs/usage/agent_cli_skills.md), including optional [evidence-grounded company graphs](docs/usage/model_stock_relationships.md), actual process traces and capability checks. |
 | 2026.10.28 | [**強気/弱気の議論とチーム競争**](docs/usage/agent_strategies.md)、[Alpha・テーマ・レジーム研究](docs/usage/alpha_mining.md)。 |
 | 2026.10.24 | [**戦略グラフワークショップ**](docs/usage/strategy_composition.md)：段階選別、並列採点、ファクター/モデルとPortfolio/Riskの組み合わせ。 |
 | 2026.07.25 | 🆕 [**「サボり株取引」神器 V2：モジュラー板監視システム + 警報モニタリング + K線チャート + マルチソースフォールバック**](egs_aide/excel_stock_monitor/v2) |
@@ -173,10 +171,10 @@
 | [`src/core`](src/core)、[`src/scheduler`](src/scheduler)、[`src/notifications`](src/notifications) | 設定、ストレージ、アクセス/実行の基盤、タスクと通知。 |
 | [`egs/`](egs)、[`tests/`](tests)、[`doc/`](doc)、[`docs/`](docs) | YAML/起動例、テスト、設計、利用・原理ガイド。 |
 
-ワークスペースは**Python3.11以上**とルートの固定依存関係を使用します。[環境導入](docs/usage/installation.md)後、リポジトリのルートで起動してください。
+ワークスペースは**Python 3.10–3.14**とルートの固定依存関係を使用します。[環境導入](docs/usage/installation.md)後、リポジトリのルートで起動してください。
 
 ```text
-.venv-secure/Scripts/python.exe -B egs/check_runtime.py --role web
+.venv-secure/Scripts/python.exe -B egs/entrypoints/check_runtime.py --role web
 .venv-secure/Scripts/python.exe -B start.py --host 127.0.0.1 --port 8000
 ```
 
@@ -299,7 +297,7 @@ ai_quant_trade
 
 ## 6. 🚀 クイック_START
 
-新しい**srcワークスペース**は[環境導入](docs/usage/installation.md)と[利用ガイド](docs/usage/workspace.md)に従い、Python3.11以上のプロジェクト環境でルートのstart.pyを起動します。
+新しい**srcワークスペース**は[環境導入](docs/usage/installation.md)と[利用ガイド](docs/usage/workspace.md)に従い、Python 3.10–3.14のプロジェクト環境でルートのstart.pyを起動します。
 
 従来サンプルは対象egsディレクトリ内のrequirementsとREADMEに従ってください。Pythonや任意のライブラリの要件はサンプルごとに異なります。
 
@@ -515,7 +513,7 @@ ai_quant_trade
 
 ### 💎 有料リソース — ナレッジプラネット
 
-> ナレッジプラネット公式サイトで登録すると、ユーザー権益が保証されます。[プラネットコンテンツ紹介](docs/03_星球使用和介绍)
+> ナレッジプラネット公式サイトで登録すると、ユーザー権益が保証されます。[プラネットコンテンツ紹介](docs/community)
 
 <font face="逐浪立楷" color=#00bfff>
 🔥 1日0.1元から | 独占速成コース | 無痛学習 | 📺動画チュートリアル | 質疑応答 |
@@ -534,8 +532,8 @@ Web最安値の量化プラネットの一つ | 3日以内不满意無料返金
 - [AI速成营](https://t.zsxq.com/q42Js)：プログラミング、大規模モデル、AI基礎、原理、金融方向の実戦と就職などの速成とケース共有を深く補足、AI智投星球と相互補完
 
 **プラネット紹介：**
-- [**プラネットコンテンツ紹介**](docs/03_星球使用和介绍/01_星球介绍.md)
-- [**新規ユーザー使用ガイド**](docs/03_星球使用和介绍/02_新人使用指南.md)
+- [**プラネットコンテンツ紹介**](docs/community/01_星球介绍.md)
+- [**新規ユーザー使用ガイド**](docs/community/02_新人使用指南.md)
 
 👇 QRコードをスキャンして「プラネット」のより詳細な紹介を確認してください（面白い漫画があります）！
 
@@ -605,7 +603,7 @@ Web最安値の量化プラネットの一つ | 3日以内不满意無料返金
 
 ## 21. ❓ よくある質問
 
-ドキュメントをご覧ください → [**よくある質問**](docs/02_常见问题)
+ドキュメントをご覧ください → [**よくある質問**](docs/faq)
 
 ## 22. 📄 引用
 

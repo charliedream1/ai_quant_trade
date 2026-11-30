@@ -53,7 +53,7 @@ def test_daily_catalogue_reuse_and_manual_refresh(cli_command, monkeypatch, tmp_
             assert len(calls) == 2
             frame.locator(f"#{prefix}-model input").click()
             expect(
-                frame.get_by_role("option", name="Daily 2 · Free (reported by provider)", exact=True)
+                frame.get_by_role("option", name="Other models / Daily 2 · Free (reported by provider)", exact=True)
             ).to_be_visible()
             page.screenshot(path=str(tmp_path / (prefix + "-daily-cache.png")), full_page=True)
         finally:
@@ -62,6 +62,12 @@ def test_daily_catalogue_reuse_and_manual_refresh(cli_command, monkeypatch, tmp_
 
 @pytest.mark.parametrize("prefix", ["ai-console", "ai-chat"])
 def test_switch_refresh_billing_and_delayed_provider(cli_command, monkeypatch, tmp_path, prefix):
+    from src.engine.market.model_graph import generation
+
+    def missing_workbuddy():
+        raise ValueError("No desktop profile in this scenario")
+
+    monkeypatch.setattr(generation, "workbuddy_paths", missing_workbuddy)
     started, release = Event(), Event()
     calls = []
 
@@ -94,7 +100,11 @@ def test_switch_refresh_billing_and_delayed_provider(cli_command, monkeypatch, t
             page.goto(cli_command.base_url + route, wait_until="domcontentloaded")
             frame = page.frame_locator("iframe.workspace-frame.active")
             expect(
-                frame.locator("#ai-console-input textarea" if prefix == "ai-console" else '#research-workspace-actions [data-research-refresh="market-quotes-refresh"]')
+                frame.locator(
+                    "#ai-console-input textarea"
+                    if prefix == "ai-console"
+                    else '#research-workspace-actions [data-research-refresh="market-quotes-refresh"]'
+                )
             ).to_be_visible(timeout=90000)
             if prefix == "ai-chat":
                 frame.locator('#ai-floating-button[data-drag-ready="1"]').click()
@@ -102,7 +112,8 @@ def test_switch_refresh_billing_and_delayed_provider(cli_command, monkeypatch, t
             def choose(field, label):
                 frame.locator(f"#{prefix}-{field} input").click()
                 frame.locator(f"#{prefix}-{field} input").fill(label.split(" · ")[0] if field == "model" else "")
-                frame.get_by_role("option", name=label, exact=True).click()
+                option = frame.get_by_role("option", name=label, exact=field != "model")
+                option.click()
 
             choose("backend", "Qoder CLI")
             assert started.wait(5)
@@ -114,7 +125,7 @@ def test_switch_refresh_billing_and_delayed_provider(cli_command, monkeypatch, t
             expect(frame.locator(f"#{prefix}-billing")).to_contain_text("Declared acceptance catalogue")
             frame.locator(f"#{prefix}-refresh-models").click()
             expect(frame.locator(f"#{prefix}-model input")).to_have_value(
-                "codebuddy available · Free (reported by provider)"
+                "Other models / codebuddy available · Free (reported by provider)"
             )
             choose("backend", "Codex CLI")
             expect(frame.locator(f"#{prefix}-billing")).to_contain_text("Codex CLI · Billing:")

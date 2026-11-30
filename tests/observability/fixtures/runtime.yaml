@@ -1,0 +1,14 @@
+# File format: YAML; encoding: UTF-8
+public_key: pk-lf-local-fixture
+secret_key: sk-lf-local-fixture
+model_key: synthetic-model-canary-value
+prompt_canary: private-prompt-canary-do-not-export
+answer: completed-local-research
+usage: {prompt_tokens: 11, completion_tokens: 13, total_tokens: 24}
+latency_samples: 9
+max_observation_overhead_ms: 50
+model_timeout_seconds: 180
+native_process_timeout_seconds: 30
+responses:
+  - '<tool_use>{"name":"file_read","arguments":{"path":"README.md","count":1}}</tool_use>'
+  - completed-local-research

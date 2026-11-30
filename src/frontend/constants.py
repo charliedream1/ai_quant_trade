@@ -20,7 +20,7 @@ DEFAULT_JOB_PARAMS = """{
   "trading_day_only": false,
   "calendar_path": "",
   "official_calendar_path": "",
-  "announcement_profiles_path": "egs/exchange_announcement_profiles.yaml",
+  "announcement_profiles_path": "egs/config/data/exchange_announcement_profiles.yaml",
   "announcement_profile": "",
   "announcement_profile_min_links": 1,
   "announcement_profile_check_limit": 5,

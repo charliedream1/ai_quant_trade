@@ -17,15 +17,15 @@ from src.strategy.codex_cli import CodexCliRunner, CodexStreamEvent
 
 
 class FixtureRunner(ResearchQoderRunner):
-    def __init__(self, directory, case):
-        super().__init__(directory, 3)
+    def __init__(self, directory, case, timeout=3):
+        super().__init__(directory, timeout)
         self.case = case
 
     def command(self, prompt, **kwargs):
         return [sys.executable, str(Path(__file__).parent / "fixtures/process.py"), self.case]
 
 
-def native_fixture(monkeypatch, case):
+def native_fixture(monkeypatch, case, timeout=3):
     monkeypatch.setattr(
         FixtureRunner, "stream", lambda self, *args, **kwargs: CodexCliRunner.stream(self, *args, **kwargs)
     )
@@ -37,7 +37,8 @@ def native_fixture(monkeypatch, case):
     }
     monkeypatch.setattr("src.agent.providers.service.require_native", lambda *args, **kwargs: state)
     monkeypatch.setattr(
-        "src.agent.providers.service.runner_for", lambda backend, directory, timeout: FixtureRunner(directory, case)
+        "src.agent.providers.service.runner_for",
+        lambda backend, directory, _timeout: FixtureRunner(directory, case, timeout),
     )
 
 

@@ -1,0 +1,15 @@
+# File format: YAML; encoding: UTF-8
+pypi_metadata: https://pypi.org/pypi/{name}/{version}/json
+download_mirror: https://mirrors.nju.edu.cn/pypi/web
+fallback_mirror: https://mirrors.aliyun.com/pypi
+origin: https://files.pythonhosted.org
+directory: .tools/compat-wheelhouse
+metadata_directory: .tools/compat-wheel-metadata
+uv_cache: .tools/uv-cache
+reuse_unpacked_cache: false
+requirements: egs/requirements/development.lock.txt
+workers: 4
+timeout_seconds: 30
+retries: 2
+backoff_seconds: 0.5
+chunk_bytes: 1048576

@@ -48,7 +48,11 @@ python egs/entrypoints/skills.py files <运行ID>
 python egs/entrypoints/skills.py cancel <运行ID>
 ```
 
-`egs/examples/skills_examples/`中十份YAML是可编辑模板。示例ID不是已存在的数据，日期和证券也须换成研究所需的实际输入。`preview`只解析，不调用模型；`preflight`增加后端清单，带`--probe`才检查原生元数据，不做付费生成。
+The eleven YAML files in `egs/examples/skills_examples/` are editable templates.
+Replace IDs, dates and listings with actual project inputs. `preview` parses only
+and never calls a model; `preflight --probe` checks native metadata without paid
+generation. The graph workflow has its own verified CLI capability profile;
+consult its dedicated guide before choosing a provider.
 
 ```yaml
 # YAML 1.2, UTF-8
@@ -69,7 +73,7 @@ CLI使用模型名称，API使用平台`model_id`。未登录、型号/强度不
 
 执行进程定期更新心跳；超过30秒没有心跳时，后续查看会标记`interrupted`，保留事件供核查，不自动重跑付费研究。该标记反映本地执行器失去活动证据，不等于远端请求一定尚未计费。
 
-## 十个Skill与继续研究
+## Eleven Skills and continued research
 
 | Skill | 必要输入和输出 |
 | --- | --- |
@@ -83,6 +87,7 @@ CLI使用模型名称，API使用平台`model_id`。未登录、型号/强度不
 | `quant-regime-research` | 宏观PIT、截止、股债映射和独立配置；匿名日期体制研究 |
 | `quant-cn-debate` | 行情/原文数据集、时点；综合/质量/事件预置 |
 | `quant-contest-trade` | 行情/原文数据集、时点；事件/质量/行业预置与成熟成绩 |
+| `quant-stock-relations` | CN/HK target and authorized originals; directed business claims, citations and immutable graph history. See the [graph guide](model_stock_relationships.md). |
 
 Alpha首次执行只完成发现，不能自动宣称验证通过。后续YAML在`request`提供已有`study_id`及`action: seal`、`validate`或`holdout`；留出还要提供`candidate_id`，仍执行同一冻结家族和一次性留出限制。已有研究不会因为新命令提供不同默认模型而修改其冻结配置。经济与技术人工复核仍使用原页面或`egs/entrypoints/cli.py alpha`命令。
 

@@ -45,5 +45,16 @@ def render_report_library(service, tab=None):
     if tab is not None:
         tab.select(safe(first_visit), inputs=[loaded, *inputs], outputs=[catalog, selected, loaded], queue=False)
     open_report.click(safe(service.report_library_open), inputs=selected, outputs=[status, process, preview, download])
+    with gr.Accordion("历史宏观与财务报告", open=False):
+        identifier = gr.Textbox(label="报告运行编号")
+        reopen = gr.Button("打开历史报告")
+        legacy_status = gr.Textbox(label="执行状态", interactive=False)
+        legacy_preview = gr.HTML()
+        legacy_download = gr.File(label="下载HTML报告", interactive=False)
+        reopen.click(
+            safe(service.economic_open),
+            inputs=identifier,
+            outputs=[legacy_status, legacy_preview, legacy_download, identifier],
+        )
     with gr.Accordion("旧版模板报告（演示兼容）", open=False):
         render_model_reports(service)

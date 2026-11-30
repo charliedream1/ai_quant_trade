@@ -11,6 +11,7 @@ from openai import OpenAI
 from src.core.exceptions import BusinessError, ErrorCode
 from src.core.llm_config import llm_config
 from src.core.network_policy import validate_url
+from src.observability.instrumentation import traced
 
 from .model_budget import CallBudget
 from .model_transport import ModelTransport
@@ -22,6 +23,7 @@ class ModelRequestError(Exception):
         self.status_code, self.retry_after = status, retry_after
 
 
+@traced("llm.sdk_attempt", "span")
 def sdk_request(config: dict, payload: dict, key: str, session: requests.Session, budget: CallBudget) -> dict[str, Any]:
     base = config["base_url"].rstrip("/")
     if base.endswith("/chat/completions"):

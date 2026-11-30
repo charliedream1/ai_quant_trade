@@ -17,6 +17,10 @@ from .model_budget import CallBudget
 from .model_options import quota_identity
 
 
+class _QuotaStoreBusyError(RuntimeError):
+    """Storage contention is retried within the deadline, independently of quota policy."""
+
+
 def release_worker_slots(db_path: Path, owner_pid: int) -> None:
     """Release concurrency after a confirmed owned-worker exit; retain RPM admission history."""
     if not db_path.exists():
@@ -45,7 +49,11 @@ class ModelRateLimiter:
         token = uuid4().hex
         while True:
             remaining = budget.remaining()
-            delay = self._try_acquire(token, remaining)
+            try:
+                delay = self._try_acquire(token, remaining)
+            except _QuotaStoreBusyError:
+                budget.wait(llm_config()["rate_limit"]["poll_seconds"])
+                continue
             if delay is None:
                 break
             if not self.config["wait_on_limit"]:
@@ -98,7 +106,7 @@ class ModelRateLimiter:
             return None
         except sqlite3.OperationalError as exc:
             if "locked" in str(exc).lower() or "busy" in str(exc).lower():
-                return policy["poll_seconds"]
+                raise _QuotaStoreBusyError from None
             raise
         finally:
             connection.commit()

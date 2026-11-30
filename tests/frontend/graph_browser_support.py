@@ -108,6 +108,23 @@ class GraphBrowser:
     def button(self, name: str):
         return self.frame.get_by_role("button", name=name, exact=True)
 
+    def show_more(self):
+        menu = self.frame.locator(".graph-more")
+        if menu.get_attribute("open") is None:
+            menu.locator("summary").click()
+
+    def more_button(self, name: str):
+        self.show_more()
+        return self.button(name)
+
+    def fullscreen(self):
+        return self.frame.locator(".strategy-graph-app").evaluate("el => el.ownerDocument.fullscreenElement === el")
+
+    def show_panel(self, panel: str):
+        header = self.frame.locator(f"#strategy-workshop-{panel} > .label-wrap")
+        if "open" not in (header.get_attribute("class") or "").split():
+            header.click()
+
     def textbox(self, name: str):
         return self.frame.get_by_role("textbox", name=name, exact=True)
 
@@ -126,8 +143,8 @@ class GraphBrowser:
         self.frame.get_by_role("option", name=option, exact=True).click()
 
     def preset(self, name: str):
-        if self.button("退出全屏").is_visible():
-            self.button("退出全屏").click()
+        if self.fullscreen():
+            self.more_button("退出全屏").click()
         prior = self.frame.locator(".strategy-graph-app").get_attribute("data-doc-id")
         assert prior is not None, "The mounted graph must expose its current document identity"
         self.dropdown("预置方案", "预置 / " + name)
@@ -138,7 +155,7 @@ class GraphBrowser:
     def yaml_field(self):
         field = self.textbox("方案定义（YAML）")
         if not field.is_visible():
-            self.button("方案定义（YAML） ▼").click()
+            self.show_panel("publish")
         return field
 
     def definition(self):
@@ -148,11 +165,11 @@ class GraphBrowser:
         return digest(compile_plan(self.definition()))
 
     def apply(self):
-        if not self.button("退出全屏").is_visible():
-            self.button("全屏画布").click()
+        if not self.fullscreen():
+            self.more_button("全屏画布").click()
         self.button("应用到策略草稿").click()
         expect(self.frame.locator(".graph-footer")).to_contain_text("图形与草稿一致")
-        self.button("退出全屏").click()
+        self.more_button("退出全屏").click()
 
     def edit_number(self, node: str, label: str, value: str):
         self.node(node).click()
@@ -169,8 +186,9 @@ class GraphBrowser:
         self.page.mouse.up()
 
     def run_ui(self, mode="纯量化回测", end=None, backend="模型API", wait=True):
-        if self.button("退出全屏").is_visible():
-            self.button("退出全屏").click()
+        if self.fullscreen():
+            self.more_button("退出全屏").click()
+        self.show_panel("run")
         self.dropdown("运行模式", mode)
         self.dropdown("Agent后端", backend)
         field = self.textbox("开始日期")

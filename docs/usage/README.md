@@ -10,6 +10,7 @@
 |------|----------|
 | 第一次启动并完成研究闭环 | [工作台使用指南](workspace.md)、[快速上手](quick_start.md) |
 | 准备运行环境 | [依赖安装](installation.md) |
+| 绑定微信、飞书、企业微信并远程操作 | [消息渠道与远程操作](messaging_channels.md) |
 | 了解环境边界、导航及访问/源码复核 | [统一入口](navigation_and_environment.md)、[访问控制](access_and_execution.md) |
 | 安装、登录并接入AI命令行工具 | [AI CLI安装](cli_installation.md) |
 | 读懂首页与研究结果 | [总览](dashboard.md)、[行情与因子](market_research.md)、[研报论文](reports.md) |

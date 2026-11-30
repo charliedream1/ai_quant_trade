@@ -10,6 +10,7 @@ from loguru import logger
 
 from src.core.exceptions import BusinessError, ErrorCode
 from src.core.repository import Repository
+from src.observability.instrumentation import traced
 
 from .config import knowledge_config
 from .files import KnowledgeFiles
@@ -23,6 +24,7 @@ class RetrievalLoop:
     def __init__(self, repo: Repository, llm: LLMClient):
         self.repo, self.llm = repo, llm
 
+    @traced("agent.knowledge_retrieval", "agent")
     def run(
         self,
         question: str,
