@@ -13,6 +13,7 @@ from src.data import DataSourceManager
 from src.data.backtest_history import load_history
 from src.data.etf import ETFUniverseService
 from src.engine.backtest.engines import _mock_events_in_range
+from src.engine.backtest.preset_cache import atomic_bytes
 from src.engine.backtest.preset_history import PresetHistory, frozen_preset
 from src.engine.market.resource_pool import ResourcePoolService
 from src.strategy.composition.config import config, fail
@@ -200,9 +201,8 @@ def load_snapshot(payload: dict[str, Any], plan: dict[str, Any], emit, data: Any
     }:
         emit("data", "unchanged_snapshot", {"snapshot_id": digest(previous)})
         return previous
-    snapshot_path(key[:24] + ".json").write_text(
-        json.dumps(snapshot, ensure_ascii=False, allow_nan=False), encoding="utf-8"
-    )
-    pointer.write_text(json.dumps(snapshot, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+    content = json.dumps(snapshot, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    atomic_bytes(snapshot_path(key[:24] + ".json"), content)
+    atomic_bytes(pointer, content)
     emit("data", "snapshot", {"snapshot_id": key, "source": snapshot["source"], "is_mock": snapshot["is_mock"]})
     return snapshot

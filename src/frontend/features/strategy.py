@@ -27,11 +27,14 @@ from .factor_monitor import render_factor_monitor
 from .parameters import render_parameter_controls
 from .qlib_lab import render_qlib_lab
 from .source_review import render_source_review
+from .strategy_workbench import render_workbench
 
 
 def render_strategy(service: DomainHandler, strategy_examples: list[tuple[str, str]]) -> None:
     with gr.Tab("策略构建"):
         with gr.Tabs(elem_classes=["module-tabs"]):
+            with gr.Tab("策略研究工作台") as workbench_tab:
+                render_workbench(workbench_tab)
             with gr.Tab("因子研究"):
                 with gr.Tabs():
                     with gr.Tab("因子监控"):

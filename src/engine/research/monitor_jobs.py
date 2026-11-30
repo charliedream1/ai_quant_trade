@@ -57,11 +57,12 @@ def _run(identifier: str, service: FactorMonitorService, options: dict[str, Any]
     try:
         with _LOCK:
             _JOBS[identifier]["status"] = "running"
-        comparisons = list(dict.fromkeys(options.pop("compare_universes", []) or []))
+        comparisons = options.pop("compare_universes", []) or []
+        primary = options.get("universe_id", "custom")
         result = service.monitor(**options, progress=progress)
         result["comparison"] = []
-        for selected in [options.get("universe_id", "custom"), *comparisons]:
-            if selected == options.get("universe_id", "custom"):
+        for selected in dict.fromkeys([primary, *comparisons]):
+            if selected == primary:
                 other = result
             else:
                 progress(f"开始对照股票池：{selected}")

@@ -11,7 +11,7 @@ from src.core.logger import get_logger
 from src.core.repository import Repository
 from src.core.security_config import security_config
 
-INFRASTRUCTURE_KINDS = ("leader", "messaging", "scheduler_job", "scheduler_mutex")
+INFRASTRUCTURE_KINDS = ("leader", "messaging", "scheduler_job", "scheduler_mutex", "workbench_dispatch")
 
 
 class TaskLease:

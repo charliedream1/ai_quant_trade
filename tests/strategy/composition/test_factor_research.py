@@ -3,12 +3,12 @@
 import sqlite3
 from contextlib import closing
 from copy import deepcopy
+from typing import Any
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from src.core.config import PROJECT_ROOT
 from src.engine.composition.simulation import CompositionSimulation
 from src.engine.research.factor_monitor import _icir, _pearson, _spearman
 from src.frontend.service.graph_evidence import evidence
@@ -101,10 +101,19 @@ def test_new_templates_compile_and_actually_backtest(name):
         assert diagnostics["factor_diagnostics"]["factors"]["computed"] > 0
 
 
-def test_future_prices_and_future_cache_cannot_change_historical_results(tmp_path):
+@pytest.fixture
+def factor_cache_workspace(tmp_path, monkeypatch):
+    from src.strategy.factors import cache
+
+    root = tmp_path / "workspace"
+    monkeypatch.setattr(cache, "PROJECT_ROOT", root)
+    return root
+
+
+def test_future_prices_and_future_cache_cannot_change_historical_results(factor_cache_workspace):
     data = snapshot()
     frame = current(data, 80)
-    cache = FactorCache(tmp_path / "causal.sqlite")
+    cache = FactorCache(factor_cache_workspace / "causal.sqlite")
     build_panel(data["history"], "balanced", cache)
     plan = compile_plan(template("factor_icir"))
     runtime = PipelineRuntime(plan, lambda *args: None)
@@ -124,9 +133,9 @@ def test_future_prices_and_future_cache_cannot_change_historical_results(tmp_pat
     assert warm.metadata["computed"] == 0
 
 
-def test_cache_reuses_append_and_invalidates_revised_input_window(tmp_path):
+def test_cache_reuses_append_and_invalidates_revised_input_window(factor_cache_workspace):
     data = snapshot()
-    cache = FactorCache(tmp_path / "panel.sqlite")
+    cache = FactorCache(factor_cache_workspace / "panel.sqlite")
     first = build_panel(dict(current(data, 40).history), "balanced", cache)
     repeated = build_panel(dict(current(data, 40).history), "balanced", cache)
     pd.testing.assert_frame_equal(first.values, repeated.values)
@@ -207,7 +216,12 @@ def test_named_features_keep_label_purge_and_asof_cross_sections():
     assert max(row.target_date for row in train) < min(row.date for row in validation)
     assert max(row.target_date for row in validation) <= frame.as_of
     assert len(rows[-1].values) == len(factor_set("balanced"))
-    for override in ({"feature_set": []}, {"feature_preprocess": {}}, {"feature_set": "unknown"}):
+    invalid_overrides: tuple[dict[str, Any], ...] = (
+        {"feature_set": []},
+        {"feature_preprocess": {}},
+        {"feature_set": "unknown"},
+    )
+    for override in invalid_overrides:
         with pytest.raises(ValueError):
             model_config("lightgbm_rank", override)
 
@@ -258,10 +272,10 @@ def test_compiled_factor_definitions_are_frozen_against_catalog_changes():
     assert "egs/config/strategies/factor_research.yaml:computation" in manifest
 
 
-def test_cache_integrity_and_project_boundary(tmp_path):
+def test_cache_integrity_and_project_boundary(factor_cache_workspace):
     with pytest.raises(ValueError, match="缓存"):
-        FactorCache(PROJECT_ROOT.parent / "outside-project.sqlite")
-    cache = FactorCache(tmp_path / "integrity.sqlite")
+        FactorCache(factor_cache_workspace.parent / "outside-project.sqlite")
+    cache = FactorCache(factor_cache_workspace / "integrity.sqlite")
     cache.put({"negative_zero": -0.0, "integer": 1, "missing": None})
     assert cache.get(["negative_zero", "integer", "missing"]) == {"negative_zero": 0.0, "integer": 1.0, "missing": None}
     cache.put({"key": 1.0})

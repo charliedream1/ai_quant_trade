@@ -320,6 +320,7 @@ def _portfolio(
     participation_pct=None,
     liquidity_window=None,
     fill_price=None,
+    capital=None,
 ):
     if strategy not in config["strategies"] or not benchmark.strip():
         raise ValueError("请选择组合策略并指定基准")
@@ -365,6 +366,7 @@ def _portfolio(
         "strategy": _options(config["strategies"][strategy]),
         "backtest": {
             **config["backtest"],
+            **({"account": capital} if capital is not None else {}),
             "exchange_kwargs": costs,
             "start_time": first,
             "end_time": last,

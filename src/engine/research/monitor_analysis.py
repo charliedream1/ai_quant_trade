@@ -37,7 +37,8 @@ def monitor_analysis(
         names=["date", "symbol"],
     )
     panel = FactorPanel(panel.values.reindex(index), panel.definitions, panel.metadata)
-    latest = panel.values.xs(dates[-1], level="date") if dates else pd.DataFrame(columns=panel.definitions)
+    latest_day = dates[-1] if dates else None
+    latest = panel.values.loc[panel.values.index.get_level_values("date") == latest_day].droplevel("date")
     result: dict[str, Any] = {
         key: []
         for key in (

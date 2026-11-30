@@ -16,7 +16,6 @@ from src.data import DataSourceManager, backtest_history
 from src.data.hong_kong import hk_symbol
 from src.data.security_master import US_TICKER_PATTERN, SecurityMasterService
 from src.data.symbols import parse_symbol
-from src.engine.market.resource_pool import ResourcePoolService
 from src.strategy.research_data.store import ResearchDataStore
 
 from .pool_ranking import rank_pool
@@ -45,6 +44,8 @@ def _historical_pools(repo, market):
 
 
 def pool_catalog(market, repo=None):
+    from src.engine.market.resource_pool import ResourcePoolService
+
     repo = repo or Repository()
     options = [("证券目录", "manual"), ("自选股", "watchlist")]
     workflow_pool = pool_settings()[WORKFLOW_POOL_SOURCE]
@@ -119,6 +120,8 @@ def _source_rows(repo, market, source, before, allow_current):
     if kind == "watchlist":
         return repo.list("watchlist", "market = ?", (market,)), {}
     if kind == "resource":
+        from src.engine.market.resource_pool import ResourcePoolService
+
         return [row for row in ResourcePoolService(repo).list_items(int(key)) if row["market"] == market], {}
     if kind == "etf":
         definition = _settings("etf_universes")["universes"].get(key) or {}

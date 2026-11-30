@@ -14,7 +14,12 @@ from src.frontend.shell import SHELL_JS, shell_html
 @pytest.fixture()
 def routing_browser():
     config = navigation_config()
-    routes = Path("src/frontend/assets/workspace_routes.js").read_text(encoding="utf-8")
+    assets = Path("src/frontend/assets")
+    routes = (
+        (assets / "workspace_routes.js")
+        .read_text(encoding="utf-8")
+        .replace("__STOCK_SEARCH__", (assets / "stock_search.js").read_text(encoding="utf-8"))
+    )
 
     def document(route):
         url = route.request.url
@@ -64,8 +69,8 @@ def test_context_does_not_leak_or_overwrite_cached_user_edits(routing_browser):
     with page.context.expect_page() as pending:
         page.locator("#workspace-open-standalone").click()
     popup = pending.value
-    expect(popup).to_have_url(re.compile("/app/strategy/\\?view=management$"))
-    expect(popup.locator("body")).to_have_attribute("data-selected", "策略管理")
+    expect(popup).to_have_url(re.compile("/app/strategy/\\?(?:market=cn&)?view=management$"))
+    expect(popup.locator("body")).to_have_attribute("data-selected", "策略库")
     popup.close()
 
 

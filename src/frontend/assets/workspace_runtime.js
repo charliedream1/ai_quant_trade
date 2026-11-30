@@ -384,7 +384,13 @@
     let translated = text;
     for (const [source, target] of entries) {
       if (source.length < 2 || !translated.includes(source)) continue;
-      translated = translated.split(source).join(target);
+      if (lang === "zh" && /^[A-Za-z0-9]/.test(source) && /[A-Za-z0-9]$/.test(source)) {
+        const literal = source.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
+        translated = translated.replace(new RegExp("(?<![A-Za-z0-9_])" + literal + "(?![A-Za-z0-9_])", "g"),
+          () => target);
+      } else {
+        translated = translated.split(source).join(target);
+      }
     }
     return translated;
   };

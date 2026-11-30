@@ -51,6 +51,7 @@ MODULES: tuple[GradioModule, ...] = (
         "策略生命周期、版本与构建",
         40,
         (
+            ("workbench", "策略研究工作台"),
             ("workshop", "图形策略工坊"),
             ("management", "策略库"),
             ("factors", "因子研究"),

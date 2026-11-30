@@ -304,6 +304,9 @@
           if (name === "task_id") requestAnimationFrame(() => requestAnimationFrame(() => {
             if (ticket === epoch) document.getElementById("route-backtest-open")?.click();
           }));
+          if (name === "experiment_id") requestAnimationFrame(() => requestAnimationFrame(() => {
+            if (ticket === epoch) document.getElementById("workbench-route-open")?.click();
+          }));
         });
         return pending.size === 0;
       }, ticket);
@@ -343,6 +346,15 @@
       }, ticket);
       if (module === "strategy" && data.view === "qlib") waitFor(() => {
         const catalog = document.getElementById("qlib-model-catalog-refresh");
+        if (!catalog) return false;
+        if (!catalog.dataset.catalogRequested) {
+          catalog.dataset.catalogRequested = "1";
+          catalog.click();
+        }
+        return true;
+      }, ticket);
+      if (module === "strategy" && data.view === "workbench") waitFor(() => {
+        const catalog = document.getElementById("workbench-refresh");
         if (!catalog) return false;
         if (!catalog.dataset.catalogRequested) {
           catalog.dataset.catalogRequested = "1";

@@ -202,6 +202,47 @@
         finished_at TEXT
     );
 
+    CREATE TABLE IF NOT EXISTS strategy_workbench_experiments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        revision INTEGER NOT NULL DEFAULT 1,
+        updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS strategy_workbench_revisions (
+        experiment_id INTEGER NOT NULL REFERENCES strategy_workbench_experiments(id),
+        revision INTEGER NOT NULL,
+        configuration TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (experiment_id, revision)
+    );
+
+    CREATE TABLE IF NOT EXISTS strategy_workbench_steps (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        experiment_id INTEGER NOT NULL,
+        revision INTEGER NOT NULL,
+        kind TEXT NOT NULL,
+        input_key TEXT NOT NULL,
+        status TEXT NOT NULL,
+        artifact TEXT NOT NULL DEFAULT '{}',
+        error TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY (experiment_id, revision) REFERENCES strategy_workbench_revisions(experiment_id, revision)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_workbench_steps
+        ON strategy_workbench_steps(experiment_id, kind, input_key, id DESC);
+
+    CREATE TABLE IF NOT EXISTS strategy_workbench_comparisons (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        experiment_id INTEGER NOT NULL REFERENCES strategy_workbench_experiments(id),
+        baseline_step INTEGER NOT NULL REFERENCES strategy_workbench_steps(id),
+        selected_steps TEXT NOT NULL,
+        benchmark TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS backtest_tasks (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         strategy_id INTEGER NOT NULL REFERENCES strategies(id),

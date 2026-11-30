@@ -88,6 +88,37 @@ their data independently.
 
 ## Factor research and execution
 
+### Strategy research workbench
+
+In **Strategy Construction → Strategy Research Workbench**, choose an engine,
+market, data source, and saved strategy or Qlib model. Apply a stock pool or
+enter symbols for an ordinary or graphical backtest. For Qlib, choose a
+registered dataset and its native universe, then review the proposed
+training, validation, and evaluation dates.
+
+Enter an experiment name and select **Save Configuration**. Select **Check
+and Prepare Data**. For a trainable Qlib model, select **Start Training**
+once the data is ready. Start the backtest when the required earlier steps
+are complete. The run history and current revision appear in **Runs and
+Results**. Use the saved experiment selector or reload the experiment URL
+to resume it.
+
+The configuration displays fields for the selected engine and data source.
+The snapshot identifier appears when **Research Snapshot** is selected.
+Qlib uses its registered dataset and can filter the selected native universe.
+Only the applicable next action appears after configuration is saved.
+Completed results show headline metrics, equity and drawdown first. Open
+the detail sections for factor or training metrics, trades, attribution
+and execution evidence available for the selected engine.
+
+Edits create a revision when saved. An execution-only change such as
+slippage keeps the compatible prepared data and Qlib training run, and
+requires a new backtest. Earlier runs keep the settings and results used at
+submission. In **Compare Versions**, select a baseline, other completed
+results, and an optional common benchmark. The comparison can be reopened
+from **Saved Comparisons**. The workbench uses the existing engines for
+metrics and attribution and shows the available evidence for each result.
+
 In **Strategy Simulation → Backtest and Simulation → Backtest**, expand
 **Saved Backtests and Benchmarks**. Choose the market and select one or more
 saved ordinary, workshop, or Qlib runs. Compare their curves using the saved

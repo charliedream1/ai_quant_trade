@@ -332,6 +332,9 @@ def create_app() -> FastAPI:
             from src.knowledge.research_batches import shutdown as shutdown_research_batches
 
             shutdown_research_batches()
+            from src.strategy.workbench.service import shutdown as shutdown_strategy_workbench
+
+            shutdown_strategy_workbench()
             shutdown_backtest_jobs()
             shutdown_document_jobs()
             shutdown_alpha_jobs()

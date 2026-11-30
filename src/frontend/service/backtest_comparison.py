@@ -18,21 +18,26 @@ METRIC_COLUMNS = (
 )
 
 
-def presentation(result):
+def presentation(result, *, compact=False):
     dates, runs = result["dates"], result["runs"]
     plot = make_subplots(rows=2, cols=1, shared_xaxes=True, row_heights=[0.65, 0.35], vertical_spacing=0.08)
     if result["benchmark"]:
         _benchmark_trace(plot, dates, result["benchmark"], result["benchmark_label"])
     metrics, scopes = [], []
+    displayed_benchmarks = set()
     for index, row in enumerate(runs):
-        name = f"{row['label']} · {row['version']}"
+        name = row.get("workbench_label") or f"{row['label']} · {row['version']}"
         color = qualitative.Plotly[index]
         plot.add_trace(go.Scatter(x=dates, y=row["equity"], name=name, line={"color": color}), row=1, col=1)
         plot.add_trace(
             go.Scatter(x=dates, y=row["drawdown"], name=name, line={"color": color}, showlegend=False), row=2, col=1
         )
         if row["saved_benchmark"]:
-            _benchmark_trace(plot, dates, row["saved_benchmark"], f"{row['label']} · {row['benchmark_label']}", color)
+            signature = (row["benchmark_label"], tuple(row["saved_benchmark"]))
+            if not compact or signature not in displayed_benchmarks:
+                label = row["benchmark_label"] if compact else f"{row['label']} · {row['benchmark_label']}"
+                _benchmark_trace(plot, dates, row["saved_benchmark"], label, "#666666" if compact else color)
+                displayed_benchmarks.add(signature)
         metrics.append(
             {
                 "回测记录": name,
@@ -67,8 +72,10 @@ def presentation(result):
             }
         )
     plot.update_yaxes(title_text="净值", row=1, col=1)
-    plot.update_yaxes(title_text="回撤", tickformat=".0%", row=2, col=1)
+    plot.update_yaxes(title_text="回撤", tickformat=".2~%", row=2, col=1)
     plot.update_layout(height=535, hovermode="x unified", template="plotly_white")
+    if compact:
+        plot.update_layout(height=435, margin={"l": 53, "r": 16, "t": 36, "b": 26}, legend={"orientation": "h"})
     status = f"共同区间 {dates[0]} 至 {dates[-1]} · {len(dates)} 个净值观察日 · 首日净值为 1"
     if result["warning"]:
         status += f"\n\n{result['warning']}"

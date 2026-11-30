@@ -418,6 +418,24 @@ def _load_events(
     from .preset_history import PresetHistory, frozen_preset
 
     adjustment = _normalize_price_adjustment(payload.get("price_adjustment"))
+    if snapshot_id := payload.get("_workbench_snapshot"):
+        from src.engine.composition.data import load_snapshot
+
+        snapshot = load_snapshot({"snapshot_id": snapshot_id, "symbols": symbols}, {}, lambda *_: None, data)
+        if snapshot["market"] != payload["market"] or snapshot.get("is_mock"):
+            raise ValueError("The workbench snapshot does not match the backtest market.")
+        payload["_preset_data_source"] = snapshot["source"]
+        return {
+            symbol: _save_history(
+                payload,
+                symbol,
+                {
+                    "kline": snapshot["history"][symbol],
+                    "coverage": {"source": snapshot["source"], "snapshot_id": snapshot_id},
+                },
+            )
+            for symbol in symbols
+        }
     if saved := frozen_preset(payload, payload.get("market") or getattr(data, "market", "CN")):
         cached = PresetHistory(
             saved,
