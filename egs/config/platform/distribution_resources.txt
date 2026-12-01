@@ -765,6 +765,11 @@ src/frontend/components/strategy_graph/frontend/tests/payload.json
 src/frontend/components/strategy_graph/frontend/tests/updates.test.ts
 src/frontend/components/strategy_graph/frontend/tsconfig.json
 src/frontend/components/strategy_graph/frontend/vite.config.js
+src/knowledge/sag2_source/LICENSE
+src/knowledge/sag2_source/NOTICE.md
+src/knowledge/sag2_source/native/sag_rank.c
+src/knowledge/sag2_source/native/sqlite3.h
+src/knowledge/sag2_source/native/sqlite3ext.h
 src/knowledge/zvec_search.mjs
 src/notifications/schema.sql
 src/skills/README.md

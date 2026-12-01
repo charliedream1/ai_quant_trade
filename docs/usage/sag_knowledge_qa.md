@@ -27,10 +27,33 @@ recall plus up to two expansions. Search stops early when no fresh evidence or
 expansion terms remain. Limits, stopwords, time budgets and selector instructions
 are in `egs/config/knowledge/knowledge.yaml`, under `sag2`.
 
-This is a portable adaptation of the official SAG2 method, using Python and
-SQLite FTS5 rather than upstream's compiled scoring extension. Latin words and
-Chinese character bigrams support English and Chinese lexical recall. This
-implementation does not claim exact upstream benchmark reproduction.
+The application bundles the official SAG2 C ranker and integrates the
+reference Python retrieval routines with the existing scoped SQLite FTS5
+index. Latin words and Chinese character bigrams support English and Chinese
+lexical recall. Both paths use the same column weights and index.
+
+### Build the C ranking extension
+
+On Windows, run the build from a Visual Studio Developer PowerShell with
+`cl` available. On Linux, use a shell with a C compiler such as `cc`.
+Run this command with the application's Python environment.
+
+```console
+python -m src.knowledge.sag2_source.native_rank
+```
+
+Use `--compiler gcc` or `--compiler clang` to select a different compiler.
+The compiled file is published under the runtime tools directory
+(`.tools` by default, configurable via `ALL_IN_ONE_TOOLS_DIR`). The application
+prefers that file when it can load and execute it successfully. A missing,
+unloadable or failing extension triggers an immediate retry through Python
+using SQLite's built-in BM25. Set `KB_SAG2_RANK_BACKEND=python` in the process
+environment to select Python directly.
+
+The readiness response, index preparation response and SAG2 retrieval
+metadata report `rank_backend` and `rank_fallback_reason`. These fields
+describe lexical ranking separately from the JEV, embedding or rerank
+evidence selector. Existing indexes can be reused after building the extension.
 
 ## Select an evidence scorer
 

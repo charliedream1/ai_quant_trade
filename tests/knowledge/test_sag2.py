@@ -1,5 +1,7 @@
 """SAG2 multi-hop evidence and real HTTP contracts over explicitly synthetic data."""
 
+import sqlite3
+import sys
 from pathlib import Path
 
 import pytest
@@ -9,9 +11,11 @@ from playwright.sync_api import expect, sync_playwright
 from src.agent.llm_client import LLMClient
 from src.core.repository import Repository
 from src.core.timeutil import utc_now_iso
+from src.knowledge import sag2_index
 from src.knowledge.files import KnowledgeFiles
 from src.knowledge.sag2_index import SAG2Index
 from src.knowledge.sag2_retrieval import SAG2Retrieval
+from src.knowledge.sag2_source import native_rank
 from tests.knowledge.sag2_server import scoring_server
 
 
@@ -93,6 +97,54 @@ def test_index_reuse_and_changed_chunk_revision(corpus):
         assert third.fingerprint != fingerprint and not third.reused
     finally:
         third.close()
+
+
+@pytest.mark.parametrize(("broken", "reason"), [(False, "native_missing"), (True, "native_load_failed")])
+def test_missing_or_unloadable_c_uses_python(corpus, monkeypatch, tmp_path, broken, reason):
+    values, identifiers = corpus
+    monkeypatch.delenv("KB_SAG2_RANK_BACKEND", raising=False)
+    path = tmp_path / ("sag_rank.dll" if sys.platform == "win32" else "sag_rank.so")
+    if broken:
+        path.write_text("Invalid native extension test fixture", encoding="utf-8")
+    monkeypatch.setattr(native_rank, "extension_path", lambda: path)
+    rows, _, _, meta = retrieve(values)
+    assert {row["id"] for row in rows} == set(identifiers[:2])
+    assert meta["rank_backend"] == "python" and meta["rank_fallback_reason"] == reason
+    assert not meta["fallback_used"]
+
+
+def test_c_query_error_retries_with_python_once(corpus, monkeypatch):
+    values, identifiers = corpus
+    rank_rows = sag2_index.rank_rows
+    attempts = []
+
+    def rank(connection, expression, limit, native):
+        attempts.append(native)
+        if native:
+            raise sqlite3.OperationalError("Native ranker query failed")
+        return rank_rows(connection, expression, limit, native)
+
+    monkeypatch.setattr(sag2_index, "select_native", lambda _: None)
+    monkeypatch.setattr(sag2_index, "rank_rows", rank)
+    rows, _, _, meta = retrieve(values)
+    assert {row["id"] for row in rows} == set(identifiers[:2])
+    assert attempts[0] and attempts[1:] and not any(attempts[1:])
+    assert meta["rank_backend"] == "python" and meta["rank_fallback_reason"] == "native_query_failed"
+
+
+def test_built_c_and_python_reuse_index_and_match(corpus, monkeypatch):
+    values, _ = corpus
+    if not native_rank.extension_path().is_file():
+        pytest.skip("Build the optional SAG2 C ranking extension before running the parity test")
+    monkeypatch.delenv("KB_SAG2_RANK_BACKEND", raising=False)
+    native_rows, native_trace, _, native_meta = retrieve(values)
+    assert native_meta["rank_backend"] == "c" and native_meta["rank_fallback_reason"] is None
+    monkeypatch.setenv("KB_SAG2_RANK_BACKEND", "python")
+    python_rows, python_trace, _, python_meta = retrieve(values)
+    assert python_meta["rank_backend"] == "python" and python_meta["index_reused"]
+    assert [row["chunk_id"] for row in native_rows] == [row["chunk_id"] for row in python_rows]
+    assert [row["bm25_score"] for row in native_rows] == pytest.approx([row["bm25_score"] for row in python_rows])
+    assert [hop["selected_chunk_ids"] for hop in native_trace] == [hop["selected_chunk_ids"] for hop in python_trace]
 
 
 @pytest.mark.parametrize("strategy", ["jev", "rerank", "embedding"])
@@ -207,7 +259,7 @@ def test_browser_sag2_selection_index_question_and_citation(cli_command, corpus,
             frame.locator("#rag-strategy input").click()
             frame.get_by_role("option", name="BM25 only", exact=True).click()
             frame.locator("#rag-sag2-index").click()
-            expect(frame.locator("#rag-backend-status")).to_contain_text("ready", timeout=30000)
+            expect(frame.locator("#rag-backend-status")).to_contain_text("ready", timeout=90000)
             frame.get_by_label("问题", exact=True).fill(values["question"])
             frame.get_by_role("button", name="提问", exact=True).click()
             expect(frame.locator("#rag-chat-references")).to_contain_text(

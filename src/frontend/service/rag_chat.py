@@ -77,8 +77,10 @@ class RagChatMixin:
         messages, refs = self.rag_restore(result["session_id"], name, qa_mode, document_id)
         trace = result["retrieval_trace"]
         detail = "；".join(f"第{item['round']}轮：{'、'.join(item['keywords'])}（{item['hits']}条）" for item in trace)
+        ranker = {"c": "C", "python": "Python"}.get(result.get("rank_backend"))
+        ranker_detail = f" · BM25 {ranker}" if ranker else ""
         return (
-            f"{result['status']} · {result['retrieval_backend']} / {result['retrieval_strategy']} · 检索{len(trace)}轮 · 引用{len(result['references'])}条\n\n{detail}\n\n"
+            f"{result['status']} · {result['retrieval_backend']} / {result['retrieval_strategy']}{ranker_detail} · 检索{len(trace)}轮 · 引用{len(result['references'])}条\n\n{detail}\n\n"
             + "；".join(result["fallback_reasons"]),
             messages,
             refs,

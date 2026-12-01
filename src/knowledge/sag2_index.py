@@ -11,6 +11,8 @@ from filelock import FileLock
 
 from .config import knowledge_config
 from .files import KnowledgeFiles
+from .sag2_source.lexical import quote_term, rank_rows
+from .sag2_source.native_rank import select_native
 
 
 def tokens(text):
@@ -64,6 +66,7 @@ class SAG2Index:
         try:
             with FileLock(str(self.path) + ".lock", timeout=self.policy["index_lock_seconds"]):
                 self._prepare()
+            self.rank_fallback_reason = select_native(self.db)
         except Exception:
             self.db.close()
             raise
@@ -97,17 +100,25 @@ class SAG2Index:
     def close(self):
         self.db.close()
 
+    @property
+    def rank_backend(self):
+        return "python" if self.rank_fallback_reason else "c"
+
     def recall(self, terms, limit, excluded=()):
         words = list(dict.fromkeys(terms))[: self.policy["query_terms"]]
         if not words:
             return []
-        expression = " OR ".join('"' + word.replace('"', '""') + '"' for word in words)
+        expression = " OR ".join(map(quote_term, words))
         # Rank only this authorized corpus; filter seen chunks before truncating.
-        results = self.db.execute(
-            "SELECT rowid,bm25(passages) AS relevance FROM passages WHERE passages MATCH ? "
-            "ORDER BY relevance,rowid LIMIT ?",
-            (expression, limit + len(excluded)),
-        )
+        cap = limit + len(excluded)
+        if self.rank_backend == "c":
+            try:
+                results = rank_rows(self.db, expression, cap, native=True)
+            except sqlite3.Error:
+                self.rank_fallback_reason = "native_query_failed"
+                results = rank_rows(self.db, expression, cap, native=False)
+        else:
+            results = rank_rows(self.db, expression, cap, native=False)
         return [
             {**self.rows[key], "bm25_score": -score, "score": -score} for key, score in results if key not in excluded
         ][:limit]

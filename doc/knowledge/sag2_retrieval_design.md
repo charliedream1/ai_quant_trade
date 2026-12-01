@@ -1,5 +1,21 @@
 # SAG2 lexical retrieval with replaceable evidence selectors
 
+## Local ranking source
+
+Bundle the MIT-licensed SAG2 C ranker, SQLite headers, and the Python
+lexical retrieval routines adapted from the same pinned upstream revision.
+Package the sources with wheels and source distributions. Build the optional
+extension locally and publish it to the configured tools directory after a
+ranking probe. Scope the loaded extension to the index connection and close
+SQLite's extension-loading gate after each load attempt.
+
+Prefer the C ranker for each scoped index connection. A missing extension,
+load failure or query error switches the connection to Python and retries
+through built-in FTS5 BM25. Both paths use the same index and column weights.
+Publish the actual ranking backend and fallback reason separately from
+evidence selector metadata. Keep native compilation outside indexing and
+query requests so either path can start with only its own runtime requirements.
+
 ## Scope and migration
 
 Replace original SAG event/entity and vector-service integration with a local
@@ -32,10 +48,9 @@ Selector responses can supply scores only: they cannot introduce source text or
 document identifiers. Invalid/missing/duplicate/nonfinite scores are rejected.
 Only bounded authorized candidates are sent externally, at query time.
 
-This adaptation retains SAG2's lexical recall and evidence-driven expansion. It
-uses portable Python/SQLite tokenization, rather than upstream's compiled scoring
-extension. Chinese character bigrams support Chinese recall without an additional
-tokenizer package. It does not claim benchmark or selector-quality equivalence.
+The Python tokenizer feeds the same terms to both rankers. Chinese character
+bigrams support Chinese recall with the standard Python runtime. Project
+validation covers passage retrieval and selector contracts on scoped corpora.
 
 ## Interfaces and validation
 

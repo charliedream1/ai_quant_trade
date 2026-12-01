@@ -1,6 +1,5 @@
 """BM25 recall, evidence decisions and evidence-driven lexical expansion."""
 
-from itertools import zip_longest
 from time import monotonic
 from typing import Any
 
@@ -8,6 +7,7 @@ from .config import knowledge_config
 from .retrieval_http import RetrievalUnavailableError
 from .sag2_index import SAG2Index, tokens
 from .sag2_ranking import EvidenceSelector
+from .sag2_source.lexical import interleave
 from .tracing import traced
 
 
@@ -52,6 +52,7 @@ class SAG2Retrieval:
                         "hits": len(candidates),
                         "backend": "sag2",
                         "strategy": method,
+                        "rank_backend": index.rank_backend,
                         "candidate_chunk_ids": [row["chunk_id"] for row in pool],
                         "selected_chunk_ids": [row["chunk_id"] for row in evidence[:limit]],
                     }
@@ -63,18 +64,12 @@ class SAG2Retrieval:
                 if not terms:
                     break
                 lists = [index.recall([term], self.policy["candidate_count"], seen) for term in terms]
-                fresh: dict[int, dict[str, Any]] = {}
-                for group in zip_longest(*lists):
-                    for row in group:
-                        if row is not None:
-                            fresh.setdefault(row["chunk_id"], row)
-                    if len(fresh) >= self.policy["candidate_count"]:
-                        break
+                retained = evidence[: self.policy["seed_count"]]
+                fresh = interleave(lists, self.policy["candidate_count"] - len(retained))
                 # Keep the current result intact when expansion yields no fresh hits.
                 if not fresh:
                     break
-                evidence = evidence[: self.policy["seed_count"]]
-                candidates = list(fresh.values())[: self.policy["candidate_count"] - len(evidence)]
+                evidence, candidates = retained, fresh
             rows = self._diversify(evidence, limit, len(documents))
             return (
                 rows,
@@ -87,6 +82,8 @@ class SAG2Retrieval:
                     "fallback_reasons": selector.reasons,
                     "fallback_used": bool(selector.reasons),
                     "index_reused": index.reused,
+                    "rank_backend": index.rank_backend,
+                    "rank_fallback_reason": index.rank_fallback_reason,
                 },
             )
         finally:

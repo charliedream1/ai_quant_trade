@@ -33,7 +33,7 @@ files:
   - docs/index.en.md
   - scripts/setup_project.py
   - egs/config/platform/distribution_resources.txt
-extensions: [.lock, .ts, .svelte, .cjs, .toml, .sql, .icc, .pyi, .yaml, .yml, .json, .txt, .md, .py, .csv, .xlsx, .xcu, .html, .css, .js, .mjs, .map, .svg, .png, .jpg, .gif, .webp, .woff, .woff2, .ttf, .wasm, .bcmap, .pfb, .afm, .properties, .pdf]
+extensions: [.lock, .ts, .svelte, .c, .h, .cjs, .toml, .sql, .icc, .pyi, .yaml, .yml, .json, .txt, .md, .py, .csv, .xlsx, .xcu, .html, .css, .js, .mjs, .map, .svg, .png, .jpg, .gif, .webp, .woff, .woff2, .ttf, .wasm, .bcmap, .pfb, .afm, .properties, .pdf]
 exclude:
   - '**/__pycache__/**'
   - '**/node_modules/**'
