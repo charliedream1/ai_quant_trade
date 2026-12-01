@@ -180,3 +180,17 @@ dist/
 
 # Lazily downloaded market research data, including under custom data roots.
 **/research_presets/
+
+# Keep credential files ignored below the source and example allowlists.
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/id_rsa
+**/id_dsa
+**/id_ed25519
+**/config_private.py
+**/config_private/

@@ -18,9 +18,17 @@ else:
 
 CONFIG = PROJECT_ROOT / ".gitleaks.toml"
 COMMAND_TIMEOUT_SECONDS = 30
-CANARY_BODY_LENGTH = 48
+CANARY_BODY_LENGTH = 36
 UPLOAD_CASES = [
     (".env", True),
+    ("src/.env.local", True),
+    ("egs/.env.production", True),
+    ("tests/.env.test", True),
+    ("egs/.env.example", False),
+    ("src/private/signing.key", True),
+    ("egs/config/identity.pem", True),
+    ("src/config_private.py", True),
+    ("tests/config_private/token.py", True),
     (".llm_env", True),
     (".migration-records/private.txt", True),
     (".workbuddy/memory/note.md", True),
@@ -107,7 +115,7 @@ def test_credentials_in_source_lock_and_private_filenames_are_detected(
 ) -> None:
     # Random, never-issued values make a real detector exercise its full rules.
     alphabet = string.ascii_letters + string.digits
-    token = "sk-" + "".join(secrets.choice(alphabet) for _ in range(CANARY_BODY_LENGTH))
+    token = "ghp_" + "".join(secrets.choice(alphabet) for _ in range(CANARY_BODY_LENGTH))
     for relative in CANARY_PATHS:
         path = upload_repository / relative
         path.parent.mkdir(parents=True, exist_ok=True)
