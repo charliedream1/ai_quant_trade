@@ -10,6 +10,7 @@ from src.knowledge.files import KnowledgeFiles
 from ..common.callbacks import safe as _safe
 from ..common.components import plot as _plot
 from ..common.components import table as _table
+from ..common.data_sources import source_footer, table_sources
 from ..handlers import DomainHandler
 from .research_batch import render_research_batch
 
@@ -88,6 +89,8 @@ def render_report_search(service: DomainHandler) -> None:
         outputs=report_status,
     )
     render_research_batch("report", [report_keyword, report_symbol])
+    report_sources = gr.HTML(source_footer())
+    report_table.change(table_sources, report_table, report_sources, queue=False)
 
 
 def render_model_reports(service: DomainHandler) -> None:
@@ -180,3 +183,5 @@ def render_paper_search(service: DomainHandler) -> None:
         outputs=paper_status,
     )
     render_research_batch("paper", [paper_keyword, paper_source, paper_year_from, paper_year_to])
+    paper_sources = gr.HTML(source_footer())
+    paper_table.change(table_sources, paper_table, paper_sources, queue=False)

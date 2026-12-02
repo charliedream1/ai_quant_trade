@@ -8,6 +8,7 @@ from src.frontend.service.financial_views import financial_disclosures, financia
 
 from ..common.callbacks import safe
 from ..common.components import plot, table
+from ..common.data_sources import economic_sources, macro_guide, source_footer
 from .page_analysis import page_report_button
 
 
@@ -58,10 +59,14 @@ def render_economics(service, kind, shared_symbol=None, *, show_report=True):
             disclosure_status = gr.Markdown("读取财务数据后显示披露记录。")
             disclosures = table("报告期、公告日期与来源", 280, elem_id="financial-disclosures", compact=True)
     overview = table(ui["overview"], 420, elem_id=kind + "-overview", elem_classes=["home-semantic-table"])
+    if kind == "macro":
+        gr.HTML(macro_guide())
     chart = plot(label=ui["history"])
     with gr.Accordion(ui["raw"], open=False):
         raw = gr.JSON()
         snapshot = gr.Textbox(label=ui["snapshot"], interactive=False, elem_id=kind + "-snapshot")
+    sources = gr.HTML(source_footer())
+    raw.change(economic_sources, inputs=raw, outputs=sources, queue=False, show_progress="hidden")
     if kind != "macro":
         raw.change(
             safe(financial_disclosures, cancel_outputs=2),
@@ -94,6 +99,7 @@ def render_economics(service, kind, shared_symbol=None, *, show_report=True):
         (chart, None),
         (raw, {}),
         (snapshot, ""),
+        (sources, source_footer()),
         (statement, []),
         (finance_note, ""),
         (disclosure_status, "读取财务数据后显示披露记录。"),

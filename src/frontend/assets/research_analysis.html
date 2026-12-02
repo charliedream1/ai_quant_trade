@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 分析</title>
+  <link rel="stylesheet" href="__APP_BASE__/static/research_analysis.css">
+  <script defer src="__APP_BASE__/static/research_analysis.js"></script>
+</head>
+<body data-api="__APP_BASE____API_PREFIX__/research-analysis" data-app="__APP_BASE__/app/">
+  <main>
+    <header class="masthead">
+      <a id="return" href="__APP_BASE__/app/" data-en="Back to research">返回研究页</a>
+      <h1 id="heading">AI 分析</h1>
+      <p id="context"></p>
+    </header>
+    <form id="controls" class="panel">
+      <div class="fields">
+        <label>CLI<select id="backend" name="backend"><option value="codex">Codex CLI</option><option value="workbuddy">WorkBuddy CLI</option></select></label>
+        <label><span data-en="Model">模型</span><select id="model" name="model"></select></label>
+        <label><span data-en="Reasoning effort">思考强度</span><select id="effort" name="effort"></select></label>
+        <label><span data-en="Permissions">操控权限</span><select id="permission" name="permission"></select></label>
+        <label><span data-en="Start date">开始日期</span><input id="start" type="date" name="start_date" required></label>
+        <label><span data-en="End date">结束日期</span><input id="end" type="date" name="end_date" required></label>
+        <label class="output"><span data-en="Output subdirectory">输出子目录</span><input id="directory" name="directory" maxlength="160" aria-describedby="root"><small id="root"></small></label>
+      </div>
+      <div class="inline"><button id="refresh" type="button" data-en="Refresh models">刷新模型</button><span id="catalog" role="status"></span></div>
+      <label id="manual-field" hidden><span data-en="Manual model ID">手动填写模型 ID</span><input id="manual" maxlength="120"></label>
+      <h2 data-en="Choose a report">选择报告</h2>
+      <div id="tasks" class="inline"></div>
+    </form>
+    <section class="panel" aria-labelledby="status-heading">
+      <div class="inline">
+        <h2 id="status-heading" data-en="Progress and report">进度与报告</h2>
+        <button id="cancel" type="button" hidden data-en="Cancel analysis">取消分析</button>
+        <a id="download" download="report.html" hidden data-en="Download HTML">下载 HTML</a>
+      </div>
+      <p id="status" role="status"></p>
+      <ol id="events"></ol>
+      <iframe id="report" title="HTML report" sandbox="allow-scripts" hidden></iframe>
+    </section>
+    <details class="panel">
+      <summary data-en="Report history">报告历史</summary>
+      <div id="history"></div>
+    </details>
+  </main>
+</body>
+</html>

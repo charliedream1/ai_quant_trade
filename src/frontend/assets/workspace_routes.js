@@ -105,7 +105,7 @@
     const ai = actions.querySelector(".page-report-action");
     refresh.dataset.researchRefresh = group.tabs[currentTab]?.action || "";
     refresh.hidden = !document.getElementById(refresh.dataset.researchRefresh);
-    ai.dataset.reportView = currentTab === "relationships" ? "relations" : "";
+    ai.dataset.reportView = currentView === "stock" || currentView === "analysis" ? "workspace" : "";
     ai.hidden = !ai.dataset.reportView && !reportSupported();
     actions.hidden = refresh.hidden && ai.hidden;
   };
@@ -414,8 +414,17 @@
     }
     const button = event.target.closest("#page-skill-standalone, .page-report-action");
     if (!button) return;
-    if (button.dataset.reportView === "relations") {
-      document.querySelector('#relation-graph-mode input[type="radio"][value="model"]')?.click();
+    if (button.dataset.reportView === "workspace") {
+      const target = new URL("../research-analysis/", location.href);
+      target.search = new URLSearchParams({
+        scope: currentView === "stock" ? "stock" : "market", tab: currentTab,
+        market: (preparedMarket || "cn").toUpperCase(),
+        lang: document.documentElement.dataset.uiLang || "zh",
+      });
+      if (currentView === "stock" && securityField()?.value.trim()) {
+        target.searchParams.set("symbol", securityField().value.trim());
+      }
+      window.open(target.href, "_blank", "noopener");
     } else openReport();
   });
   window.addEventListener("aiquant:language-changed", setReportLanguage);

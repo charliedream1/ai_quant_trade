@@ -11,6 +11,7 @@ from src.data import current_market
 from src.engine.economics.config import economics_config
 from src.engine.market.news_policy import news_policy
 from src.engine.market.news_topics import policy as news_topics_policy
+from src.frontend.common.data_sources import row_sources, source_footer, table_sources
 from src.strategy import StrategyStore
 
 from ..common.callbacks import safe as _safe
@@ -109,6 +110,14 @@ def _render_quotes(service):
         outputs=[market_indices, market_sectors, market_plot],
         queue=False,
     )
+    sources = gr.HTML(source_footer())
+
+    def quote_sources(indices, sectors, trend_note):
+        rows = indices.to_dict(orient="records") + sectors.to_dict(orient="records")
+        return source_footer(*row_sources(rows), trend_note)
+
+    for table in (market_indices, market_sectors, trend_status):
+        table.change(quote_sources, [market_indices, market_sectors, trend_status], sources, queue=False)
 
 
 def _render_watchlist(service):
@@ -166,18 +175,21 @@ def _render_watchlist(service):
 
 
 def _render_news(service):
-    gr.Markdown(
-        "Market and policy relevant news · geography and topic are independent; inclusion is not a price forecast."
+    news_category = gr.Radio(
+        [
+            ("全部", ""),
+            ("国内", "domestic"),
+            ("国际", "international"),
+            ("个股", "company"),
+            ("跨境", "cross_border"),
+            ("地区待确认", "unknown"),
+        ],
+        value="",
+        label="新闻分类",
+        elem_id="news-category",
     )
     with gr.Row():
-        news_category = gr.Dropdown(
-            ["全部", "domestic", "international", "finance", "company"],
-            value="全部",
-            label="新闻分类",
-            visible=False,
-            elem_id="news-category",
-        )
-        news_region = gr.Dropdown(news_policy()["ui"]["regions"], value="all", label="新闻地区", elem_id="news-region")
+        news_region = gr.State("all")
         news_topic = gr.Dropdown(news_policy()["ui"]["topics"], value="all", label="新闻主题", elem_id="news-topic")
         news_keyword = gr.Textbox(label="关键词", elem_id="news-keyword")
         news_source = gr.Textbox(label="来源", elem_id="news-source")
@@ -233,17 +245,20 @@ def _render_news(service):
         elem_id="market-news-keyword-strength",
         elem_classes=["chart-panel"],
     )
-    news_search.click(
-        _safe(
-            lambda category, keyword, source, region, topic, order, method: service.news(
-                category, keyword, source, force_refresh=True, region=region, topic=topic, order=order, method=method
+    sources = gr.HTML(source_footer())
+    news_table.change(table_sources, news_table, sources, queue=False)
+    for event in (news_search.click, news_category.input):
+        event(
+            _safe(
+                lambda category, keyword, source, region, topic, order, method: service.news(
+                    category, keyword, source, region=region, topic=topic, order=order, method=method
+                ),
+                section_styles=False,
             ),
-            section_styles=False,
-        ),
-        inputs=[news_category, news_keyword, news_source, news_region, news_topic, news_order, keyword_method],
-        outputs=[news_table, news_cloud, news_status],
-        queue=False,
-    )
+            inputs=[news_category, news_keyword, news_source, news_region, news_topic, news_order, keyword_method],
+            outputs=[news_table, news_cloud, news_status],
+            queue=False,
+        )
     news_refresh.click(
         _safe(service.refresh_news, section_styles=False),
         inputs=[news_category, news_keyword, news_source, news_region, news_topic, news_order, keyword_method],

@@ -1,0 +1,28 @@
+# File format: YAML. Encoding: UTF-8.
+zh:
+  gdp: [年初至今的国内生产总值较上年同期的变化率。, 上升表示累计同比增速加快。, 下降表示累计同比增速放慢。]
+  cpi: [居民消费价格较上年同月的变化率。, 上升意味着消费品和服务价格同比涨幅扩大或跌幅收窄。, 下降意味着同比涨幅收窄或跌幅扩大。]
+  ppi: [工业生产者出厂价格较上年同月的变化率。, 上升通常意味着出厂价格同比走强。, 下降通常意味着出厂价格同比走弱。]
+  pmi: [制造业采购经理调查指数。高于 50 表示扩张，低于 50 表示收缩。, 低于 50 时上升通常表示收缩趋缓。, 高于 50 时下降通常表示扩张趋缓。]
+  m2: [广义货币余额较上年同月的变化率。, 上升表示广义货币同比增长加快。, 下降表示增长放慢，需结合信用及经济活动判断。]
+  social_finance: [实体经济当月从金融体系获得的融资增量。, 上升表示当月新增融资更多。, 下降表示当月新增融资更少，注意季节性和发行节奏。]
+  lpr: [一年期人民币贷款市场报价利率。, 上升通常推高相应期限的贷款定价基准。, 下降通常降低定价基准，实际利率还取决于加点和重定价时间。]
+  lpr5: [五年期以上人民币贷款市场报价利率。, 上升通常推高相应长期贷款的定价基准。, 下降通常降低定价基准，房贷的实际变化取决于合同。]
+en:
+  gdp: [Change in cumulative economic output against the same period last year., A rise means faster year-over-year growth., A fall means slower year-over-year growth.]
+  cpi: [Consumer prices compared with the same month last year., A rise means faster annual price growth or a smaller decline., A fall means slower annual price growth or a larger decline.]
+  ppi: [Industrial selling prices compared with the same month last year., A rise generally indicates firmer annual factory-gate pricing., A fall usually indicates weaker annual factory-gate pricing.]
+  pmi: ["Manufacturing survey index. Above 50 indicates expansion. Below 50 indicates contraction.", A rise below 50 signals that contraction is easing., A fall above 50 signals that expansion is slowing.]
+  m2: [Year-over-year growth in broad money., A rise signals faster broad money growth., A fall signals slower growth. Read alongside credit and economic activity.]
+  social_finance: [Financing obtained by the real economy during the month., A rise means more new financing., A fall means less new financing. Consider seasonality and issuance.]
+  lpr: [One-year loan prime rate., A rise generally lifts the relevant loan pricing benchmark., A fall generally lowers the benchmark. Actual rates depend on spreads and resets.]
+  lpr5: [Over-five-year loan prime rate., A rise generally lifts the long-term loan pricing benchmark., A fall generally lowers the benchmark. Mortgage rates depend on the contract.]
+methodology:
+  gdp: https://www.stats.gov.cn/zs/tjws/zytjzbqs/gnsczz/202502/t20250226_1958799.html
+  cpi: https://www.stats.gov.cn/zs/tjws/tjzb/202301/t20230101_1903797.html
+  ppi: https://www.stats.gov.cn/zs/tjws/tjzb/202301/t20230101_1903797.html
+  pmi: https://www.stats.gov.cn/zwfwck/sjfb/202609/t20260930_1965449.html
+  m2: https://www.pbc.gov.cn/zhengcehuobisi/125207/125227/125957/5347949/afbfa5df25ee45889d916a2819b60a43/2024110815410752868.pdf#page=12
+  social_finance: https://www.pbc.gov.cn/diaochatongjisi/attachDir/2025/11/2025110511302392865.pdf
+  lpr: https://www.chinamoney.com.cn/chinese/bklpr/
+  lpr5: https://www.chinamoney.com.cn/chinese/bklpr/

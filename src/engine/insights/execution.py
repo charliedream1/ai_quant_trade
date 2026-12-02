@@ -16,7 +16,9 @@ from .research import run_research
 from .store import InsightStore
 
 
-def execute(run: dict[str, Any], store: InsightStore, config: dict[str, Any], cancelled=None) -> None:
+def execute(
+    run: dict[str, Any], store: InsightStore, config: dict[str, Any], cancelled=None, *, collect=None, publish=None
+) -> None:
     started = monotonic()
     directory = store.directory(run["run_id"])
 
@@ -37,15 +39,18 @@ def execute(run: dict[str, Any], store: InsightStore, config: dict[str, Any], ca
 
     try:
         payload = run["request"]
-        save_json("request.json", payload)
+        save_json("request.json", {key: value for key, value in payload.items() if key != "_workspace_owner"})
         run["model"] = validate_backend(payload, config)
         payload["_provider_snapshot"] = run["model"]
-        save_json("request.json", payload)
+        saved_request = (
+            {key: value for key, value in payload.items() if not key.startswith("_")} if collect else payload
+        )
+        save_json("request.json", saved_request)
         skill, resources = load_skill(payload["kind"], config)
         run["skills"] = {name: item["sha256"] for name, item in resources.items()}
         emit("skill", config["messages"]["skill_loaded"], run["skills"])
         emit("stage", config["messages"]["collecting"])
-        evidence = EvidenceCollector(payload, config, emit).collect()
+        evidence = collect(payload, emit) if collect else EvidenceCollector(payload, config, emit).collect()
         save_json("evidence.json", evidence)
         emit("stage", config["messages"]["collected"], {"sources": len(evidence["sources"]), "gaps": evidence["gaps"]})
         report = run_research(
@@ -62,7 +67,10 @@ def execute(run: dict[str, Any], store: InsightStore, config: dict[str, Any], ca
         )
         emit("stage", config["messages"]["rendering"])
         save_json("report.json", report)
-        (directory / "report.html").write_text(render_report(report, evidence, run, config), encoding="utf-8")
+        artifact = directory / "report.html"
+        artifact.write_text(render_report(report, evidence, run, config), encoding="utf-8")
+        if publish:
+            publish(artifact, run["run_id"])
         run.update(status="partial", title=report["title"], gaps=evidence["gaps"] + report["missing"])
         emit("artifact", config["messages"]["saved"], {"file": "report.html"})
     except Exception as exc:

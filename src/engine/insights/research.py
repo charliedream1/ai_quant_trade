@@ -71,7 +71,9 @@ def run_research(
         system=config["prompts"]["system"],
         instruction=task["instruction"],
         sections=json.dumps(task["sections"], ensure_ascii=False),
-        request=json.dumps(payload, ensure_ascii=False),
+        request=json.dumps(
+            {key: value for key, value in payload.items() if not key.startswith("_")}, ensure_ascii=False
+        ),
         skill=skill_text,
         resource_index=json.dumps(list(resources), ensure_ascii=False),
         evidence=json.dumps(evidence, ensure_ascii=False),

@@ -47,9 +47,9 @@ class StockResearchMixin:
             quotes = data.stock_quotes(list(dict.fromkeys(symbols))[:60])
         except (ValueError, RuntimeError, OSError):
             quotes = []
-            for item in list(dict.fromkeys(symbols))[:20]:
+            for candidate_symbol in list(dict.fromkeys(symbols))[:20]:
                 try:
-                    quotes.append(data.stock_quote(item))
+                    quotes.append(data.stock_quote(candidate_symbol))
                 except (ValueError, RuntimeError, OSError):
                     continue
         filter_text = str(industry or "").strip().casefold()

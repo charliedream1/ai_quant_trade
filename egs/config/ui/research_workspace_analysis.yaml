@@ -1,0 +1,63 @@
+# File format: YAML. Encoding: UTF-8.
+storage:
+  root_env: ALL_IN_ONE_RESEARCH_OUTPUT_ROOT
+  directory: aiquant-research
+  min_free_bytes: 268435456
+limits:
+  default_days: 30
+  max_days: 366
+  records_per_source: 12
+  history: 20
+  poll_ms: 1000
+market_zones: {CN: Asia/Shanghai, HK: Asia/Hong_Kong, US: America/New_York}
+permissions:
+  codex: [read-only, workspace-write]
+  workbuddy: [read-only]
+presets:
+  market_overview:
+    scope: market
+    preferred_tab: quotes
+    label: {zh: 市场与宏观, en: Market and macro review}
+    method: economics
+    sources: [indices, macro]
+    guide: market_macro
+  market_themes:
+    scope: market
+    label: {zh: 行业与题材, en: Sectors and themes}
+    method: market
+    sources: [sectors, market_news]
+    guide: sectors
+  market_news:
+    scope: market
+    preferred_tab: news
+    label: {zh: 新闻与政策, en: News and policy}
+    method: news
+    sources: [market_news]
+    guide: market_news
+  market_documents:
+    scope: market
+    label: {zh: 研报摘要, en: Research report digest}
+    method: documents
+    sources: [reports]
+    guide: research_reports
+  stock_fundamentals:
+    scope: stock
+    preferred_tab: fundamentals
+    label: {zh: 基本面与财务, en: Fundamentals and financials}
+    method: economics
+    sources: [company, financials]
+    guide: company_financials
+  stock_technical:
+    scope: stock
+    preferred_tab: technical
+    label: {zh: 技术与风险, en: Technicals and risk}
+    method: stock
+    sources: [price_history]
+    guide: company_technicals
+  stock_news:
+    scope: stock
+    preferred_tab: disclosures
+    label: {zh: 新闻与公告, en: News and disclosures}
+    method: news
+    sources: [stock_news, reports]
+    guide: company_events

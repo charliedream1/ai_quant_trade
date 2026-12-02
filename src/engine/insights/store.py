@@ -74,7 +74,7 @@ class InsightStore:
                     logger.warning("忽略无法读取的报告事件 | run={} line={}", run_id, index + 1)
             return rows
 
-    def history(self, limit: int) -> list[dict[str, Any]]:
+    def history(self, limit: int, *, owner=None, market=None, symbol=None) -> list[dict[str, Any]]:
         rows = []
         candidates = []
         for path in self.root.glob("*/run.json"):
@@ -92,6 +92,13 @@ class InsightStore:
                     or not isinstance(row["request"]["kind"], str)
                 ):
                     raise ValueError("invalid report shape")
+                request = row["request"]
+                if request.get("_workspace_owner") != owner:
+                    continue
+                if owner and (
+                    request.get("market") != market or request.get("page_inputs", {}).get("symbol") != symbol
+                ):
+                    continue
                 rows.append(row)
                 if len(rows) >= limit:
                     break

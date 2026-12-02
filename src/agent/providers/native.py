@@ -1,5 +1,6 @@
 """Versioned noninteractive native protocols, without shell command construction."""
 
+import os
 import re
 import shutil
 import subprocess
@@ -19,6 +20,10 @@ def executable(backend: str) -> str | None:
     configured = resolve_env_value(profile["executable_env"])
     candidate = configured or next((path for name in profile["executables"] if (path := shutil.which(name))), None)
     if not candidate:
+        if backend == "codex" and os.name == "nt" and os.environ.get("LOCALAPPDATA"):
+            install = Path(os.environ["LOCALAPPDATA"]) / "OpenAI" / "Codex" / "bin"
+            binaries = sorted(install.glob("*/codex.exe"), key=lambda item: item.stat().st_mtime, reverse=True)
+            return str(binaries[0].resolve()) if binaries else None
         return None
     path = Path(candidate)
     return str(path.resolve()) if path.is_file() else shutil.which(candidate)

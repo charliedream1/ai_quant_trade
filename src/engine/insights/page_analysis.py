@@ -15,6 +15,7 @@ from src.data import current_market
 
 from .config import insight_config
 from .execution import execute
+from .research_workspace import guide_preset
 from .store import InsightStore
 
 PAGE_EVIDENCE: ContextVar[dict | None] = ContextVar("page_analysis_evidence", default=None)
@@ -56,26 +57,29 @@ def settings(preset, language="en"):
         "method_resources": page_cfg["resources"][preset["method"]],
         "shared_model_client": True,
     }
+    if preset.get("guide_resource"):
+        cfg["tasks"]["page_analysis"]["method_resources"] = [preset["guide_resource"]]
     cfg["ui"]["verification"] = page_cfg["ui"]["verification"]
     cfg["ui"].update(page_cfg["report_copy"][language])
     return cfg
 
 
-def start(task, provider, inputs):
+def start(task, provider, inputs, *, collect=None, publish=None):
     with LOCK:
-        return _start(task, provider, inputs)
+        return _start(task, provider, inputs, collect=collect, publish=publish)
 
 
-def _start(task, provider, inputs):
+def _start(task, provider, inputs, *, collect=None, publish=None):
     cfg = analysis_config()
-    if task not in cfg["presets"]:
+    preset = guide_preset(task) if collect else cfg["presets"].get(task)
+    if preset is None:
         raise ValueError(cfg["ui"]["invalid"])
-    preset, market = cfg["presets"][task], current_market()
+    market = current_market()
     language = "zh" if provider.get("language") == "zh" else "en"
     report_copy = {**cfg["ui"], **cfg["report_copy"][language]}
     if market == "US" and get_settings().data_mode != "mock":
         raise ValueError(cfg["ui"]["no_real_us"])
-    sources = evidence(preset, inputs)
+    sources = evidence(preset, inputs) if collect is None else []
     page = CURRENT_PAGE.get()
     if page is None:
         raise ValueError(cfg["ui"]["missing"])
@@ -90,7 +94,7 @@ def _start(task, provider, inputs):
         "page_task": task,
         "page_run_id": identifier,
         "market": market,
-        "end_date": date.today().isoformat(),
+        "end_date": provider.get("end_date") or date.today().isoformat(),
         "page_inputs": inputs,
         "timeframe": "daily",
     }
@@ -120,6 +124,8 @@ def _start(task, provider, inputs):
                     store,
                     settings(preset, language),
                     cancelled=lambda: cancelled.is_set() or stop.is_set() or monotonic() >= deadline,
+                    collect=collect,
+                    publish=publish,
                 )
                 if cancelled.is_set() or stop.is_set() or monotonic() >= deadline:
                     run["status"] = "cancelled"

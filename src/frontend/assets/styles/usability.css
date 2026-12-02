@@ -152,3 +152,15 @@ html.gradio-embedded #page-skill-standalone-slot, #page-skill-panel:not(:has(> .
   line-height: 1.2;
 }
 .workbench-report-title .prose p { margin: 0; }
+.research-data-source {
+  display: block;
+  font-size: .78rem;
+  color: var(--body-text-color-subdued, currentColor);
+  overflow-wrap: anywhere;
+}
+.macro-indicator-guide { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+.macro-explanation > summary { cursor: pointer; padding: 6px 9px; border: 1px solid var(--border-color-primary); border-radius: 5px; }
+.macro-explanation[open] { grid-column: 1 / -1; }
+.macro-explanation[lang="en"] { display: none; }
+html[data-ui-lang="en"] .macro-explanation[lang="zh"] { display: none; }
+html[data-ui-lang="en"] .macro-explanation[lang="en"] { display: block; }

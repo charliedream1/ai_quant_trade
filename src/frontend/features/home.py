@@ -13,6 +13,7 @@ from src.engine.market.news_topics import policy as keyword_policy
 from ..common.callbacks import safe
 from ..common.components import plot as _plot
 from ..common.components import table
+from ..common.data_sources import source_footer, table_sources
 from ..handlers import DomainHandler
 from ..service.foundation import ACCOUNT_MODE_CHOICES, switch_ui_market
 from ..service.home_tables import home_styled_frame
@@ -100,6 +101,9 @@ def render_home(
                 actions = table("待处理事项明细", elem_classes=["home-semantic-table"])
                 strategy = table("策略与任务状态", elem_classes=["home-semantic-table"])
 
+        sources = gr.HTML(source_footer())
+        indices.change(table_sources, indices, sources, queue=False)
+
     def bind(event: Callable[..., Any], force: bool, *, account_only: bool = False) -> None:
         def keep(state, revision):
             return state["revision"] == revision
@@ -150,9 +154,7 @@ def render_home(
             outputs=[market_brief, sentiment, sectors, indices, watchlist],
             queue=False,
         )
-        event(
-            safe(news_load), inputs=[account_mode, keyword_mode, selection], outputs=[news, themes], queue=False
-        )
+        event(safe(news_load), inputs=[account_mode, keyword_mode, selection], outputs=[news, themes], queue=False)
 
     def market_changed(value: str, state):
         market = normalize_market(value)

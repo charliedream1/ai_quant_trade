@@ -33,14 +33,30 @@ def test_all_registered_view_tasks_mount_without_generation(cli_command, monkeyp
                 elif previous != (module, view):
                     if previous[0] != module:
                         page.locator(f'[data-workspace-module="{module}"]').click()
-                    page.locator(f'[data-workspace-view-module="{module}"][data-workspace-view="{view}"]').click()
+                    destination = page.locator(f'[data-workspace-view-module="{module}"][data-workspace-view="{view}"]')
+                    if destination.count():
+                        destination.click()
+                    else:
+                        page.goto(
+                            cli_command.base_url + f"/app/?module={module}&view={view}&tab={tab}",
+                            wait_until="domcontentloaded",
+                        )
                 previous = (module, view)
                 frame = page.frame_locator("iframe.workspace-frame.active")
                 if group:
                     selected_tab = frame.locator(f'#{group["id"]} [data-tab-id="{tab}"]')
                     selected_tab.click(timeout=90000)
                     expect(selected_tab).to_have_attribute("aria-selected", "true")
-                    frame.locator("#research-workspace-actions .page-report-action").click(timeout=90000)
+                    action = frame.locator("#research-workspace-actions .page-report-action")
+                    if module == "market" and view in {"analysis", "stock"}:
+                        with page.expect_popup() as opened:
+                            action.click(timeout=90000)
+                        report_page = opened.value
+                        expect(report_page.locator("#tasks button").first).to_be_visible(timeout=20000)
+                        assert called == []
+                        report_page.close()
+                        continue
+                    action.click(timeout=90000)
                 else:
                     page.locator("#workspace-page-report").click(timeout=90000)
                 frame.get_by_text("Analysis options", exact=True).click(timeout=90000)

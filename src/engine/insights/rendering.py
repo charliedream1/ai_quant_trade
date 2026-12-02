@@ -14,6 +14,8 @@ def charts(evidence: dict[str, Any], config: dict[str, Any]) -> list[str]:
     colors = config["defaults"]
     for source in evidence["sources"]:
         kind, rows = source["kind"], source["data"]
+        if isinstance(rows, dict):
+            rows = rows.get("recent_bars" if kind == "price_history" else "snapshot", [])
         if kind in {"indices", "sectors"}:
             valid = [row for row in rows if isinstance(row.get("change_pct"), (float, int))]
             if not valid:

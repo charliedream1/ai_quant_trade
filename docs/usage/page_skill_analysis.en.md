@@ -3,7 +3,9 @@
 Select **Page analysis** in the left sidebar of a supported research view to
 open its report drawer. Opening the drawer loads the model catalog for the
 selected CLI. Generation starts when you click **Generate HTML report**.
-Market Research also offers this report action next to its rule controls.
+Market and Stock Analysis open their report tools in a new browser tab. Set the CLI, model, reasoning effort, permissions, inclusive date range, and output subdirectory, then select a report preset. Codex defaults to read-only. The write option applies to the job directory. The report records data coverage and revision limits.
+
+The directory field accepts a subfolder of the server's report root. Configure an absolute root with `ALL_IN_ONE_RESEARCH_OUTPUT_ROOT`. Windows checks fixed data drives from the last drive letter. Linux defaults to the configured application data directory. Report HTML and CLI scratch files use the selected root. If an IDE launch cannot find Codex, set `ALL_IN_ONE_CODEX_CLI` to its full executable path in the server environment.
 
 1. Select the CLI and model. The catalog is shared across the workspace and
    reused daily. Click **Refresh models** to query it again. The drawer displays

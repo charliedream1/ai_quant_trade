@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 import threading
 import time
@@ -52,12 +51,18 @@ class CodexCliRunner:
     display_name = "Codex CLI"
 
     def __init__(
-        self, project_root: Path | None = None, timeout_seconds: float | None = None, *, access_mode: str = "read-only"
+        self,
+        project_root: Path | None = None,
+        timeout_seconds: float | None = None,
+        *,
+        access_mode: str = "read-only",
+        temp_directory: Path | None = None,
     ) -> None:
         self.project_root = (project_root or PROJECT_ROOT).resolve()
         if access_mode not in {"read-only", "workspace-write"}:
             raise ValueError("不支持的CLI访问权限")
         self.access_mode = access_mode
+        self.temp_directory = temp_directory
         configured = (
             timeout_seconds
             if timeout_seconds is not None
@@ -67,8 +72,9 @@ class CodexCliRunner:
 
     @staticmethod
     def executable() -> str | None:
-        configured = str(os.environ.get("ALL_IN_ONE_CODEX_CLI", "")).strip()
-        return configured or shutil.which("codex")
+        from src.agent.providers.native import executable
+
+        return executable("codex")
 
     def command(
         self,
@@ -92,6 +98,19 @@ class CodexCliRunner:
             "--cd",
             str(self.project_root),
         ]
+        if self.temp_directory and self.access_mode == "workspace-write":
+            command.extend(
+                [
+                    "--config",
+                    "sandbox_workspace_write.writable_roots=[]",
+                    "--config",
+                    "sandbox_workspace_write.exclude_tmpdir_env_var=true",
+                    "--config",
+                    "sandbox_workspace_write.exclude_slash_tmp=true",
+                    "--config",
+                    "sandbox_workspace_write.network_access=false",
+                ]
+            )
         if model.strip():
             command.extend(["--model", model.strip()])
         if reasoning_effort.strip():
@@ -241,7 +260,10 @@ class CodexCliRunner:
             )
 
     def environment(self) -> dict[str, str]:
-        return process_environment("codex")
+        supplied = (
+            {name: str(self.temp_directory) for name in ("TEMP", "TMP", "TMPDIR")} if self.temp_directory else None
+        )
+        return process_environment("codex", supplied)
 
     def parse_event(self, value: dict[str, Any]) -> CodexStreamEvent | None:
         return _event_from_json(value)

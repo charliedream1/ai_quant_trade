@@ -8,14 +8,16 @@ from src.strategy.codex_cli import CodexCliRunner
 
 
 def test_codex_command_is_read_only_and_forwards_model_reasoning(monkeypatch, tmp_path: Path):
-    monkeypatch.setenv("ALL_IN_ONE_CODEX_CLI", "codex-test")
+    executable = tmp_path / "codex-test"
+    executable.touch()
+    monkeypatch.setenv("ALL_IN_ONE_CODEX_CLI", str(executable))
     command = CodexCliRunner(project_root=tmp_path).command(
         "你好",
         model="gpt-test",
         reasoning_effort="high",
         image_paths=[tmp_path / "image.png"],
     )
-    assert command[:4] == ["codex-test", "exec", "--json", "--ephemeral"]
+    assert command[:4] == [str(executable.resolve()), "exec", "--json", "--ephemeral"]
     assert "--sandbox" in command and command[command.index("--sandbox") + 1] == "read-only"
     assert ["--model", "gpt-test"] == command[command.index("--model") : command.index("--model") + 2]
     assert ["--config", "model_reasoning_effort=high"] == command[

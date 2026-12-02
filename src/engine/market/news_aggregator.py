@@ -102,6 +102,10 @@ class NewsAggregator:
             if region not in {"domestic", "overseas", "cross_border", "unknown"}:
                 raise ValueError("Unknown news geography")
             parts.append(("id IN (SELECT news_id FROM news_classification WHERE region=?)", region))
+        if category in {"domestic", "international", "cross_border", "unknown"}:
+            geography = {"international": "overseas"}.get(category, category)
+            parts.append(("id IN (SELECT news_id FROM news_classification WHERE region=?)", geography))
+            category = None
         if topic != "all":
             if topic not in {"finance", "policy"}:
                 raise ValueError("Unknown news subject")

@@ -12,7 +12,10 @@ from src.strategy.codex_cli import CodexCliRunner
 
 
 def current_commentary(task, backend):
-    return backend in {"codex", "workbuddy"} and analysis_config()["presets"][task]["method"] != "experiment"
+    from .research_workspace import guide_preset
+
+    preset = guide_preset(task) or analysis_config()["presets"][task]
+    return backend in {"codex", "workbuddy"} and preset["method"] != "experiment"
 
 
 def capability(task, selection):
@@ -52,7 +55,12 @@ def commentary(prompt, payload, cfg, emit):
     from .store import InsightStore
 
     capability(payload["page_task"], payload)
-    directory = InsightStore().directory(payload["page_run_id"])
+    from .research_workspace_storage import JOB_STORAGE
+
+    storage = JOB_STORAGE.get()
+    directory = (
+        storage.job_directory(payload["page_run_id"]) if storage else InsightStore().directory(payload["page_run_id"])
+    )
     if payload["backend"] == "workbuddy":
         ui = analysis_config()["ui"]
         emit("stage", ui["workbuddy_started"])
@@ -63,13 +71,15 @@ def commentary(prompt, payload, cfg, emit):
             cancelled=payload.get("_cancelled") or (lambda: False),
             system_prompt=cfg["prompts"]["system"],
             max_output_chars=cfg["defaults"]["max_output_chars"],
+            **({"temp_directory": directory} if storage else {}),
         )
         current_observation().finish(model=result["model"], usage=result["usage"])
         emit("stage", ui["workbuddy_finished"], {key: result[key] for key in ("model", "reported_cost", "duration_ms")})
         return result["text"]
     runner = CodexCliRunner(
         project_root=directory,
-        access_mode="read-only",
+        access_mode=payload.get("access_mode", "read-only"),
+        temp_directory=directory if storage else None,
         timeout_seconds=cfg["defaults"]["read_timeout"],
     )
     text = []

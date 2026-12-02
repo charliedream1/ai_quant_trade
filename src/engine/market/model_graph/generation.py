@@ -121,7 +121,9 @@ def workbuddy_paths():
     return installation, authentication, product
 
 
-def complete_workbuddy(prompt, *, model, directory, cancelled, system_prompt, max_output_chars=None):
+def complete_workbuddy(
+    prompt, *, model, directory, cancelled, system_prompt, max_output_chars=None, temp_directory=None
+):
     """Run the shared text-only desktop CLI with a private working profile."""
     cfg = config()["workbuddy"]
     limits = dict(config()["limits"])
@@ -151,7 +153,8 @@ def complete_workbuddy(prompt, *, model, directory, cancelled, system_prompt, ma
         raise ValueError(cfg["messages"]["model"])
     if cancelled():
         raise InterruptedError("WorkBuddy request cancelled")
-    environment = process_environment("document")
+    temporary = {key: str(temp_directory) for key in ("TEMP", "TMP", "TMPDIR")} if temp_directory else None
+    environment = process_environment("document", temporary)
     environment["ELECTRON_RUN_AS_NODE"] = "1"
     helper = SOURCE_ROOT / "src/agent/providers/workbuddy_login.cjs"
     try:

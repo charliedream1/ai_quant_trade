@@ -518,6 +518,11 @@ def create_app() -> FastAPI:
     ]
     for router in routers:
         app.include_router(router, prefix=cfg.api_prefix)
+    from src.api.routes import research_workspace
+
+    app.state.research_api_prefix = cfg.api_prefix
+    app.include_router(research_workspace.router, prefix=cfg.api_prefix)
+    app.include_router(research_workspace.page_router)
     log.info("backend api routers registered | count={} api_prefix={}", len(routers), cfg.api_prefix)
 
     @app.websocket("/ws")

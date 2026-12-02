@@ -12,6 +12,13 @@ from src.engine.insights.service import InsightReportService
 router = APIRouter(tags=["Skill 洞察报告"], route_class=ValidatedRoute)
 
 
+def public_detail(service, run_id):
+    run = service.detail(run_id)
+    if run["request"].get("_workspace_owner"):
+        raise HTTPException(404, "Report not found.")
+    return run
+
+
 class InsightRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     kind: str
@@ -55,20 +62,22 @@ def history():
 
 @router.get("/insights/runs/{run_id}")
 def detail(run_id: str):
-    return ok(InsightReportService().detail(run_id))
+    return ok(public_detail(InsightReportService(), run_id))
 
 
 @router.get("/insights/runs/{run_id}/events")
 def events(run_id: str):
     service = InsightReportService()
-    service.detail(run_id)
+    public_detail(service, run_id)
     return ok(service.store.events(run_id))
 
 
 @router.get("/insights/runs/{run_id}/files/{name}")
 def artifact(run_id: str, name: str):
     try:
-        path = InsightReportService().store.artifact(run_id, name)
+        service = InsightReportService()
+        public_detail(service, run_id)
+        path = service.store.artifact(run_id, name)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     # Attachments avoid running report JavaScript in the application origin.

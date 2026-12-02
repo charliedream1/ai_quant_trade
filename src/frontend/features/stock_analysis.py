@@ -17,6 +17,7 @@ from src.frontend.service.rule_graph_view import rule_graph_view
 from ..common.callbacks import safe as _safe
 from ..common.components import plot as _plot
 from ..common.components import table as _table
+from ..common.data_sources import source_footer, table_sources
 from ..handlers import DomainHandler
 from ..service.foundation import RELATION_TYPE_CHOICES
 from .economics import render_economics
@@ -62,7 +63,12 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
                 f'<a href="{escape(source, quote=True)}" target="_blank" rel="noopener noreferrer">公司资料原文</a>'
             )
         rows = values.loc[~values["指标"].isin(["公司简介", "业务描述", "经营范围", "公司资料来源"])]
-        return rows, escape(f"{details['公司名称'] or code} · {code} · {details['市场']}"), "".join(overview)
+        return (
+            rows,
+            escape(f"{details['公司名称'] or code} · {code} · {details['市场']}"),
+            "".join(overview),
+            source_footer(details.get("来源"), source),
+        )
 
     def rule_jobs():
         from src.engine.market.rule_graph_jobs import RuleGraphJobs
@@ -107,10 +113,11 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
             read_profile = gr.Button("读取上市公司概况", variant="primary", elem_id="stock-profile-load")
             introduction = gr.HTML(elem_id="stock-company-introduction")
             profile = _table("上市公司概况", 340)
+            profile_sources = gr.HTML(source_footer())
             read_profile.click(
-                _safe(load_profile, cancel_outputs=3),
+                _safe(load_profile, cancel_outputs=4),
                 inputs=stock_symbol,
-                outputs=[profile, security_title, introduction],
+                outputs=[profile, security_title, introduction, profile_sources],
             )
         with research_panel("technical"):
             stock_period = gr.Dropdown(["daily", "weekly", "monthly"], value="daily", label="K 线周期")
@@ -167,6 +174,15 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
                     outputs=[trend_status, trend_table, trend_plot],
                     queue=False,
                 )
+            technical_sources = gr.HTML(source_footer())
+            stock_summary.change(
+                lambda summary: source_footer(
+                    summary.split("数据源", 1)[-1].strip().strip("`") if "数据源" in summary else ""
+                ),
+                stock_summary,
+                technical_sources,
+                queue=False,
+            )
 
         with research_panel("financials"):
             financial_reset = render_economics(service, "fundamentals", shared_symbol=stock_symbol)
@@ -190,6 +206,8 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
                 inputs=[stock_symbol, news_days, news_start, news_end],
                 outputs=[stock_news_status, stock_news, stock_reports],
             )
+            news_sources = gr.HTML(source_footer())
+            stock_news.change(table_sources, stock_news, news_sources, queue=False)
         with research_panel("relationships"):
             relation_mode = gr.Radio(
                 [("快速证据", "quick"), *model_graph_config()["ui"]["modes"]],
@@ -346,10 +364,21 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
                 if mode == "model":
                     render_model_graph_panel(stock_symbol)
 
+            gr.HTML(source_footer("连线的来源与原文见各条关系的证据"))
+
         with research_panel("events-risk"):
             risk_query = gr.Button("计算风险指标", variant="primary", elem_id="stock-risk-load")
             stock_risk = _table("风险指标", 260, compact=True)
             risk_query.click(_safe(service.stock_risk), inputs=stock_symbol, outputs=stock_risk)
+            risk_sources = gr.HTML(source_footer())
+            stock_risk.change(
+                lambda rows: (
+                    source_footer(*rows["依据"].dropna().astype(str).unique()) if "依据" in rows else source_footer()
+                ),
+                stock_risk,
+                risk_sources,
+                queue=False,
+            )
     stock_query.click(
         _safe(service.stock),
         inputs=[stock_symbol, stock_period, stock_count],
@@ -367,6 +396,10 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
         (stock_news, []),
         (stock_reports, []),
         (profile, []),
+        (profile_sources, source_footer()),
+        (technical_sources, source_footer()),
+        (news_sources, source_footer()),
+        (risk_sources, source_footer()),
         (introduction, ""),
         (stock_watch_status, ""),
         (stock_watchlist, []),

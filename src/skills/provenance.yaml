@@ -1,6 +1,11 @@
 # 文件格式：YAML，编码：UTF-8
 copied_on: '2026-10-22'
 source: WorkBuddy local installed skills
+research_workspace_adaptations:
+  market_review: [market_macro, market_news]
+  financial_research_reports: [sectors, research_reports]
+  company_analysis: [company_financials, company_technicals, company_events]
+  adaptation: Project-authored method summaries derived from the reviewed local Skill workflows. Source scripts, prompts and third-party dependencies are excluded.
 resources:
   - path: src/skills/market_review/SKILL.md
     source_resource: market-review/SKILL.md

@@ -29,7 +29,8 @@ def test_semantic_extraction_keeps_only_evidenced_phrases(monkeypatch):
     monkeypatch.setattr(news_bge, "_provider", lambda: ("local", lambda texts: [[0, 1], [1, 0], [1, 0]]))
     result, label = news_bge.extract_phrases(rows, lexical_label="TF-IDF")
     assert label == "本地 BGE 语义抽取"
-    assert result == [rows[1], rows[0]]
+    assert [item["keyword"] for item in result] == [rows[1]["keyword"], rows[0]["keyword"]]
+    assert result[0]["semantic_weight"] > result[1]["semantic_weight"]
 
 
 def test_macro_report_preserves_latest_rows_for_each_series():
