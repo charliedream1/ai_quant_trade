@@ -1,29 +1,16 @@
 # 策略工坊：级联、组合与风控
 
-2026-11-23. The workshop opens in view mode. Choose **Edit** to change node
-properties, move nodes, or drag from an output handle to a compatible input.
-Choose a plus button on a node to place a compatible downstream component on
-that side. The inspector displays the selected node's properties on the right.
-Choose **Save version** to record the definition and layout as a new revision,
-or **Cancel editing** to discard the working copy.
+工坊默认打开浏览模式。点击「编辑」后可移动节点、调整右侧属性，或从输出端拖到兼容的输入端。点击节点旁的加号可添加相应的下游组件。保存后，策略定义和画布布局会成为一个新版本。
 
-Use the strategy selector to load a previously saved revision. Choose
-**Backtest saved version**, enter your execution parameters, and run.
-Below the canvas, open **Run strategy** to set other execution modes.
-**Run results** opens for a new run or when you reopen an item from
-**Run history**. Use **Definition and publishing** for the YAML draft,
-validation and frozen versions. **Advanced editing** contains the
-structured editor and component catalog.
+在策略选择器中打开已保存版本，点击「回测已保存版本」，填写执行参数并提交。「运行策略」提供其他执行模式。「运行历史」可恢复产物和过程。「定义与发布」用于查看 YAML、校验和冻结版本，「高级编辑」提供结构化编辑器与组件目录。
 
-2026-11-04: [Extended strategy recipes](strategy_extensions.md) add cross-asset/sector ETF allocation, dated financial factors, benchmark-relative enhancement and an evidence-import panel. Exact signal definitions, timing, accounting and public sources are retained in [Strategy methods](../principles/strategy_methods.md).
-
-The November 21 non-Agent research study records the candidate grids, holdout performance, execution-cost stress and independent ledger checks for the registered strategy templates. [Backtests and tuning](non_agent_strategy_tuning.md)
+扩展方案涵盖跨资产及行业 ETF 配置、时点财务因子和基准相对增强。回测记录保存候选参数网格、留出表现、成本压力测试和独立账本核对。[扩展策略](strategy_extensions.md) · [策略方法](../principles/strategy_methods.md) · [回测与调优](non_agent_strategy_tuning.md)
 
 2026-10-26：图形策略工坊为“策略构建”的默认二级入口，策略管理提供快捷链接；ETF和统一因子研究也已列入同级导航。界面整合、结果与实际截图见[统一入口指南](navigation_and_environment.md)。
 
 2026-10-25更新：纯量化回测的费用可在全宽“交易成本与执行假设”区覆盖，单独冻结本次执行配置，保留原策略版本。结构、模型和风控变化仍需重新发布；前向模拟沿用冻结执行条件。操作与配图见[交易成本指南](backtest_execution.md)。
 
-2026-10-23。入口为左侧 **策略构建 → 策略工坊**。工坊按需加载；进入其他模块再切回时保留当前表单。它使用独立的组合批次引擎，已有单策略导入和回测继续可用。The interactive canvas is verified with Gradio 6.3 and 6.16.
+入口为「策略构建 → 图形策略工坊」。工坊按需加载。切回工坊时，可继续查看当前表单。工坊使用组合批次引擎，普通单策略回测也可在策略研究工作台运行。
 
 ![策略工坊与实际运行结果](assets/screenshots/18-strategy-workshop.jpg)
 

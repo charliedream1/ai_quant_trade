@@ -15,6 +15,7 @@
 | 安装、登录并接入AI命令行工具 | [AI CLI安装](cli_installation.md) |
 | 读懂首页与研究结果 | [总览](dashboard.md)、[行情与因子](market_research.md)、[研报论文](reports.md) |
 | 首次导入和回测策略 | [策略导入](strategy_import.md)、[回测结果核对](backtest.md) |
+| 准备行情与股票池，训练并比较策略版本 | [策略研究工作台](strategy_workbench.md) |
 | 设置手续费、税费、滑点和执行假设 | [交易成本与执行设置](backtest_execution.md) |
 | 验证模型与模拟账户 | [模型策略](model_strategies.md)、[模拟交易](paper_trading.md) |
 | 网页对话、附件、后台和项目会话 | [AI 工作台](ai_workspace.md) |
@@ -30,7 +31,7 @@
 | 三角色Alpha、主题和市场体制实验 | [Alpha研究](alpha_mining.md) |
 | 理解为什么这样组织 | [系统原理](../principles/architecture.md) |
 | 调整启动、日志和数据源 | [配置说明](configuration.md) |
-| 管理资料和定时任务 | [知识库](knowledge.md)、[自动化](automation.md) |
+| 管理资料、使用原文引用和定时任务 | [知识库](knowledge.md)、[SAG2 问答](sag_knowledge_qa.md)、[自动化](automation.md) |
 | 导入股票池/因子池并校验文件 | [资源池模板](resource_pools.md) |
 | 阅读Office/PDF/HTML或编辑Markdown | [文件阅读与编辑](file_reader.md) |
 | 阅读分章课程及查找系统帮助 | [学习空间](workspace_learning.md) |

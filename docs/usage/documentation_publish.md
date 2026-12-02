@@ -1,13 +1,8 @@
 # 文档构建、预览与发布
 
-## Local agent privacy
+## 本地智能体隐私
 
-Both documentation configurations exclude local `.codex`, `.trae`, and
-`.workbuddy` directories at any depth. Keep memories, sessions, authentication
-state, and task transcripts local; do not copy them into public guide pages or
-assets. Git and Docker have independent exclusion rules. Shared project skills
-may be reviewed as source files, but local agent memory is never a publishing
-input. Publication regression tests use synthetic markers only.
+两套文档配置均排除各级目录中的 `.codex`、`.trae` 和 `.workbuddy`。记忆、会话、认证状态与任务稿件保留在本地。Git 和 Docker 的排除规则分别配置。发布回归测试使用合成标记。
 
 本仓库使用MkDocs。公开文档站和应用内帮助共享`docs/`正文，但使用不同配置、环境及输出目录；不能把其中一套的命令直接当作另一套。
 
@@ -19,7 +14,7 @@ input. Publication regression tests use synthetic markers only.
 | Gradio内帮助站 | `mkdocs.platform.yml` | `.venv-secure`中的MkDocs，无需Material | `data/help_site/` |
 | 仅平台帮助的独立发布样例 | `egs/config/operations/mkdocs.publish.example.yaml` | 轻量MkDocs，继承`mkdocs.platform.yml` | `data/docs_publication/` |
 
-公开站采用Material与中英语言选择，保留原仓库的环境/FAQ/部署资料及新的量化工作台。平台使用/原理指南目前以中文为主，在英文站有明确回退；三份根README的语言版本不等于全部使用指南已经翻译成三种语言。`scripts/docs/docs_language.py`提供语言根目录地图，并让语言菜单使用i18n生成的当前页面链接，避免深层sitemap请求404或切换后退回首页；该Hook仅用于公开站，不修改环境包。
+公开站和应用内帮助均提供简体中文与英文。中文正文使用 `name.md`，英文正文使用 `name.en.md`。两种语言共用配图，导航和正文分别维护。更新功能说明时同步修改两份正文，共用的章节链接应保留相同的显式锚点。`scripts/docs/docs_language.py` 为两个站点提供当前页面的语言切换。应用内英文帮助入口为 `/help-docs/en/`。
 
 MkDocs负责把Markdown构建成静态文件；Read the Docs是可承载MkDocs的构建/托管服务，两者并不互斥。[MkDocs部署说明](https://www.mkdocs.org/user-guide/deploying-your-docs/)、[Read the Docs配置](https://docs.readthedocs.com/platform/stable/config-file/v2.html#mkdocs)。内置的readthedocs主题只是样式，不等于内容已上线。
 

@@ -24,8 +24,3 @@ def published(path: Path) -> bool:
         relative += "/"
     rules = configuration().get("exclude_docs", "").splitlines()
     return not pathspec.PathSpec.from_lines("gitwildmatch", rules).match_file(relative)
-
-
-def chinese_fallback(relative: str) -> bool:
-    roots = configuration().get("extra", {}).get("i18n_fallback_roots", [])
-    return any(relative == root or relative.startswith(root.rstrip("/") + "/") for root in roots)

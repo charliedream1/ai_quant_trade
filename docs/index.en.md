@@ -21,7 +21,7 @@ repository and are not mirrored into the published MkDocs site.
 
 ## Quant research workspace
 
-[Workspace walkthrough](usage/workspace.md) · [Platform overview](platform/index.md) · [User guide](usage/README.md) · [Design principles](principles/README.md). Start with installation, the nine modules and a first backtest, then add models, agents, local knowledge and CLI workflows. New platform guides currently fall back to Chinese; language selection does not translate their content.
+[Workspace walkthrough](usage/workspace.md) · [Strategy Research Workbench](usage/strategy_workbench.md) · [SAG2 knowledge Q&A](usage/sag_knowledge_qa.md) · [User guide](usage/README.md) · [Design principles](principles/README.md). Use the language menu to switch between Chinese and English on the current page.
 
 <div class="grid cards" markdown>
 

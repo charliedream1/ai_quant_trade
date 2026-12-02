@@ -1,6 +1,6 @@
 # 一体化工作台使用指南
 
-Python 3.10–3.14 compatibility, conditional dependency pins and E-drive environment configuration are documented in [Python compatibility](python_compatibility.md). Use a current patch release (minimum 3.10.1); separate Qlib/image workers require 3.11 or later. [Langfuse monitoring](langfuse_monitoring.md) covers optional agent/model tracing.
+主应用支持 Python 3.10–3.14，最低版本为 3.10.1。独立的 Qlib 与图片工作进程需要 Python 3.11 或更高版本。可选的智能体及模型轨迹由 Langfuse 观测功能提供。[Python 兼容性](python_compatibility.md) · [Langfuse 监控](langfuse_monitoring.md)
 
 本页是`src`应用的统一入口。工作台把行情、策略、回测、AI会话与知识资料放在同一Gradio网页，并提供共用业务规则的API和CLI。第一次使用建议先完成一轮规则策略回测，再接入模型、原生CLI或外部服务。
 

@@ -1,6 +1,6 @@
 # 快速上手
 
-Python 3.10–3.14 compatibility, conditional dependency pins and E-drive environment configuration are documented in [Python compatibility](python_compatibility.md). Use a current patch release (minimum 3.10.1); separate Qlib/image workers require 3.11 or later. [Langfuse monitoring](langfuse_monitoring.md) covers optional agent/model tracing.
+主应用支持 Python 3.10–3.14，最低版本为 3.10.1。Qlib 与图片工作进程需要 Python 3.11 或更高版本。[Python 兼容性](python_compatibility.md) · [Langfuse 监控](langfuse_monitoring.md)
 
 以下命令均在当前仓库根目录执行。先让网页、CLI使用同一个Python环境和后端地址，再检查具体功能；迁移后的文档构建与目录说明见[新仓库入口](../platform/migration.md)。
 

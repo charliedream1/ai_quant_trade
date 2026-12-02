@@ -90,6 +90,8 @@ their data independently.
 
 ### Strategy research workbench
 
+See the [step-by-step workbench guide](strategy_workbench.md) for setup, run versions and historical stock pools.
+
 In **Strategy Construction → Strategy Research Workbench**, choose an engine,
 market, data source, and saved strategy or Qlib model. Apply a stock pool or
 enter symbols for an ordinary or graphical backtest. For Qlib, choose a

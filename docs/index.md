@@ -19,6 +19,8 @@
 
 ## AIQuant智投帮助中心
 
+进入 [策略研究工作台](usage/strategy_workbench.md) 或 [SAG2 知识问答](usage/sag_knowledge_qa.md)。使用语言菜单可切换当前页面。
+
 [工作台使用路线](usage/workspace.md) · [平台概览](platform/index.md) · [使用文档](usage/README.md) · [原理文档](principles/README.md)。从安装、九模块入口和第一次回测开始，再按需使用模型、Agent、知识库与CLI；关键操作配实际界面及结果核对。
 
 <div class="grid cards" markdown>

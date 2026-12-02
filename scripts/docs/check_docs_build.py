@@ -16,7 +16,7 @@ import re
 import sys
 from pathlib import Path
 
-from docs_policy import chinese_fallback, published
+from docs_policy import configuration, published
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DOCS = REPO_ROOT / "docs"
@@ -115,8 +115,6 @@ def check_english_nav_translations_exist() -> list[str]:
     text = MKDOCS_YML.read_text(encoding="utf-8")
     errors: list[str] = []
     for line_no, path in _parse_simple_yaml_nav(text):
-        if chinese_fallback(path):
-            continue
         if path.startswith(("http://", "https://", "mailto:")):
             continue
         translated = _localized_markdown_path(path, "en")
@@ -126,11 +124,29 @@ def check_english_nav_translations_exist() -> list[str]:
     return errors
 
 
+def check_english_navigation_labels() -> list[str]:
+    def labels(items):
+        for item in items:
+            for label, target in item.items():
+                yield label
+                if isinstance(target, list):
+                    yield from labels(target)
+
+    cfg = configuration()
+    languages = next(plugin["i18n"]["languages"] for plugin in cfg["plugins"] if "i18n" in plugin)
+    english = next(language["nav_translations"] for language in languages if language["locale"] == "en")
+    return [
+        f"English navigation label missing or untranslated: {label}"
+        for label in sorted(set(labels(cfg["nav"])))
+        if label not in english or re.search(r"[\u4e00-\u9fff]", english[label])
+    ]
+
+
 def iter_publishable_default_markdown() -> list[Path]:
     files: list[Path] = []
     for path in DOCS.rglob("*.md"):
         rel = path.relative_to(DOCS).as_posix()
-        if not published(path) or chinese_fallback(rel):
+        if not published(path):
             continue
         if rel == "intro.md" or rel.startswith("snippets/"):
             continue
@@ -237,6 +253,7 @@ def main() -> None:
         ("i18n config", check_i18n_config()),
         ("nav files exist", check_nav_files_exist()),
         ("English nav translations exist", check_english_nav_translations_exist()),
+        ("English navigation labels", check_english_navigation_labels()),
         ("all publishable Markdown translated", check_all_publishable_markdown_translated()),
         ("auto markers", check_auto_markers()),
         ("no legacy runtime language switch", check_no_legacy_runtime_language_switch()),

@@ -1,42 +1,20 @@
 # 行情、因子与关系图谱
 
-Chinese macroeconomic series and A-share financial statements now have dedicated views under Market Research. See [Macroeconomics and corporate fundamentals](economic_analysis.md).
+市场分析提供宏观序列，个股分析提供公司财务报表。[宏观经济与公司基本面](economic_analysis.md)
 
 资源池新增“组合方案级联筛选”，可选择预置或已发布方案及API/Codex后端，按当前资源池执行并查看真实过程和HTML报告。操作见[策略工坊](strategy_composition.md)；空池和缺失历史不自动扩展为全市场。
 
 ## 入口与前置条件
 
-**Market Research** in the sidebar opens two pages. Use the tabs at the top of
-each page to choose a research view.
+在左侧「市场研究」下选择「市场分析」「个股分析」或「自选池与选股」。选择市场后核对报价时间和来源。
 
-| Page | Tabs |
+| 页面 | 主要操作 |
 | --- | --- |
-| Market Analysis | Quotes and Sectors, Macroeconomics, Market News, Resource Pools, Screening and Validation |
-| Stock Analysis | Fundamentals, Technical Analysis, Financial Analysis, News and Disclosures, Relationships, Events and Risk |
+| 市场分析 | 查看指数、板块、新闻和宏观观测 |
+| 个股分析 | 同一证券下查看基本面、技术、财务、披露和图谱 |
+| 自选池与选股 | 导入股票池，筛选候选并选择策略回测 |
 
-Market Analysis opens on Quotes and Sectors. Stock Analysis opens on
-Fundamentals and shares the current security across its tabs. Click a row in
-Screening and Validation and choose **Open selected stock** to inspect its
-company data. Use Relationships for the rule-based graph and the CLI graph,
-including progress, saved evidence and exports.
-In Financial Analysis, use the statement selector to view the balance sheet,
-income statement, cash flow statement and history from the same loaded snapshot.
-
-The page toolbar exposes the current tab's data and AI actions. Returning to a
-page restores the selected tab and its inputs in the same workspace. Existing
-links to quotes, news, macroeconomics, resources, recommendations, company
-financials and the relationship graph open the corresponding tabs.
-Factor research is available under **Strategy Construction**.
-
-On a narrow display, scroll the tab strip horizontally or use the arrow keys
-while a tab is focused. The security field remains above the stock tabs.
-After changing it, wait for the new security heading before requesting data.
-
-Select a news row to open its source, publication time and summary. Select a
-resource pool by name before previewing a CSV or Excel import. Saving a new
-pool selects it automatically. In Screening and Validation, load the named
-pool as the candidate universe and choose a strategy by name before starting
-a backtest. The task identifier appears after submission.
+打开新闻原文核对日期、摘要与出处。导入资源池先预览再提交。首次构图时可选择规则或命令行辅助方式，完成后核对关系方向与原文证据。
 
 ![市场研究与因子监控入口](assets/screenshots/02-market-research.jpg)
 

@@ -12,6 +12,8 @@
 | --- | --- |
 | [使用文档](../usage/README.md) | 怎样启动、看行情、导入策略、调参、回测、使用 AI 和 CLI；关键操作配截图 |
 | [原理文档](../principles/README.md) | 数据怎样流转、指标怎样计算、信号怎样执行、模型与多 Agent 如何工作 |
+| [策略研究工作台](../usage/strategy_workbench.md) | 保存股票池和数据配置，训练模型、回测和对照历史版本 |
+| [SAG2 知识问答](../usage/sag_knowledge_qa.md) | 配置排序后端、检索范围和证据筛选 |
 
 首次使用建议按 [快速上手](../usage/quick_start.md) → [导入策略](../usage/strategy_import.md) → [参数预览](../usage/strategy_parameters.md) → [回测与核对](../usage/backtest.md) 的顺序完成一轮。对话与附件见 [AI 工作台](../usage/ai_workspace.md)，终端操作见 [CLI](../usage/cli.md)。
 

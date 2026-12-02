@@ -43,6 +43,19 @@ def on_page_context(context, page, config, nav):
 def on_post_page(output, page, config):
     """Use i18n's explicit page links without Material's root-link interception."""
     alternates = getattr(page.file, "alternates", {})
+    if config.extra.get("handbook_language_switch") and alternates:
+        language = str(page.file.locale)
+        controls = []
+        for locale, label in (("zh", "简体中文"), ("en", "English")):
+            alternate = alternates.get(locale)
+            if alternate is None:
+                continue
+            href = escape(get_relative_url(alternate.url, page.url), quote=True)
+            current = ' aria-current="page"' if locale == language else ""
+            controls.append(f'<a href="{href}" hreflang="{locale}" lang="{locale}"{current}>{label}</a>')
+        label = "语言" if language == "zh" else "Language"
+        menu = f'<nav class="handbook-language" aria-label="{label}">{"".join(controls)}</nav>'
+        output = re.sub(r'(<div[^>]+role="main"[^>]*>)', lambda match: match.group(1) + menu, output, count=1)
 
     def page_link(match):
         tag = match.group(0)

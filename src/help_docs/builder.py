@@ -96,7 +96,8 @@ def _needs_rebuild(source_dir: Path, config_path: Path, index_path: Path) -> boo
             return True
     except (OSError, KeyError, TypeError, yaml.YAMLError):
         return True
-    candidates = [config_path, source_dir / "index.md"]
+    candidates = [config_path, source_dir / "index.md", source_dir / "index.en.md"]
+    candidates.extend(config_path.parent / str(path) for path in configuration.get("hooks", []))
     for name in roots:
         root = (source_dir / str(name)).resolve()
         if not root.is_relative_to(source_dir.resolve()):

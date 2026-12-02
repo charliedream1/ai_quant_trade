@@ -38,15 +38,15 @@
 
 ## Optional agent and model observations
 
-Langfuse now supports the shared HTTP/OpenAI/LiteLLM model boundary, agent workflows, validated tools, SSE and native CLI invocation wrappers. Global monitoring remains disabled by default. Credentials and an explicit endpoint stay in local environment configuration; no prompt/output content is exported by default.
+Langfuse 可观测 HTTP、OpenAI 与 LiteLLM 调用、智能体工作流、工具执行、流式响应及原生命令行工具。全局监控默认关闭。端点和凭据保存在本地环境。默认仅导出元数据。
 
-See [Langfuse monitoring](langfuse_monitoring.md) for configuration, actual coverage, SDK readiness status, privacy controls and live-deployment acceptance boundaries. Legacy GenericAgent enablement remains compatible; global settings take precedence.
+全局设置优先于 GenericAgent 的局部设置。可在诊断页面核对 SDK 状态、导出范围和脱敏配置。[Langfuse 监控](langfuse_monitoring.md)
 
-See [Messaging channels](messaging_channels.md) for optional Feishu/Lark, WeChat iLink and WeCom bindings, local credentials, durable notifications, remote permissions and confirmation rules. The gateway remains disabled until explicitly enabled.
+飞书、微信和企业微信需显式启用网关后再配对。分别配置凭据、通知订阅、远程权限及操作确认。[消息绑定与远程操作](messaging_channels.md)
 
 ## 存储模式
 
-Optional SAG REST retrieval, single-document scope and standard embedding/rerank alternatives are configured in `egs/config/knowledge/knowledge.yaml` with credentials only in local environment files. See [SAG knowledge questions](sag_knowledge_qa.md). Local keyword retrieval stays the default.
+SAG2 本地索引、单文档范围及证据筛选器可在 `egs/config/knowledge/knowledge.yaml` 中配置。扩展可用时使用 C 排序，失败时自动回退到 Python。外部筛选服务的凭据保存在本地环境。[SAG2 知识问答](sag_knowledge_qa.md)
 
 当前推荐 `SQLite 主库 + 文件系统文档存储 + Parquet 行情湖 + DuckDB 查询引擎`。
 

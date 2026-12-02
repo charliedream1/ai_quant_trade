@@ -8,6 +8,8 @@
 
 [**中文版**](README_ZH.md) | [**ENGLISH VERSION**](README.md)
 
+[GitHub Pages ドキュメント](https://charliedream1.github.io/ai_quant_trade/) · [セルフホスト版ドキュメント](https://37n0wjaom1fg3d3i6wm.traesite.cn/)
+
 [![License](https://img.shields.io/badge/License-Apache%202.0-brightgreen.svg)](https://opensource.org/licenses/Apache-2.0)
 [![Python-Version](https://img.shields.io/badge/Python-3.10%E2%80%933.14%20Workspace-brightgreen)](https://github.com/charliedream1/ai_quant_trade)
 [![Stars](https://img.shields.io/github/stars/charliedream1/ai_quant_trade?style=social)](https://github.com/charliedream1/ai_quant_trade)

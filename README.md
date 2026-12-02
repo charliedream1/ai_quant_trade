@@ -8,6 +8,8 @@
 
 [**中文版**](README_ZH.md) | [**日本語版**](README_JA.md)
 
+[GitHub Pages documentation](https://charliedream1.github.io/ai_quant_trade/) · [Self-hosted documentation](https://37n0wjaom1fg3d3i6wm.traesite.cn/)
+
 [![License](https://img.shields.io/badge/License-Apache%202.0-brightgreen.svg)](https://opensource.org/licenses/Apache-2.0)
 [![Python-Version](https://img.shields.io/badge/Python-3.10%E2%80%933.14%20Workspace-brightgreen)](https://github.com/charliedream1/ai_quant_trade)
 [![Stars](https://img.shields.io/github/stars/charliedream1/ai_quant_trade?style=social)](https://github.com/charliedream1/ai_quant_trade)
@@ -70,6 +72,8 @@
 
 | **Period** | **Major capability** |
 |:---|:---|
+| 2026.12 | [**SAG2 local ranking and bilingual help**](docs/usage/sag_knowledge_qa.en.md). Optional C ranking from bundled source, automatic Python fallback, and Chinese and English guides in both documentation sites. |
+| 2026.11 | [**Strategy Research Workbench**](docs/usage/strategy_workbench.en.md). Saved experiments, historical stock-pool presets, Qlib training, cost-aware backtests, saved baseline comparisons and factor research. |
 | 2026.11 | [**Integrated quant platform and deployment**](docs/usage/workspace.md): market research, strategy composition, fee-aware backtests, [responsive research workspace with independent homepage groups and progressive research sections](docs/usage/research_workspace.md), Python 3.10–3.14 compatibility, [installable wheel/sdist and pip/uv workflows](docs/usage/python_package.md), Docker runtime and Langfuse observability. |
 | 2026.11 | [**Research, strategies and risk**](docs/usage/economic_analysis.md): macroeconomics, [financial statements and market research](docs/usage/runtime_market_research.md), [Hong Kong HKD research](docs/usage/hong_kong_market.md), ETF and industry rotation, factor research, portfolio/risk composition and execution-aware backtests. |
 | 2026.11 | [**File knowledge and document Q&A**](docs/usage/knowledge.md): named libraries, batch research report and paper ingestion, automatic topic classification, publication filters, source previews, and SAG2 or zvec-grep retrieval. |

@@ -30,7 +30,7 @@
 
 ## CLI 只有日志、没有回复
 
-For a CLI connection failure in the workbench or floating assistant, check the installed program, account and selected model, then refresh the shared model catalog. For WorkBuddy, verify the configured desktop profile and select a model explicitly. Demo mode requires `ALL_IN_ONE_ENABLE_REAL_CLI=true`. [CLI models and billing](cli_model_catalog.md)
+命令行工具无法连接时，依次检查可执行文件、账号状态和模型，再刷新共享模型目录。使用 WorkBuddy 时还需核对桌面配置并明确选择模型。演示模式调用真实命令行工具需设置 `ALL_IN_ONE_ENABLE_REAL_CLI=true`。[命令行模型与计费](cli_model_catalog.md)
 
 2026-10-21 已修正工作台发送回调未被 Gradio 识别为生成器的问题；Enter 和按钮均可发送，悬浮 CLI 也逐事件更新。若出现“needed: 6, returned: 1”或把生成器显示成返回值，请确认服务加载了本次修复后的安全回调，并重启服务；只刷新浏览器不能替换已挂载的 Python 回调。多轮历史现在规范化文本内容块，不应再显示 text/type 字典串。
 

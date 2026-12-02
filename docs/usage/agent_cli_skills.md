@@ -87,7 +87,7 @@ CLI使用模型名称，API使用平台`model_id`。未登录、型号/强度不
 | `quant-regime-research` | 宏观PIT、截止、股债映射和独立配置；匿名日期体制研究 |
 | `quant-cn-debate` | 行情/原文数据集、时点；综合/质量/事件预置 |
 | `quant-contest-trade` | 行情/原文数据集、时点；事件/质量/行业预置与成熟成绩 |
-| `quant-stock-relations` | CN/HK target and authorized originals; directed business claims, citations and immutable graph history. See the [graph guide](model_stock_relationships.md). |
+| `quant-stock-relations` | 适用于内地及港股标的，基于获准原文生成有方向的业务关系、引用和历史图谱。[图谱指南](model_stock_relationships.md) |
 
 Alpha首次执行只完成发现，不能自动宣称验证通过。后续YAML在`request`提供已有`study_id`及`action: seal`、`validate`或`holdout`；留出还要提供`candidate_id`，仍执行同一冻结家族和一次性留出限制。已有研究不会因为新命令提供不同默认模型而修改其冻结配置。经济与技术人工复核仍使用原页面或`egs/entrypoints/cli.py alpha`命令。
 

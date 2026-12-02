@@ -45,6 +45,14 @@ def test_help_docs_builds_mkdocs_site(tmp_path):
         assert "市场与个股研究" in research.text
         assert "company-and-sector-research" in research.text
         assert client.get(settings.help_docs_mount_path + "/usage/research_workspace.en/").status_code == 404
+        assert 'href="../../en/usage/research_workspace/" hreflang="en"' in research.text
+        english = client.get(settings.help_docs_mount_path + "/en/usage/research_workspace/")
+        assert english.status_code == 200
+        assert '<html lang="en"' in english.text
+        assert "Research workspace controls" in english.text
+        assert 'href="../../../usage/research_workspace/" hreflang="zh"' in english.text
+        search_index = client.get(settings.help_docs_mount_path + "/search/search_index.json").json()["docs"]
+        assert any(row["location"].startswith("en/usage/strategy_workbench/") for row in search_index)
         image = client.get(settings.help_docs_mount_path + "/usage/assets/screenshots/07-backtest-charts.jpg")
         assert image.status_code == 200 and image.headers["content-type"].startswith("image/jpeg")
         for asset in (
@@ -133,11 +141,13 @@ class _PageResources(HTMLParser):
 
 
 def test_publication_template_resolves_source_relative_to_its_config(tmp_path):
-    configuration = load_config(config_file="egs/config/operations/mkdocs.publish.example.yaml", site_dir=str(tmp_path / "public"))
+    configuration = load_config(
+        config_file="egs/config/operations/mkdocs.publish.example.yaml", site_dir=str(tmp_path / "public")
+    )
     assert Path(configuration.docs_dir).resolve() == (Path.cwd() / "docs").resolve()
     assert configuration.site_url == "https://example.com/aiquant/"
     assert configuration.nav is not None
-    assert configuration.nav[1].get("使用文档")
+    assert any("使用文档" in item for item in configuration.nav)
 
 
 @pytest.mark.parametrize("prefix", ["/", "/aiquant/", "/project/docs/"])

@@ -1,6 +1,6 @@
 # 功能模块与入口
 
-Python 3.10–3.14 compatibility, conditional dependency pins and E-drive environment configuration are documented in [Python compatibility](python_compatibility.md). Use a current patch release (minimum 3.10.1); separate Qlib/image workers require 3.11 or later. [Langfuse monitoring](langfuse_monitoring.md) covers optional agent/model tracing.
+主应用支持 Python 3.10–3.14，最低版本为 3.10.1。Qlib 与图片工作进程需要 Python 3.11 或更高版本。[Python 兼容性](python_compatibility.md) · [Langfuse 监控](langfuse_monitoring.md)
 
 2026-10-26更新。左侧九个一级模块在同一个Gradio工作台切换，模块按需构建；图形工坊默认位于策略构建。实际配图、旧入口映射和独立环境见[统一入口指南](navigation_and_environment.md)。
 

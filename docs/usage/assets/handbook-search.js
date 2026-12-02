@@ -1,6 +1,7 @@
 /* Reuse the MkDocs index while supporting Chinese substrings and English terms. */
 (() => {
   const root = new URL("../../", document.currentScript.src);
+  const languagePrefix = document.documentElement.lang === "en" ? "en/" : "";
   let indexPromise;
 
   function loadIndex() {
@@ -48,7 +49,8 @@
         if (current !== revision || query.length < index.config.min_search_length) return;
         const terms = query.split(/\s+/);
         const candidates = index.docs.filter((entry) => {
-          if (!/^(usage|principles)\//.test(entry.location)) return false;
+          if (!entry.location.startsWith(languagePrefix)) return false;
+          if (!/^(usage|principles)\//.test(entry.location.slice(languagePrefix.length))) return false;
           const text = (entry.title + " " + entry.text).toLowerCase();
           return terms.every((term) => text.includes(term));
         });

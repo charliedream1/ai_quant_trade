@@ -8,6 +8,8 @@
 
 [**ENGLISH VERSION**](README.md) | [**日本語版**](README_JA.md)
 
+[GitHub Pages 文档](https://charliedream1.github.io/ai_quant_trade/) · [自建文档站](https://37n0wjaom1fg3d3i6wm.traesite.cn/)
+
 [![License](https://img.shields.io/badge/License-Apache%202.0-brightgreen.svg)](https://opensource.org/licenses/Apache-2.0)
 [![Python-Version](https://img.shields.io/badge/Python-3.10%E2%80%933.14%20Workspace-brightgreen)](https://github.com/charliedream1/ai_quant_trade)
 [![Stars](https://img.shields.io/github/stars/charliedream1/ai_quant_trade?style=social)](https://github.com/charliedream1/ai_quant_trade)
@@ -70,15 +72,12 @@
 
 | **时间** | **特性** |
 |:---|:---|
-| 2026.11 | [**Responsive workspace navigation**](docs/usage/page_navigation.md): cancel obsolete reads, graphs and previews while retaining drafts, shared readers and independent backtests. |
-| 2026.11.05 | [**Python compatibility and Langfuse monitoring**](docs/usage/python_compatibility.md): Python 3.10–3.14 with conditional dependency pins; [agent/model/tool observations](docs/usage/langfuse_monitoring.md), metadata-only defaults, safe exporter failure handling and [page navigation cancellation](docs/usage/page_navigation.md). |
-| 2026.11.06 | [**消息渠道与远程操作**](docs/usage/messaging_channels.md)：接入飞书/Lark、微信 iLink、企业微信，支持持久通知、授权确认和受限任务操作。 |
-| 2026.11.06 | [**SAG knowledge and document Q&A**](docs/usage/sag_knowledge_qa.md): optional SAG retrieval, isolated single-document questions, JEV/vector/standard rerank alternatives and explicit fallback traces. |
-| 2026.11.04 | [**Extended strategy recipes and sources**](docs/usage/strategy_extensions.md): cross-asset/sector ETF allocation, dated financial factors, benchmark-relative enhancement and historical evidence/accounting; [methods and references](docs/principles/strategy_methods.md); [real backtest findings and limits](docs/usage/strategy_backtest_validation.md). |
-| 2026.11.03 | [**Macroeconomics and corporate fundamentals**](docs/usage/economic_analysis.md): Chinese macroeconomic trends, A-share financial statements, accounting metrics, peer comparisons and optional evidence-backed model reports. |
-| 2026.11.03 | [**Model SDKs and shared RPM controls**](docs/usage/model_interfaces.md): selectable OpenAI/LiteLLM backends, shared request quotas, concurrency limits and unified retries. |
-| 2026.11.02 | [**File-based knowledge libraries**](docs/usage/knowledge.md): named libraries, Markdown heading chunks, multi-round keyword retrieval with zvec-grep, session attachments, source previews and report/paper downloads. |
-| 2026.11.01 | 🆕 [**一体化量化研究工作台**](docs/usage/workspace.md)：在同一Gradio应用内完成账户总览、行情研究、图形策略、含成本回测、AI项目会话和带引用的知识问答。 |
+| 2026.12 | [**SAG2 源码与双语帮助**](docs/usage/sag_knowledge_qa.md)。支持从源码构建 C 排序器，自动回退到 Python。公开文档和应用内帮助均可切换中英文。 |
+| 2026.11 | [**策略研究工作台**](docs/usage/strategy_workbench.md)。支持保存研究版本、选择历史股票池、训练 Qlib、含成本回测及基线对比。 |
+| 2026.11 | [**一体化量化平台**](docs/usage/workspace.md)。涵盖市场研究、港股行情、宏观和财务、因子监控与挖掘，以及范围独立的数据面板。 |
+| 2026.11 | [**模型、智能体与报告**](docs/usage/model_interfaces.md)。支持 OpenAI 和 LiteLLM、共享请求限额、Langfuse、技能报告与悬浮助手页面上下文。 |
+| 2026.11 | [**消息渠道与远程操作**](docs/usage/messaging_channels.md)。支持飞书、微信和企业微信的持久通知和授权操作。 |
+| 2026.11 | [**文件知识库**](docs/usage/knowledge.md)。支持具名知识库、研报与论文批量分类、单文档提问及原文引用。 |
 | 2026.10.31 | [**执行管理与研究证据**](docs/usage/access_and_execution.md)：自定义源码复核、冻结参数快照、后端过程状态、RAG引用及文件阅读/Markdown编辑。 |
 | 2026.10.29 | [**Agent API/CLI and eleven research Skills**](docs/usage/agent_cli_skills.md), including optional [evidence-grounded company graphs](docs/usage/model_stock_relationships.md), actual process traces and capability checks. |
 | 2026.10.28 | [**多空辩论、双团队竞赛**](docs/usage/agent_strategies.md)，以及[Alpha挖掘、主题与体制研究](docs/usage/alpha_mining.md)。 |

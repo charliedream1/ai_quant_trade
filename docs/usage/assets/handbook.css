@@ -39,3 +39,18 @@ main h3 {
 .md-content__inner :is(h1,h2,h3), .col-md-9[role="main"] :is(h1,h2,h3) { line-height: 1.35; margin-top: 1.6em; }
 .md-content__inner pre, .col-md-9[role="main"] pre { overflow-x: auto; padding: 16px; line-height: 1.6; }
 .md-content__inner table, .col-md-9[role="main"] table { display: block; max-width: 100%; overflow-x: auto; }
+.handbook-language {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+  margin-bottom: 1rem;
+}
+.handbook-language a {
+  padding: .15rem .55rem;
+  border: 1px solid currentColor;
+  border-radius: .25rem;
+}
+.handbook-language a[aria-current="page"] {
+  font-weight: 700;
+  text-decoration: underline;
+}

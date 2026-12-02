@@ -11,7 +11,7 @@
 | Codex CLI | `codex` | 已接入 | 原生安装或npm；ChatGPT/API认证 |
 | Qoder CLI | `qoder`，部分发行包为`qodercli` | 已接入；兼容`qorder`输入别名 | 原生安装优先；Qoder账户认证 |
 | TRAE CLI 2.0 | `traecli` | 尚未接入，页面返回不可用 | 官方安装器；首次启动引导登录 |
-| WorkBuddy / CodeBuddy Code | WorkBuddy desktop profile / `codebuddy` command | Dedicated entries in the shared CLI selector | Configure each product's installation, account and catalog |
+| WorkBuddy / CodeBuddy Code | WorkBuddy 桌面配置或 `codebuddy` 命令 | 在共享命令行工具选择器中分别选择 | 分别安装并登录，再加载各自的模型目录 |
 
 安装CLI并不等于平台已经接通；`--version`成功也不等于登录成功。模型API/GenericAgent只需平台模型配置，不需要安装CLI。不要把 `openai` API工具、Codex桌面应用的安装或旧策略产物模拟器当作上述对话适配器。
 
