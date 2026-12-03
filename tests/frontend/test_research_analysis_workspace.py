@@ -14,12 +14,17 @@ def test_report_from_market_button_has_dated_evidence_and_private_artifact(cli_c
     monkeypatch.setenv("ALL_IN_ONE_RESEARCH_OUTPUT_ROOT", str(root))
     monkeypatch.setattr(research_workspace, "executable", lambda backend: "fixture")
     monkeypatch.setattr(research_workspace, "version", lambda backend: "fixture")
+    monkeypatch.setattr(research_workspace, "workbuddy_paths", lambda: None)
     monkeypatch.setattr(
         research_workspace,
         "discover",
-        lambda *args: {
+        lambda backend, *_: {
             "status": "ready",
-            "rows": [{"id": "verified-model", "name": "Verified model", "billing": "Test", "efforts": ["high"]}],
+            "rows": [
+                {"id": "hy4flash-free", "name": "Hunyuan", "rate": {"kind": "free"}}
+                if backend == "workbuddy"
+                else {"id": "verified-model", "name": "Verified model", "billing": "Test", "efforts": ["high"]}
+            ],
         },
     )
     monkeypatch.setattr(execution, "validate_backend", lambda *args: {})
@@ -69,6 +74,9 @@ def test_report_from_market_button_has_dated_evidence_and_private_artifact(cli_c
                 "#research-workspace-actions .page-report-action"
             ).click(timeout=90000)
         analysis = opened.value
+        expect(analysis.locator("#backend")).to_have_value("workbuddy")
+        expect(analysis.locator("#model")).to_have_value("hy4flash-free")
+        analysis.locator("#backend").select_option("codex")
         expect(analysis.locator("#model option[value=verified-model]")).to_have_count(1)
         assert not generated.is_set()
         analysis.locator("#model").select_option("verified-model")

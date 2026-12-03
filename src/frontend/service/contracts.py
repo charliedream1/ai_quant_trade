@@ -29,6 +29,8 @@ class CrossDomainCallbacks(Protocol):
         parameter_profile: str = "",
         execution_costs: dict[str, Any] | None = None,
         pool_snapshot: dict[str, Any] | None = None,
+        *,
+        background: bool = False,
     ) -> tuple[str, int, pd.DataFrame, pd.DataFrame, go.Figure, pd.DataFrame, go.Figure, pd.DataFrame]: ...
 
     def create_note(self, title: str, category_id: Any, tags: str, content: str) -> tuple[str, pd.DataFrame]: ...

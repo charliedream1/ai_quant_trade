@@ -6,7 +6,7 @@ from typing import Any
 
 import gradio as gr
 
-from src.agent.cli_catalog import catalog_config, discover
+from src.agent.cli_catalog import catalog_config, discover, preferred_model
 from src.agent.composer_config import composer_config, normalize_backend
 
 from .callbacks import safe
@@ -28,6 +28,8 @@ def details(catalog, identifier):
     if catalog.get("backend") == "workbuddy":
         key = "workbuddy_setup" if catalog.get("status") == "missing" else "workbuddy"
         text += "\n\n" + cfg["messages"][key]
+        if catalog.get("status") != "missing" and not identifier:
+            text += "\n\n" + cfg["messages"]["workbuddy_free_unavailable"]
     backend = catalog.get("backend", "generic_agent")
     return escape(composer_config()["backends"][backend]["label"] + " · " + text)
 
@@ -77,7 +79,7 @@ def model_options(catalog, backend, default_label):
     return choices
 
 
-def bind_cli_catalog(backend, model, refresh, note, default_backend):
+def bind_cli_catalog(backend, model, refresh, note, default_backend, load_event=None):
     """Reuse daily discovery in specialised research selectors."""
     selector = CatalogSelection([])
     state = gr.State({"backend": default_backend, "revision": 0})
@@ -96,8 +98,7 @@ def bind_cli_catalog(backend, model, refresh, note, default_backend):
         cfg = catalog_config()
         choices = model_options(result, provider, cfg["labels"]["default"])
         manual = provider in cfg["manual_backends"]
-        if selected not in {value for _, value in choices}:
-            selected = None if provider == "workbuddy" else ""
+        selected = preferred_model(result, provider, selected)
         return gr.update(
             choices=choices,
             value=selected,
@@ -131,6 +132,13 @@ def bind_cli_catalog(backend, model, refresh, note, default_backend):
         queue=True,
         show_progress="hidden",
     )
+    if load_event is not None:
+        load_event(
+            safe(load, cancel_outputs=2),
+            inputs=state,
+            outputs=[model, note],
+            queue=False,
+        )
 
 
 class CatalogSelection:
@@ -179,8 +187,7 @@ class CatalogSelection:
         state["catalog"] = catalog
         cfg, profile = catalog_config(), composer_config()["backends"][backend]
         choices = model_options(catalog, backend, cfg["labels"]["default"] + " · " + cfg["labels"]["unknown"])
-        selected = state.get("selected", "")
-        selected = selected if selected in {value for _, value in choices} else None if backend == "workbuddy" else ""
+        selected = preferred_model(catalog, backend, state.get("selected"))
         return (
             gr.update(choices=choices, value=selected, allow_custom_value=backend in cfg["manual_backends"]),
             effort_update(backend, catalog, selected),
@@ -190,7 +197,7 @@ class CatalogSelection:
                 interactive=len(profile["permissions"]) > 1,
             ),
             details(catalog, selected),
-            gr.update(interactive=backend != "workbuddy" or bool(catalog["rows"])),
+            gr.update(interactive=backend != "workbuddy" or bool(selected)),
         )
 
     def refresh(self, state):
@@ -200,8 +207,10 @@ class CatalogSelection:
     def select(self, identifier, backend, state):
         backend = normalize_backend(backend)
         if backend != state.get("backend"):
-            return gr.skip(), gr.skip()
+            return gr.skip(), gr.skip(), gr.skip()
         state["selected"] = identifier
-        return details(state.get("catalog", {}), identifier), effort_update(
-            backend, state.get("catalog", {}), identifier
+        return (
+            details(state.get("catalog", {}), identifier),
+            effort_update(backend, state.get("catalog", {}), identifier),
+            gr.update(interactive=backend != "workbuddy" or bool(identifier)),
         )

@@ -14,6 +14,7 @@ class AIHandler(DomainHandler):
             "ai_console_new_session",
             "ai_console_project_tree",
             "ai_console_send_stream",
+            "ai_console_submit",
             "ai_console_sessions",
             "ai_expert_catalog",
             "ai_expert_detail",

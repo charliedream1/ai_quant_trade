@@ -2,22 +2,24 @@
 
 import gradio as gr
 
-from src.agent.composer_config import cli_choices
+from src.agent.composer_config import cli_choices, default_cli_backend
 from src.engine.insights.config import insight_config
+from src.engine.insights.service import InsightReportService
 from src.frontend.common.callbacks import safe
 from src.frontend.common.composer_catalog import bind_cli_catalog
 from src.frontend.handlers import DomainHandler
 
 
-def render_insights(service: DomainHandler) -> None:
+def render_insights(service: DomainHandler, load_event=None) -> None:
     config = insight_config()
     ui, defaults = config["ui"], config["defaults"]
+    default_backend = default_cli_backend()
     gr.Markdown(f"### {ui['title']}\n\n{ui['intro']}")
     with gr.Row():
         with gr.Column(scale=1, min_width=250):
             backend = gr.Dropdown(
                 cli_choices({row["id"] for row in config["backends"]}, api="api"),
-                value=defaults["backend"],
+                value=default_backend,
                 label=ui["backend"],
                 interactive=True,
             )
@@ -32,7 +34,7 @@ def render_insights(service: DomainHandler) -> None:
                     model_name = gr.Dropdown([], label=ui["cli_model"], interactive=False)
                     refresh_models = gr.Button("刷新模型", scale=0)
                 catalog_note = gr.Markdown()
-                bind_cli_catalog(backend, model_name, refresh_models, catalog_note, defaults["backend"])
+                bind_cli_catalog(backend, model_name, refresh_models, catalog_note, default_backend, load_event)
                 effort = gr.Dropdown(
                     ui["effort_choices"], value=ui["effort_choices"][0], label=ui["effort"], interactive=True
                 )
@@ -45,7 +47,7 @@ def render_insights(service: DomainHandler) -> None:
                 end_date = gr.Textbox(label=ui["end_date"], interactive=True)
             history = gr.Dropdown(label=ui["history"], choices=[], interactive=True)
             refresh = gr.Button(ui["refresh_history"])
-            open_history = gr.Button(ui["load_history"])
+            open_history = gr.Button(ui["load_history"], elem_id="ai-insight-open-history")
         with gr.Column(scale=4, min_width=400):
             status = gr.Textbox(label=ui["status"], value=ui["ready"], interactive=False)
             with gr.Accordion(ui["progress"], open=True):
@@ -58,16 +60,27 @@ def render_insights(service: DomainHandler) -> None:
                 events_file = gr.File(label=ui["download_events"], interactive=False)
     inputs = [backend, symbol, model_id, model_name, effort, timeframe, end_date]
     outputs = [status, process, preview, download, events_file, history]
+    timer = gr.Timer(defaults["poll_seconds"], active=False)
 
-    def run_market(*args):
-        yield from service.insight_run("market_review", *args)
+    def submit(kind, *args):
+        result = next(service.insight_run(kind, *args, background=True))
+        return (*result, gr.update(active=bool(result[-1].get("value"))))
 
-    def run_stock(*args):
-        yield from service.insight_run("single_stock_analysis", *args)
-
-    for button, callback in ((market_button, run_market), (stock_button, run_stock)):
+    for button, kind in ((market_button, "market_review"), (stock_button, "single_stock_analysis")):
         button.click(
-            safe(callback), inputs=inputs, outputs=outputs, concurrency_id="insight-reports", concurrency_limit=2
+            safe(lambda *values, report=kind: submit(report, *values), cancel_outputs=7),
+            inputs=inputs,
+            outputs=[*outputs, timer],
+            concurrency_id="insight-reports",
+            concurrency_limit=2,
         )
+
+    def open_run(run_id):
+        if not run_id:
+            return (*([gr.skip()] * len(outputs)), gr.update(active=False))
+        running = InsightReportService().detail(run_id)["status"] == "running"
+        return *service.insight_open(run_id), gr.update(active=running)
+
     refresh.click(safe(service.insight_history), outputs=history, queue=False)
-    open_history.click(safe(service.insight_open), inputs=history, outputs=outputs)
+    for event in (open_history.click, timer.tick):
+        event(safe(open_run, cancel_outputs=7), inputs=history, outputs=[*outputs, timer], queue=False)

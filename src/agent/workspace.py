@@ -17,9 +17,10 @@ from src.core.config import get_settings
 from src.core.exceptions import BusinessError, ErrorCode
 from src.core.kb_importer import parse_document_bytes
 from src.core.repository import Repository, json_loads
+from src.core.stream_control import stream_cancelled
 from src.core.timeutil import utc_now_iso
 
-_LOCKS: WeakValueDictionary[int, threading.Lock] = WeakValueDictionary()
+_LOCKS: WeakValueDictionary[tuple[str, int], threading.Lock] = WeakValueDictionary()
 _LOCKS_GUARD = threading.Lock()
 
 
@@ -93,7 +94,7 @@ class AIWorkspaceService:
             paths.append(files[0])
         return paths
 
-    def send_stream(self, session_id: int, payload: dict[str, Any], *, local_attachments: Any = None):
+    def _prepare_turn(self, session_id, payload, local_attachments):
         payload = validate_selection(payload)
         message = str(payload.get("message") or "").strip()
         if not message:
@@ -104,12 +105,38 @@ class AIWorkspaceService:
             if local_attachments is not None
             else self._attachment_paths(payload.get("attachments") or [])
         )
+        return {**payload, "message": message}, bundle
+
+    @staticmethod
+    def _acquire_turn(session_id):
+        key = (str(get_settings().db_path), session_id)
         with _LOCKS_GUARD:
-            lock = _LOCKS.setdefault(session_id, threading.Lock())
+            lock = _LOCKS.setdefault(key, threading.Lock())
         if not lock.acquire(blocking=False):
             raise BusinessError(ErrorCode.CONSTRAINT_CONFLICT, "当前会话仍在处理上一条消息")
+        return lock
+
+    def submit_turn(self, session_id, payload, local_attachments=None):
+        from src.agent.workspace_background import start
+
+        settings = workspace_config()
+        payload, bundle = self._prepare_turn(session_id, payload, local_attachments)
+        lock = self._acquire_turn(session_id)
+        start(
+            self,
+            session_id,
+            payload,
+            bundle,
+            lock,
+            settings["background_turn_limit"],
+            settings["background_preview_chars"],
+        )
+
+    def send_stream(self, session_id: int, payload: dict[str, Any], *, local_attachments: Any = None):
+        payload, bundle = self._prepare_turn(session_id, payload, local_attachments)
+        lock = self._acquire_turn(session_id)
         try:
-            yield from self._send_locked(session_id, {**payload, "message": message}, bundle)
+            yield from self._send_locked(session_id, payload, bundle)
         finally:
             lock.release()
 
@@ -145,6 +172,8 @@ class AIWorkspaceService:
         except Exception as exc:
             result = {"status": "failed", "text": str(exc), "error": str(exc)}
         finally:
+            if stream_cancelled():
+                result = {"status": "cancelled", "text": result.get("text") or "会话已取消"}
             self.repo.insert(
                 "ai_workspace_messages",
                 {

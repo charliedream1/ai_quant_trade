@@ -76,7 +76,8 @@ async function loadCatalog(refresh = false) {
     catalog.rows.forEach((row) => models.push([row.id, [row.name, row.billing].filter(Boolean).join(" · ")]));
     if (catalog.manual) models.push(["__manual__", tr("手动填写…", "Enter model ID…")]);
     choices(get("model"), models);
-    if (models.some(([id]) => id === previous)) get("model").value = previous;
+    const selected = models.some(([id]) => id === previous) ? previous : catalog.default_model;
+    get("model").value = selected === null ? "" : selected || "";
     get("model").disabled = !models.length;
     const labels = {"read-only": tr("只读", "Read only"), "workspace-write": tr("仅写入本次报告工作区", "Write to this report workspace")};
     choices(get("permission"), catalog.permissions.map((item) => [item, labels[item]]));
@@ -196,6 +197,7 @@ get("controls").addEventListener("submit", async (event) => {
 
 request("/settings?" + new URLSearchParams({scope, market})).then(async (result) => {
   settings = result;
+  get("backend").value = result.default_backend;
   get("start").value = result.start_date;
   get("end").value = get("end").max = result.end_date;
   get("root").textContent = result.root || result.storage_error;

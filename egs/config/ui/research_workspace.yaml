@@ -55,3 +55,4 @@ logging:
     failed: 失败
     queued: 等待后台处理
     running: 正在执行
+background_status_poll_seconds: 2

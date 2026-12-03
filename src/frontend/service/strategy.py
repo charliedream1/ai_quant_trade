@@ -557,9 +557,7 @@ class StrategyServiceMixin(CompositionServiceMixin, QuickBacktestMixin):
 
     def cli_build(self, cli_type: str, requirement: str) -> tuple[str, str, pd.DataFrame]:
         builder = CliBuilder()
-        session = builder.create_session(
-            {"cli_type": cli_type or "trae", "requirement": require_text(requirement, "策略需求")}
-        )
+        session = builder.create_session({"cli_type": cli_type, "requirement": require_text(requirement, "策略需求")})
         session_id = int(session["session_id"])
         log_data = builder.logs(session_id, 0, 500)
         log_text = format_cli_logs(log_data)

@@ -82,9 +82,10 @@ def render_model_graph_panel(symbol=None):
                 backend = gr.Dropdown(
                     cli_choices(config()["providers"]), value=config()["default_backend"], label="Graph CLI backend"
                 )
+                initial_model = catalog_config()["workbuddy_free_model"]
                 model = gr.Dropdown(
-                    [(catalog_config()["labels"]["default"], "")],
-                    value="",
+                    [(initial_model, initial_model)],
+                    value=initial_model,
                     allow_custom_value=True,
                     label="CLI model (blank uses provider default)",
                     elem_id="model-graph-cli-model",
@@ -132,8 +133,6 @@ def render_model_graph_panel(symbol=None):
             html_file = gr.File(label="关系图谱 HTML")
 
             def start(target, provider, name, reasoning, end, days, rounds, public_urls, lib, ids, attachment):
-                if provider == "workbuddy" and not name:
-                    raise ValueError(config()["workbuddy"]["messages"]["model"])
                 request = {
                     "symbol": target,
                     "market": current_market(),

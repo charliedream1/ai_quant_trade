@@ -6,6 +6,7 @@ from typing import Any
 from uuid import uuid4
 
 from src.agent.attachments import AttachmentBundle
+from src.agent.cli_catalog import require_free_workbuddy_model
 from src.agent.generic_agent_runtime import GenericAgentRuntime
 from src.agent.providers.native import NativeCliRunner
 from src.core.assistant_page_context import context_prompt
@@ -120,9 +121,8 @@ def backend_events(repo: Repository, payload: dict[str, Any], history: list[dict
 def _workbuddy_events(payload, history, bundle):
     cfg = composer_config()["workbuddy_chat"]
     name = str(payload.get("model_name") or "")
-    if not name or bundle.image_paths:
-        message = cfg["images"] if bundle.image_paths else cfg["select_model"]
-        yield {"type": "backend_result", "data": {"text": message, "status": "failed", "backend": "workbuddy"}}
+    if bundle.image_paths:
+        yield {"type": "backend_result", "data": {"text": cfg["images"], "status": "failed", "backend": "workbuddy"}}
         return
     prompt = str(payload["message"]) + bundle.text_context + context_prompt()
     if history:
@@ -141,6 +141,7 @@ def _workbuddy_events(payload, history, bundle):
         return
     yield {"type": "process", "data": {"text": cfg["started"], "status": "running"}}
     try:
+        name = name or require_free_workbuddy_model()
         result = _workbuddy_turn(prompt, name, cfg)
     except (OSError, ValueError, TimeoutError) as exc:
         message = redact_text(str(exc)) if isinstance(exc, ValueError) else "WorkBuddy CLI 调用中断或超时。"

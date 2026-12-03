@@ -92,10 +92,12 @@ class GraphGeneration:
         return value
 
     def _workbuddy(self, prompt):
+        from src.agent.cli_catalog import require_free_workbuddy_model
+
         cfg = config()
         return complete_workbuddy(
             prompt,
-            model=self.selection.get("model_name") or cfg["workbuddy"]["model"],
+            model=self.selection.get("model_name") or require_free_workbuddy_model(),
             directory=self.directory,
             cancelled=self.cancelled,
             system_prompt=cfg["prompts"]["system"],
@@ -138,6 +140,13 @@ def complete_workbuddy(
             raise ValueError
     except (OSError, KeyError, ValueError, TypeError):
         raise ValueError(cfg["messages"]["catalogue"]) from None
+    from src.agent.cli_catalog import catalog_config, normalize_catalog, preferred_model
+
+    cli_policy = catalog_config()
+    if model == cli_policy["workbuddy_free_model"]:
+        current_rows = normalize_catalog(catalogue, "workbuddy", "")
+        if not preferred_model({"rows": current_rows}, "workbuddy"):
+            raise ValueError(cli_policy["messages"]["workbuddy_free_unavailable"])
     if (
         not model
         or model.startswith("-")

@@ -20,7 +20,7 @@ from ..handlers import DomainHandler
 def render_floating_assistant(service: DomainHandler) -> None:
     settings = workspace_config()["assistant"]
     copy = settings["messages"]
-    gr.Button("AI", elem_id="ai-floating-button")
+    floating_button = gr.Button("AI", elem_id="ai-floating-button")
     with gr.Column(elem_id="ai-floating-panel"):
         gr.HTML(
             "<div class='ai-panel-header'><strong>AI 助手</strong>"
@@ -44,7 +44,9 @@ def render_floating_assistant(service: DomainHandler) -> None:
                     chatbot_options["buttons"] = ["copy"]
                 ai_chat_history = gr.Chatbot(**chatbot_options)
                 ai_chat_status = gr.Markdown("使用系统默认模型", elem_id="ai-chat-status")
-                composer = render_composer("ai-chat", service.floating_models(), service.floating_models)
+                composer = render_composer(
+                    "ai-chat", service.floating_models(), service.floating_models, load_event=floating_button.click
+                )
                 ai_chat_input, ai_chat_send = composer.text, composer.send
                 ai_chat_session = gr.State(0)
                 ai_chat_clear = gr.Button("新对话")
@@ -120,7 +122,6 @@ def render_floating_assistant(service: DomainHandler) -> None:
                 cli = render_composer(
                     "ai-cli",
                     [],
-                    default_backend="codex",
                     cli_only=True,
                     load_event=cli_tab.select,
                 )

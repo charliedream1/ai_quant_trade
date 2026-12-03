@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import gradio as gr
 
+from src.core.workspace_config import workspace_config
 from src.data import current_market
 
+from ..common.backtest_status import backtest_status as _backtest_status
 from ..common.callbacks import safe as _safe
 from ..common.components import plot as _plot
 from ..common.components import table as _table
@@ -83,7 +85,8 @@ def render_simulation(service: DomainHandler) -> None:
                             backtest_task_id = gr.Number(label="任务 ID", precision=0, elem_id="route-backtest-task-id")
                             backtest_view = gr.Button("查看结果", elem_id="route-backtest-open")
                             backtest_delete = gr.Button("删除任务", variant="stop")
-                        backtest_status = gr.Markdown(elem_classes=["status-strip"])
+                        backtest_status = gr.Markdown(elem_classes=["status-strip"], elem_id="backtest-run-status")
+                        backtest_timer = gr.Timer(workspace_config()["background_status_poll_seconds"], active=False)
                         with gr.Column(elem_classes=["backtest-results-panel"]):
                             gr.Markdown("#### 回测结果总览")
                             backtest_explanation = gr.Markdown(
@@ -93,6 +96,7 @@ def render_simulation(service: DomainHandler) -> None:
                             backtest_metrics = _table("绩效指标（按收益 / 风险 / 交易 / 执行分组）", 360)
                             backtest_plot = _plot(
                                 label="净值与回撤",
+                                elem_id="backtest-run-equity",
                                 elem_classes=["chart-panel"],
                             )
                             with gr.Row():
@@ -171,10 +175,11 @@ def render_simulation(service: DomainHandler) -> None:
                                 *values[:14],
                                 pool_snapshot=values[14],
                                 execution_costs=execution_costs.parse(values[15:]),
+                                background=True,
                             )
 
                         backtest_create_event = backtest_create.click(
-                            _safe(_create_backtest),
+                            _safe(_create_backtest, cancel_outputs=8),
                             inputs=[
                                 backtest_strategy_id,
                                 backtest_symbols,
@@ -203,52 +208,76 @@ def render_simulation(service: DomainHandler) -> None:
                                 backtest_attribution_plot,
                                 backtest_attribution_table,
                             ],
+                            queue=False,
                         )
                         backtest_create_event.success(
-                            _safe(service.backtest_resolved_parameters),
-                            inputs=backtest_task_id,
-                            outputs=[parameter_controls.resolved, parameter_controls.status],
+                            lambda: gr.update(active=True), outputs=backtest_timer, queue=False
                         )
-                        backtest_create_event.success(
-                            _safe(service.backtest_analysis),
-                            inputs=backtest_task_id,
-                            outputs=[
-                                backtest_explanation,
-                                backtest_monthly_plot,
-                                backtest_rolling_plot,
-                                backtest_trade_plot,
-                                backtest_exposure_plot,
-                            ],
-                        )
-                        backtest_refresh.click(_safe(service.backtests), outputs=backtest_table)
+                        backtest_refresh.click(_safe(service.backtests), outputs=backtest_table, queue=False)
                         backtest_refresh.click(_safe(service.backtest_engines), outputs=backtest_engine_status)
-                        backtest_view_event = backtest_view.click(
-                            _safe(service.backtest_detail),
-                            inputs=backtest_task_id,
-                            outputs=[
-                                backtest_metrics,
-                                backtest_plot,
-                                backtest_trades,
-                                backtest_attribution_plot,
-                                backtest_attribution_table,
-                            ],
+                        detail_outputs = [
+                            backtest_metrics,
+                            backtest_plot,
+                            backtest_trades,
+                            backtest_attribution_plot,
+                            backtest_attribution_table,
+                            parameter_controls.resolved,
+                            parameter_controls.status,
+                            backtest_explanation,
+                            backtest_monthly_plot,
+                            backtest_rolling_plot,
+                            backtest_trade_plot,
+                            backtest_exposure_plot,
+                        ]
+
+                        def refresh_run(identifier):
+                            if not identifier:
+                                return gr.skip(), gr.update(active=False), None
+                            state, note = _backtest_status(identifier)
+                            return (
+                                note,
+                                gr.update(active=state in {"queued", "running"}),
+                                identifier if state == "finished" else None,
+                            )
+
+                        def show_result(identifier, load, output_count):
+                            if not identifier:
+                                return tuple(gr.skip() for _ in range(output_count))
+                            return load(identifier)
+
+                        ready_result = gr.State()
+
+                        def select_backtest(rows, event: gr.SelectData):
+                            index = event.index[0] if isinstance(event.index, (list, tuple)) else event.index
+                            return int(rows.iloc[index]["task_id"])
+
+                        selected_backtest = backtest_table.select(
+                            _safe(select_backtest), inputs=backtest_table, outputs=backtest_task_id, queue=False
                         )
-                        backtest_view_event.success(
-                            _safe(service.backtest_resolved_parameters),
-                            inputs=backtest_task_id,
-                            outputs=[parameter_controls.resolved, parameter_controls.status],
-                        )
-                        backtest_view_event.success(
-                            _safe(service.backtest_analysis),
-                            inputs=backtest_task_id,
-                            outputs=[
-                                backtest_explanation,
-                                backtest_monthly_plot,
-                                backtest_rolling_plot,
-                                backtest_trade_plot,
-                                backtest_exposure_plot,
-                            ],
-                        )
+                        for event in (backtest_view.click, backtest_timer.tick, selected_backtest.success):
+                            update = event(
+                                _safe(refresh_run, cancel_outputs=3),
+                                inputs=backtest_task_id,
+                                outputs=[backtest_status, backtest_timer, ready_result],
+                                queue=False,
+                                show_progress="hidden",
+                            )
+                            for load, targets in (
+                                (service.backtest_detail, detail_outputs[:5]),
+                                (service.backtest_resolved_parameters, detail_outputs[5:7]),
+                                (service.backtest_analysis, detail_outputs[7:]),
+                            ):
+                                output_count = len(targets)
+                                update.success(
+                                    _safe(
+                                        lambda task, read=load, count=output_count: show_result(task, read, count),
+                                        cancel_outputs=output_count,
+                                    ),
+                                    inputs=ready_result,
+                                    outputs=targets,
+                                    queue=False,
+                                    show_progress="hidden",
+                                )
                         backtest_snapshot_btn.click(
                             _safe(service.backtest_param_snapshot),
                             inputs=backtest_task_id,

@@ -7,7 +7,6 @@ search:
   max_response_bytes: 2000000
   chunk_bytes: 65536
 skill: quant-stock-relations
-default_backend: qoder
 providers: [qoder, workbuddy]
 node_types: [company, stock, industry, concept, index, event]
 limits:
@@ -119,7 +118,6 @@ workbuddy:
   authentication_env: ALL_IN_ONE_WORKBUDDY_AUTHENTICATION
   product_env: ALL_IN_ONE_WORKBUDDY_PRODUCT
   cache_prefix: acc-product-config-v3-
-  model: hy3
   catalog_max_bytes: 2097152
   authentication_timeout_seconds: 15
   usage_fields: [input_tokens, output_tokens, cache_creation_input_tokens, cache_read_input_tokens]

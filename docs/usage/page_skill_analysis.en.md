@@ -1,5 +1,7 @@
 # Page-specific CLI and Skill analysis
 
+WorkBuddy-enabled page analysis defaults to `hy4flash-free` when the provider catalogue confirms its free rate. Historical experiments require a provider that passes the existing strict research checks.
+
 Select **Page analysis** in the left sidebar of a supported research view to
 open its report drawer. Opening the drawer loads the model catalog for the
 selected CLI. Generation starts when you click **Generate HTML report**.

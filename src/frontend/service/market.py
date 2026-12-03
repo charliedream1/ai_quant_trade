@@ -991,6 +991,8 @@ class MarketServiceMixin(StockResearchMixin, MarketQuotesMixin):
         capital: Any,
         params: str,
         engine: str,
+        *,
+        background: bool = False,
     ) -> tuple[str, int, pd.DataFrame, go.Figure, pd.DataFrame, go.Figure, pd.DataFrame]:
         symbols = (parse_stock_symbols(recommend_rows) or parse_stock_symbols(fallback_symbols))[:5]
         if not symbols:
@@ -1004,6 +1006,7 @@ class MarketServiceMixin(StockResearchMixin, MarketQuotesMixin):
             capital,
             params,
             engine or "simple",
+            background=background,
         )
         return (
             f"{status}；股票池来自推荐候选：{', '.join(symbols)}",

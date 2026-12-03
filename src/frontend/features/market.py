@@ -7,6 +7,7 @@ import pandas as pd
 
 from src.agent.composer_config import cli_choices
 from src.agent.providers.config import backend_names
+from src.core.workspace_config import workspace_config
 from src.data import current_market
 from src.engine.economics.config import economics_config
 from src.engine.market.news_policy import news_policy
@@ -14,6 +15,7 @@ from src.engine.market.news_topics import policy as news_topics_policy
 from src.frontend.common.data_sources import row_sources, source_footer, table_sources
 from src.strategy import StrategyStore
 
+from ..common.backtest_status import backtest_status
 from ..common.callbacks import safe as _safe
 from ..common.components import plot as _plot
 from ..common.components import table as _table
@@ -591,7 +593,10 @@ def _render_recommendations(service, watch_groups, watch_quotes, resource_pool_t
                     value="",
                     label="回测任务 ID",
                     interactive=False,
+                    elem_id="recommend-backtest-task-id",
                 )
+                recommend_backtest_open = gr.Button("更新回测状态", elem_id="recommend-backtest-open", scale=0)
+                recommend_backtest_timer = gr.Timer(workspace_config()["background_status_poll_seconds"], active=False)
             with gr.Tabs():
                 with gr.Tab("绩效"):
                     recommend_backtest_metrics = _table("推荐回测绩效", 240)
@@ -729,8 +734,8 @@ def _render_recommendations(service, watch_groups, watch_quotes, resource_pool_t
         outputs=[recommend_backtest_status, recommend_backtest_task_id],
         queue=False,
     )
-    pending.then(
-        _safe(service.recommend_to_backtest),
+    submitted = pending.then(
+        _safe(lambda *values: service.recommend_to_backtest(*values, background=True), cancel_outputs=7),
         inputs=[
             recommend_backtest_strategy_id,
             recommend_table,
@@ -751,6 +756,38 @@ def _render_recommendations(service, watch_groups, watch_quotes, resource_pool_t
             recommend_backtest_attribution,
         ],
     )
+    submitted.success(
+        lambda: gr.update(active=True),
+        outputs=recommend_backtest_timer,
+        queue=False,
+    )
+
+    def show_recommend_backtest(task_id):
+        if not task_id:
+            return gr.skip(), gr.update(active=False), *([gr.skip()] * 5)
+        state, note = backtest_status(task_id)
+        if state != "finished":
+            return note, gr.update(active=state in {"queued", "running"}), *([gr.skip()] * 5)
+        from src.frontend.service_dispatch import CallbackServices
+
+        return note, gr.update(active=False), *CallbackServices().backtest_detail(int(task_id))
+
+    for event in (recommend_backtest_open.click, recommend_backtest_timer.tick):
+        event(
+            _safe(show_recommend_backtest, cancel_outputs=7),
+            inputs=recommend_backtest_task_id,
+            outputs=[
+                recommend_backtest_status,
+                recommend_backtest_timer,
+                recommend_backtest_metrics,
+                recommend_backtest_plot,
+                recommend_backtest_trades,
+                recommend_backtest_attribution_plot,
+                recommend_backtest_attribution,
+            ],
+            queue=False,
+            show_progress="hidden",
+        )
 
 
 def render_market(service: DomainHandler, default_relation_types: list[str]) -> None:

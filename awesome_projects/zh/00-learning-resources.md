@@ -4,6 +4,7 @@
 
 ## 入门学习
 
+- **[stock-learning](00-basics.md#stock-learning)** — 中文股市基础与技术分析教程。
 - **[stock](https://github.com/Rockyzsu/stock)** — 综合学习平台，涵盖数据采集、分析、基金分析、K 线形态、机器学习预测与交易。
   - 元数据： 语言： Python · 星标数： 8,599 · 许可证： BSD-3-CLAUSE · 维护状态： 活跃 (最近推送 2026-04-17)
   - 文档／主页： http://30daydo.com

@@ -5,11 +5,11 @@ from dataclasses import dataclass
 
 import gradio as gr
 
-from src.agent.cli_catalog import catalog_config
-from src.agent.composer_config import cli_choices, composer_config
+from src.agent.cli_catalog import catalog_config, preferred_model
+from src.agent.composer_config import cli_choices, composer_config, default_cli_backend
 
 from .callbacks import safe
-from .composer_catalog import CatalogSelection
+from .composer_catalog import CatalogSelection, details, model_options
 
 
 @dataclass
@@ -28,12 +28,28 @@ def render_composer(
     models: list[tuple[str, str]],
     model_loader: Callable | None = None,
     *,
-    default_backend="generic_agent",
+    default_backend=None,
     task_controls=False,
     cli_only=False,
     load_event=None,
 ) -> Composer:
     cfg = composer_config()
+    default_backend = default_backend or default_cli_backend()
+    selection = CatalogSelection(models, model_loader)
+    initial_catalog = {}
+    initial_model = None
+    if default_backend == "workbuddy":
+        initial_catalog = selection.load_data(default_backend)
+        initial_model = preferred_model(initial_catalog, default_backend)
+        initial_choices = model_options(initial_catalog, default_backend, "")
+    elif default_backend == "generic_agent" and models:
+        initial_choices = [
+            (name + " · " + catalog_config()["labels"]["unknown"], identifier) for name, identifier in models
+        ]
+        if prefix == "ai-chat":
+            initial_model = models[0][1]
+    else:
+        initial_choices = [(catalog_config()["labels"]["default"], "")]
     with gr.Column(elem_id=f"{prefix}-composer", elem_classes=["flat-ai-composer"]):
         text = gr.Textbox(
             visible=not task_controls,
@@ -83,12 +99,8 @@ def render_composer(
             with gr.Row(elem_classes=["composer-options"]):
                 with gr.Column(elem_classes=["composer-model-slot"], min_width=0, scale=1):
                     model = gr.Dropdown(
-                        [
-                            (name + " · " + catalog_config()["labels"]["unknown"], identifier)
-                            for name, identifier in models
-                        ]
-                        or [(catalog_config()["labels"]["default"], "")],
-                        value=(models[0][1] if models else None) if prefix == "ai-chat" else "",
+                        initial_choices,
+                        value=initial_model,
                         label="模型",
                         min_width=0,
                         scale=1,
@@ -119,18 +131,16 @@ def render_composer(
                 min_width=38,
                 scale=0,
                 elem_id=f"{prefix}-send",
+                interactive=default_backend != "workbuddy" or bool(initial_model),
                 elem_classes=["composer-send"],
             )
         note = gr.Markdown(
-            catalog_config()["messages"]["initial"]
-            if default_backend == "generic_agent"
-            else cfg["backends"][default_backend]["label"] + " · " + catalog_config()["labels"]["unknown"],
+            details(initial_catalog, initial_model) if initial_catalog else catalog_config()["messages"]["initial"],
             elem_id=f"{prefix}-billing",
             elem_classes=["composer-backend-note", "no-i18n"],
         )
-        state = gr.State({"backend": default_backend, "revision": 0, "catalog": {}})
+        state = gr.State({"backend": default_backend, "revision": 0, "catalog": initial_catalog})
 
-    selection = CatalogSelection(models, model_loader)
     backend.input(
         safe(selection.begin),
         inputs=[backend, state],
@@ -151,7 +161,12 @@ def render_composer(
         queue=False,
         trigger_mode="multiple",
     )
-    model.input(safe(selection.select), inputs=[model, backend, state], outputs=[note, reasoning], queue=False)
+    model.input(
+        safe(selection.select, cancel_outputs=3),
+        inputs=[model, backend, state],
+        outputs=[note, reasoning, send],
+        queue=False,
+    )
     if load_event is not None:
 
         def initialize(current):

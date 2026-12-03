@@ -62,7 +62,7 @@ def execute(
             emit,
             save_prompt,
             lambda prompt, payload, cfg, callback: generate_text(
-                prompt, {**payload, "_cancelled": cancelled}, cfg, callback
+                prompt, {**payload, "_cancelled": cancelled, "_run_id": run["run_id"]}, cfg, callback
             ),
         )
         emit("stage", config["messages"]["rendering"])

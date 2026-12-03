@@ -11,3 +11,6 @@ Use the Strategy Research Workbench to keep a run linked to a saved strategy, a 
 5. Save a baseline, change one configuration variable and compare results over common trading dates.
 
 A workflow test pool is sized for checking execution and reporting. Choose longer dated samples for robustness studies. [Workbench](strategy_workbench.md) · [Execution settings](backtest_execution.md) · [Metric definitions](../principles/backtest_metrics.md)
+### Background execution
+
+Select **Start backtest** in Simulation to submit the job and receive its task ID. You can visit another page while it runs. Return to see the selected task's status, progress and saved results. The task list also lets you reopen earlier runs.

@@ -57,6 +57,11 @@ def test_workbuddy_catalog_preserves_model_identity_and_credit_rate():
         ("hy4flash-free", cli_catalog.catalog_config()["labels"]["free"]),
         ("hy4flash", "0.03× credits"),
     ]
+    assert cli_catalog.preferred_model({"rows": rows[::-1]}, "workbuddy") == "hy4flash-free"
+    assert cli_catalog.preferred_model({"rows": rows}, "workbuddy", "hy4flash") == "hy4flash"
+    assert cli_catalog.preferred_model({"rows": rows[1:]}, "workbuddy") is None
+    changed_price = {**rows[0], "rate": {"kind": "credits", "factor": 1}}
+    assert cli_catalog.preferred_model({"rows": [changed_price]}, "workbuddy") is None
 
 
 def test_catalogue_cache_refresh_and_backend_isolation(monkeypatch, tmp_path):

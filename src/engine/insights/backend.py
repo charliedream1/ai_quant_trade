@@ -22,6 +22,10 @@ def validate_backend(payload: dict[str, Any], config: dict[str, Any]) -> dict[st
         from .page_generation import capability
 
         return capability(payload["page_task"], payload)
+    if backend == "workbuddy" and payload.get("kind") in config.get("workbuddy_commentary_tasks", ()):
+        from .page_generation import workbuddy_capability
+
+        return workbuddy_capability(payload, config["messages"])
     if backend == "api":
         client = LLMClient()
         try:
@@ -153,6 +157,11 @@ def generate_text(
 
         if current_commentary(payload["page_task"], payload["backend"]):
             return commentary(prompt, payload, config, emit)
+    if payload["backend"] == "workbuddy" and payload.get("kind") in config.get("workbuddy_commentary_tasks", ()):
+        from .page_generation import workbuddy_commentary
+        from .store import InsightStore
+
+        return workbuddy_commentary(prompt, payload, config, emit, InsightStore().directory(payload["_run_id"]))
     fragments = []
     size = 0
     if payload["backend"] == "api":

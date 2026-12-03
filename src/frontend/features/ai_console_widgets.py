@@ -5,9 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+import gradio as gr
 import pandas as pd
 
-import gradio as gr
 from src.agent.workspace import workspace_config
 
 from ..common.ai_console import console_toolbar_html
@@ -63,7 +63,7 @@ class ConsoleWidgets:
     composer: Any
 
 
-def build_console_widgets(service, actions):
+def build_console_widgets(service, actions, load_event=None):
     project_status_value = "点击“刷新目录”后按需读取项目文件。"
     project_tree_value = pd.DataFrame()
     project_dir_value = "."
@@ -98,7 +98,7 @@ def build_console_widgets(service, actions):
                     with gr.Row():
                         ai_console_new = gr.Button("新建会话", variant="primary", min_width=80)
                         ai_console_refresh = gr.Button("刷新会话", min_width=80)
-                    ai_console_session_id = gr.Number(label="会话 ID", precision=0)
+                    ai_console_session_id = gr.Number(label="会话 ID", precision=0, elem_id="ai-console-session-id")
                     ai_console_load = gr.Button("载入会话", min_width=80)
                 ai_console_sessions = gr.Dataframe(visible=False, label="会话数据")
         with gr.Column(scale=3, min_width=640, elem_classes=["ai-shell-main"]):
@@ -112,7 +112,9 @@ def build_console_widgets(service, actions):
                     gr.HTML(console_toolbar_html())
                     ai_console_clear = gr.Button("清空显示", min_width=80, scale=0)
                 ai_console_chat = _chatbot("模型对话", 520, "ai-console-chat-history")
-                composer = render_composer("ai-console", ai_model_choices, service.ai_console_model_choices)
+                composer = render_composer(
+                    "ai-console", ai_model_choices, service.ai_console_model_choices, load_event=load_event
+                )
                 ai_console_input, ai_console_attachments = (composer.text, composer.attachments)
                 ai_console_backend, ai_console_model = (composer.backend, composer.model)
                 ai_console_reasoning, ai_console_send = (composer.reasoning, composer.send)

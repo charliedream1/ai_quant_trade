@@ -17,10 +17,10 @@ from .insights import render_insights
 
 
 def render_insights_page(service, on_load=None):
-    with gr.Tab("智能洞察"):
+    with gr.Tab("智能洞察") as insights_tab:
         with gr.Tabs():
             with gr.Tab("Skill 报告"):
-                render_insights(service)
+                render_insights(service, insights_tab.select)
             with gr.Tab("每日行情") as ai_daily_market_tab:
                 with gr.Column(elem_classes=["ai-workbench-panel"]):
                     with gr.Row():

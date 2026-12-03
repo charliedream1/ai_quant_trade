@@ -1,7 +1,5 @@
 # File format: YAML; encoding: UTF-8
 limits: {snapshots: 256, rows: 80, text_chars: 12000, evidence_chars: 48000, macro_observations_per_series: 4, ttl_seconds: 1800, history: 30, poll_seconds: 0.5, deadline_seconds: 600}
-cli:
-  default: codex
 ui:
   sidebar: AI 分析
   drawer_description: 选择 CLI 和模型，让大模型分析当前页面的数据。完成后可预览和下载 HTML 报告。

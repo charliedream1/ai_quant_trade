@@ -1,5 +1,6 @@
 # File format: YAML; encoding: UTF-8
 timeout_seconds: 12
+workbuddy_free_model: hy4flash-free
 cache:
   version: 2
   timezone: Asia/Shanghai
@@ -54,6 +55,7 @@ messages:
   empty: No available models were reported by the selected CLI.
   workbuddy: WorkBuddy supports text chat, page reports and relationship research with a configured desktop profile.
   workbuddy_setup: Configure the WorkBuddy installation, desktop login file and product catalog in the local environment, then refresh.
+  workbuddy_free_unavailable: The configured free WorkBuddy model is unavailable. Refresh the catalogue or choose a model explicitly.
   unknown: The provider did not report a verified rate for this selection. Unknown is not zero cost.
   initial: Model API · Price unknown. Configure/select a model; API billing depends on its provider.
   not_refreshed: Not refreshed

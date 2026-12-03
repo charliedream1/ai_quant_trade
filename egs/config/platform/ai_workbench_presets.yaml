@@ -1,6 +1,8 @@
 # file_format: yaml
 # 文件格式: UTF-8
 workspace:
+  background_turn_limit: 4
+  background_preview_chars: 24000
   default_project: ai_quant_trade
   history_messages: 200
 

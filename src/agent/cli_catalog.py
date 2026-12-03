@@ -70,6 +70,24 @@ def billing(row):
     return labels["tokens"] if row.get("billing_type") == "tokens" and kind == "unknown" else labels[kind]
 
 
+def preferred_model(catalog, backend, selected=None):
+    if selected and any(row["id"] == selected for row in catalog["rows"]):
+        return selected
+    if backend == "workbuddy":
+        target = catalog_config()["workbuddy_free_model"]
+        if any(row["id"] == target and row.get("rate", {}).get("kind") == "free" for row in catalog["rows"]):
+            return target
+        return None
+    return ""
+
+
+def require_free_workbuddy_model():
+    model = preferred_model(discover("workbuddy"), "workbuddy")
+    if not model:
+        raise ValueError(catalog_config()["messages"]["workbuddy_free_unavailable"])
+    return model
+
+
 def normalize_catalog(value, backend, source):
     cfg = catalog_config()
     rows = value.get("models", value.get("data", [])) if isinstance(value, dict) else value

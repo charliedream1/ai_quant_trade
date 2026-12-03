@@ -12,7 +12,7 @@ from src.core.logger import get_logger
 from src.core.security_config import security_config
 from src.core.task_control import TaskEvent, cancel_lease
 from src.core.timeutil import utc_now_iso
-from src.data import DataSourceManager
+from src.data import DataSourceManager, current_market
 
 from .config import backtest_config
 from .runner import BacktestRunner
@@ -25,8 +25,9 @@ ACTIVE: dict[str, tuple[int, Event]] = {}
 def submit(payload: dict[str, Any]) -> dict[str, Any]:
     """Deduplicate active requests, including the isolated database identity."""
     global POOL
+    payload = {**payload, "market": payload.get("market") or current_market()}
     key = hashlib.sha256(json.dumps([str(get_settings().db_path), payload], sort_keys=True).encode()).hexdigest()
-    runner, data = BacktestRunner(), DataSourceManager()
+    runner, data = BacktestRunner(), DataSourceManager(market=payload["market"])
     with LOCK:
         if key in ACTIVE:
             return runner.detail(ACTIVE[key][0])

@@ -85,6 +85,8 @@ class SimulationServiceMixin:
         parameter_profile: str = "",
         execution_costs: dict[str, Any] | None = None,
         pool_snapshot: dict[str, Any] | None = None,
+        *,
+        background: bool = False,
     ) -> tuple[str, int, pd.DataFrame, pd.DataFrame, go.Figure, pd.DataFrame, go.Figure, pd.DataFrame]:
         payload = {
             "strategy_id": require_id(strategy_id, "策略 ID"),
@@ -104,6 +106,21 @@ class SimulationServiceMixin:
             "slippage_rate": max(_safe_float(slippage_rate, 0.0), 0.0),
             "execution_costs": execution_costs,
         }
+        if background:
+            from src.engine.backtest.jobs import submit
+
+            row = submit(payload)
+            task_id = int(row["task_id"])
+            return (
+                f"回测任务 #{task_id} 已提交，正在后台运行。",
+                task_id,
+                self.backtests(),
+                pd.DataFrame(),
+                go.Figure(),
+                pd.DataFrame(),
+                go.Figure(),
+                pd.DataFrame(),
+            )
         runner = BacktestRunner()
         task = runner.create(payload)
         task_id = int(task["task_id"])

@@ -2,10 +2,9 @@
 
 [English](../en/00-basics.md) | [中文](../zh/00-basics.md) | [分类目录](README.md) | [语言入口](../README.md)
 
-- **[stock-learning](https://github.com/AdvancingStone/stock-learning)** — 股票基础、技术指标、K 线入门、筹码理论、江恩理论与趋势投资。
-  - 元数据： 语言： HTML · 星标数： 148 · 许可证： 未注明 · 维护状态： 不活跃 (最近推送 2020-07-20)
-  - 文档／主页： https://github.com/AdvancingStone/stock-learning
-  - 使用点评：适合在编写策略代码前建立基本的市场认知。
+## stock-learning
+
+- 中文股票入门资料，涵盖股市基础、技术指标、K 线、趋势投资和量价分析，并附有通达信指标公式导入说明。[项目与课程目录](https://github.com/AdvancingStone/stock-learning#readme)
 
 ## Python 与机器学习基础库
 

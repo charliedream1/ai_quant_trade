@@ -9,6 +9,7 @@ import gradio as gr
 
 from src.agent.composer_config import composer_config, normalize_backend
 from src.agent.workspace import AIWorkspaceService
+from src.agent.workspace_background import update as workspace_turn_update
 from src.core.config import get_settings
 from src.core.exceptions import BusinessError
 from src.documents.access import project_file
@@ -336,11 +337,56 @@ class AIServiceMixin(ResearchTeamServiceMixin, InsightsServiceMixin):
 
     def ai_console_load_session(self, session_id: Any) -> tuple[str, list[dict[str, str]]]:
         value = require_id(session_id, "会话 ID")
-        session = Repository().get("ai_workspace_sessions", value)
-        return (
-            f"已载入会话 `{session.get('title')}`，ID={value}",
-            self._ai_console_history(value),
-        )
+        repo = Repository()
+        repo.get("ai_workspace_sessions", value)
+        active, text = workspace_turn_update(value, repo)
+        detail = AIWorkspaceService(repo).detail(value)
+        messages = self._ai_console_history(value, messages=detail["messages"])
+        if active:
+            if text and messages and messages[-1]["role"] == "user":
+                messages.append({"role": "assistant", "content": text})
+            return f"会话 #{value} · 后台运行中", messages
+        last = detail["messages"][-1] if detail["messages"] else {}
+        state = str(last.get("metadata", {}).get("status") or "") if last.get("role") == "assistant" else ""
+        status = {
+            "completed": "已完成",
+            "failed": "失败",
+            "timeout": "超时",
+            "cancelled": "已取消",
+            "unavailable": "模型不可用",
+            "mock-disabled": "模型未启动",
+            "needs_user": "等待补充信息",
+            "mock": "模拟回复",
+        }.get(state, "已载入会话")
+        return f"会话 #{value} · {status}", messages
+
+    def ai_console_submit(self, session_id, message, _history, backend_mode, attachments, model, effort, access):
+        content = require_text(message, "消息内容")
+        value = int(session_id or 0)
+        if value <= 0:
+            value = int(self.ai_console_new_session(content[:24], "")[1])
+        backend = self._normalize_ai_console_backend(backend_mode)
+        payload = {
+            "message": content,
+            "backend": backend,
+            "model_id": self._model_id_for_name(model) if backend == AI_CONSOLE_GENERIC_BACKEND else None,
+            "model_name": model,
+            "reasoning_effort": effort,
+            "access_mode": access,
+        }
+        try:
+            AIWorkspaceService().submit_turn(value, payload, attachments)
+        except BusinessError as exc:
+            return (
+                value,
+                self._ai_console_history(value),
+                content,
+                gr.skip(),
+                f"未发送 · {exc.message}",
+                self.ai_console_sessions(),
+            )
+        status, history = self.ai_console_load_session(value)
+        return value, history, "", [], status, self.ai_console_sessions()
 
     def ai_console_send(
         self,
@@ -487,8 +533,8 @@ class AIServiceMixin(ResearchTeamServiceMixin, InsightsServiceMixin):
         project_file(display_path)
         return target.read_text(encoding="utf-8", errors="replace")
 
-    def _ai_console_history(self, session_id: int) -> list[dict[str, str]]:
-        rows = AIWorkspaceService().detail(session_id)["messages"]
+    def _ai_console_history(self, session_id: int, *, messages=None) -> list[dict[str, str]]:
+        rows = AIWorkspaceService().detail(session_id)["messages"] if messages is None else messages
         values = []
         for row in rows:
             if row["role"] not in {"user", "assistant"}:

@@ -4,6 +4,50 @@
   const module = location.pathname.match(/\/app\/([^/]+)/)?.[1];
   const views = config.modules[module] || {};
   if (!Object.keys(views).length) return;
+  const backgroundSelections = {
+    simulation: ["route-backtest-task-id", "route-backtest-open"],
+    ai: ["ai-console-session-id", "ai-console-refresh-turn"],
+  };
+  const selectedInput = () => {
+    const item = backgroundSelections[module];
+    return item && document.querySelector(`#${item[0]} input`);
+  };
+  const selectionStorageKey = `aiquant-background-selection:${location.pathname}`;
+  const rememberBackgroundSelection = () => {
+    const input = selectedInput();
+    if (input && /^[1-9][0-9]*$/.test(input.value)) {
+      sessionStorage.setItem(selectionStorageKey, input.value);
+    }
+  };
+  window.addEventListener("aiquant:page-suspended", rememberBackgroundSelection);
+
+  const reopenBackgroundSelection = (explicitTask) => {
+    const input = selectedInput();
+    if (!input) return;
+    const button = document.getElementById(backgroundSelections[module][1]);
+    if (module === "simulation" && !button?.offsetParent) return;
+    const previous = sessionStorage.getItem(selectionStorageKey);
+    if (!input.value && !explicitTask && /^[1-9][0-9]*$/.test(previous || "")) {
+      setTextInput(input, previous);
+    }
+    if (input.value) requestAnimationFrame(() => button?.click());
+  };
+
+  window.addEventListener("aiquant:page-resumed", () => {
+    requestAnimationFrame(() => {
+      if (module === "simulation") reopenBackgroundSelection(true);
+      if (module === "market") {
+        const field = document.querySelector("#recommend-backtest-task-id textarea, #recommend-backtest-task-id input");
+        const button = document.getElementById("recommend-backtest-open");
+        if (field?.value && button?.offsetParent) button.click();
+      }
+      if (module === "ai") {
+        document.getElementById("ai-console-refresh-turn")?.click();
+        const insights = document.getElementById("ai-insight-open-history");
+        if (insights?.offsetParent) insights.click();
+      }
+    });
+  });
   let epoch = 0;
   let currentView = "", currentNonce = "";
   let currentTab = "";
@@ -280,6 +324,11 @@
           if (nested.getAttribute("aria-selected") !== "true") nested.click();
           return true;
         }, ticket);
+      }
+      if (key === "simulation/backtest") {
+        requestAnimationFrame(() => {
+          if (ticket === epoch) reopenBackgroundSelection(data.context?.task_id);
+        });
       }
       const pending = new Map(Object.entries(data.context || {}).filter(([name,value]) =>
         (config.context_targets[key] || []).includes(name) &&

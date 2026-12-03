@@ -3,14 +3,14 @@
 from datetime import date, timedelta
 from pathlib import Path
 from subprocess import SubprocessError
-from typing import Annotated, Literal
+from typing import Annotated, Literal, cast
 
 from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, Field
 
-from src.agent.cli_catalog import catalog_config, discover
-from src.agent.composer_config import composer_config
+from src.agent.cli_catalog import catalog_config, discover, preferred_model, require_free_workbuddy_model
+from src.agent.composer_config import composer_config, default_cli_backend
 from src.agent.providers.native import executable, version
 from src.core.page_work import PageWork, context
 from src.data.manager import REQUEST_MARKET
@@ -35,7 +35,7 @@ class ReportRequest(BaseModel):
     task: str = Field(max_length=60)
     market: Market
     symbol: str = Field(default="", max_length=48)
-    backend: Provider
+    backend: Provider = cast(Provider, default_cli_backend())
     model: str = Field(default="", max_length=120, pattern=r"^(?:[a-zA-Z0-9][a-zA-Z0-9._:/+ -]*)?$")
     effort: str = Field(default="", max_length=10)
     permission: str = Field(default="read-only", max_length=20)
@@ -74,6 +74,7 @@ def analysis_settings(market: Market = "CN", scope: Scope = "market"):
         "root": root,
         "storage_error": storage_error,
         "poll_ms": cfg["limits"]["poll_ms"],
+        "default_backend": default_cli_backend(),
     }
 
 
@@ -93,6 +94,7 @@ def analysis_catalog(backend: Provider, refresh: bool = False):
         "status": status,
         "catalog_status": catalog["status"],
         "rows": catalog["rows"],
+        "default_model": preferred_model(catalog, backend),
         "manual": backend in catalog_config()["manual_backends"],
         "efforts": composer_config()["backends"][backend]["efforts"],
         "permissions": cfg["permissions"][backend],
@@ -116,8 +118,6 @@ def validate_controls(payload, preset):
         row = next((item for item in catalog["rows"] if item["id"] == payload.model), None)
         if row and row.get("efforts") is not None and payload.effort and payload.effort not in row["efforts"]:
             raise ValueError("The selected model does not support this reasoning effort.")
-    elif payload.backend == "workbuddy":
-        raise ValueError("Choose a WorkBuddy model.")
 
 
 @router.post("/runs", status_code=202)
@@ -136,7 +136,7 @@ def create_report(payload: ReportRequest, owner: Owner):
             symbol = ""
         provider = {
             "backend": payload.backend,
-            "model_name": payload.model,
+            "model_name": payload.model or (require_free_workbuddy_model() if payload.backend == "workbuddy" else ""),
             "reasoning_effort": payload.effort,
             "access_mode": payload.permission,
             "language": payload.language,

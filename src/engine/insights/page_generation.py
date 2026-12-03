@@ -2,6 +2,7 @@
 
 import os
 
+from src.agent.cli_catalog import require_free_workbuddy_model
 from src.agent.providers.registry import require_native
 from src.core.config import get_settings
 from src.core.page_analysis_snapshot import analysis_config
@@ -18,6 +19,26 @@ def current_commentary(task, backend):
     return backend in {"codex", "workbuddy"} and preset["method"] != "experiment"
 
 
+def workbuddy_capability(selection, messages):
+    if get_settings().data_mode == "mock" and os.environ.get("ALL_IN_ONE_ENABLE_REAL_CLI", "").lower() not in {
+        "1",
+        "true",
+        "yes",
+    }:
+        raise ValueError(messages["mock_cli_disabled"])
+    workbuddy_paths()
+    if selection.get("reasoning_effort"):
+        raise ValueError("WorkBuddy commentary does not support a reasoning effort override.")
+    model = selection.get("model_name") or require_free_workbuddy_model()
+    selection["model_name"] = model
+    return {
+        "backend": "workbuddy",
+        "model_name": model,
+        "research_mode": "current_observation_commentary",
+        "historical_validation": False,
+    }
+
+
 def capability(task, selection):
     if get_settings().data_mode == "mock" and os.environ.get("ALL_IN_ONE_ENABLE_REAL_CLI", "").lower() not in {
         "1",
@@ -32,16 +53,9 @@ def capability(task, selection):
         ui = analysis_config()["ui"]
         if not current_commentary(task, backend):
             raise ValueError(ui["workbuddy_experiment"])
-        workbuddy_paths()
-        model = selection.get("model_name")
-        if not model:
-            raise ValueError(ui["workbuddy_pick_model"])
-        return {
-            "backend": backend,
-            "model_name": model,
-            "research_mode": "current_observation_commentary",
-            "historical_validation": False,
-        }
+        from .config import insight_config
+
+        return workbuddy_capability(selection, insight_config()["messages"])
     if not current_commentary(task, backend):
         return require_native(selection)
     state = require_native(selection, strict=False)
@@ -62,20 +76,7 @@ def commentary(prompt, payload, cfg, emit):
         storage.job_directory(payload["page_run_id"]) if storage else InsightStore().directory(payload["page_run_id"])
     )
     if payload["backend"] == "workbuddy":
-        ui = analysis_config()["ui"]
-        emit("stage", ui["workbuddy_started"])
-        result = complete_workbuddy(
-            prompt,
-            model=payload["model_name"],
-            directory=directory,
-            cancelled=payload.get("_cancelled") or (lambda: False),
-            system_prompt=cfg["prompts"]["system"],
-            max_output_chars=cfg["defaults"]["max_output_chars"],
-            **({"temp_directory": directory} if storage else {}),
-        )
-        current_observation().finish(model=result["model"], usage=result["usage"])
-        emit("stage", ui["workbuddy_finished"], {key: result[key] for key in ("model", "reported_cost", "duration_ms")})
-        return result["text"]
+        return workbuddy_commentary(prompt, payload, cfg, emit, directory, storage=bool(storage))
     runner = CodexCliRunner(
         project_root=directory,
         access_mode=payload.get("access_mode", "read-only"),
@@ -102,3 +103,20 @@ def commentary(prompt, payload, cfg, emit):
     if not text:
         raise ValueError("CLI returned no commentary")
     return "".join(text)
+
+
+def workbuddy_commentary(prompt, payload, cfg, emit, directory, *, storage=False):
+    ui = analysis_config()["ui"]
+    emit("stage", ui["workbuddy_started"])
+    result = complete_workbuddy(
+        prompt,
+        model=payload["model_name"],
+        directory=directory,
+        cancelled=payload.get("_cancelled") or (lambda: False),
+        system_prompt=cfg["prompts"]["system"],
+        max_output_chars=cfg["defaults"]["max_output_chars"],
+        **({"temp_directory": directory} if storage else {}),
+    )
+    current_observation().finish(model=result["model"], usage=result["usage"])
+    emit("stage", ui["workbuddy_finished"], {key: result[key] for key in ("model", "reported_cost", "duration_ms")})
+    return result["text"]

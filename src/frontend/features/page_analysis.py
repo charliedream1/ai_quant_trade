@@ -4,8 +4,8 @@ from html import escape
 
 import gradio as gr
 
-from src.agent.cli_catalog import catalog_config
-from src.agent.composer_config import cli_choices, composer_config
+from src.agent.cli_catalog import catalog_config, preferred_model
+from src.agent.composer_config import cli_choices, composer_config, default_cli_backend
 from src.core.config import get_settings
 from src.core.exceptions import BusinessError
 from src.core.page_analysis_snapshot import analysis_config, evidence, preset_matches_view
@@ -37,7 +37,7 @@ def render_page_analysis(blocks, module, service):
     if not presets:
         return
     ui = cfg["ui"]
-    cli = cfg["cli"]
+    default_backend = default_cli_backend()
     components = list(blocks.blocks.values())
     bound = {}
     for key, row in presets.items():
@@ -69,7 +69,7 @@ def render_page_analysis(blocks, module, service):
         with gr.Row():
             backend = gr.Dropdown(
                 cli_choices(),
-                value=cli["default"],
+                value=default_backend,
                 label=ui["backend"],
                 elem_id="page-skill-backend",
             )
@@ -101,7 +101,7 @@ def render_page_analysis(blocks, module, service):
                 refresh = gr.Button(ui["refresh"], elem_id="page-skill-history-refresh")
                 open_report = gr.Button(ui["open"], elem_id="page-skill-history-open")
         identifier = gr.State({"run": ""})
-        selection = gr.State({"backend": cli["default"], "revision": 0, "task_available": False, "catalog": {}})
+        selection = gr.State({"backend": default_backend, "revision": 0, "task_available": False, "catalog": {}})
     timer = gr.Timer(cfg["limits"]["poll_seconds"], active=False)
     catalog = CatalogSelection([])
 
@@ -123,7 +123,7 @@ def render_page_analysis(blocks, module, service):
             gr.update(interactive=False),
         )
 
-    def load_models(state, force=False):
+    def load_models(state, force=False, selected_model=None):
         provider, revision = state["backend"], state["revision"]
         result = catalog.load_data(provider, force)
         if state["revision"] != revision or state["backend"] != provider:
@@ -135,11 +135,14 @@ def render_page_analysis(blocks, module, service):
             if not result["rows"]:
                 result = {**result, "status": "missing"}
         choices = model_options(result, provider, ui["model_default"])
+        selected_model = preferred_model(result, provider, selected_model)
+        if provider == "workbuddy" and result["status"] != "missing" and not selected_model:
+            note = catalog_config()["messages"]["workbuddy_free_unavailable"]
         state["catalog"] = result
         return (
             gr.update(
                 choices=choices,
-                value=None if provider == "workbuddy" else "",
+                value=selected_model,
                 interactive=bool(choices),
                 allow_custom_value=provider in catalog_config()["manual_backends"],
             ),
@@ -211,10 +214,8 @@ def render_page_analysis(blocks, module, service):
         trigger_mode="multiple",
     )
     reload_models.click(
-        safe(begin, cancel_outputs=4), inputs=[backend, selection], outputs=[selection, *model_outputs], queue=False
-    ).then(
-        safe(lambda state: load_models(state, True), cancel_outputs=3),
-        inputs=selection,
+        safe(lambda state, selected: load_models(state, True, selected), cancel_outputs=3),
+        inputs=[selection, model],
         outputs=model_outputs,
         queue=True,
         concurrency_limit=None,

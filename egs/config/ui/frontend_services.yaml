@@ -300,6 +300,7 @@
       "src.frontend.service.ai",
       "AIServiceMixin"
     ],
+    "ai_console_submit": ["src.frontend.service.ai", "AIServiceMixin"],
     "ai_console_send_ui": [
       "src.frontend.service.ai",
       "AIServiceMixin"

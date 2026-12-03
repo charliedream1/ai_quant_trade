@@ -19,6 +19,7 @@
   let activation;
   const controllers = new Map(), streams = new Set(), queued = new Map();
   const cancelledViews = new Set();
+  const directPrediction = (url) => /\/gradio_api\/(?:run|api)\//.test(url.pathname);
   const banner = () => {
     if (!document.body) return;
     let element = document.getElementById("page-work-cancelled");
@@ -44,7 +45,10 @@
     controllers.forEach((url, controller) => {
       // Let Gradio deliver its normal close_stream after /cancel. Abrupt SSE disconnects
       // trigger an upstream async-generator error on some supported Gradio releases.
-      if (!url.pathname.endsWith("/queue/data")) { controller.abort(); controllers.delete(controller); }
+      if (!url.pathname.endsWith("/queue/data") && !directPrediction(url)) {
+        controller.abort();
+        controllers.delete(controller);
+      }
     });
     streams.forEach((stream) => { if (!stream.url.includes("/queue/data")) stream.close(); });
   };
@@ -74,22 +78,45 @@
   const isWork = (url) => url.origin === location.origin &&
     ((/\/gradio_api\//.test(url.pathname) && !/\/heartbeat\//.test(url.pathname)) ||
       /\/api\/.*\/(?:stream|events|preview)/.test(url.pathname) || /\/file-previews\//.test(url.pathname));
+  const skippedPrediction = (options) => {
+    const request = typeof options.body === "string" ? JSON.parse(options.body) : {};
+    const dependency = window.gradio_config?.dependencies?.find((row) => row.id === request.fn_index);
+    const outputs = (dependency?.outputs || []).map(() => ({__type__: "update"}));
+    return new Response(JSON.stringify({data: outputs, is_generating: false}), {
+      headers: {"Content-Type": "application/json"},
+    });
+  };
   window.fetch = async (input, options = {}) => {
     const url = new URL(input instanceof Request ? input.url : input, location.href);
     if (!isWork(url)) return nativeFetch(input, options);
-    if (!active) throw new DOMException("Page navigation cancelled the request", "AbortError");
+    // One Gradio queue feed carries responses for both old and new views in this frame.
+    // Navigation cancels individual events, so the feed itself must survive revision changes.
+    const queueFeed = url.pathname.endsWith("/queue/data");
+    const prediction = directPrediction(url);
+    if (!active && prediction) return skippedPrediction(options);
+    if (!active && !queueFeed) throw new DOMException("Page navigation cancelled the request", "AbortError");
     const ticket = state.revision, controller = new AbortController();
-    if (activation) await activation;
-    if (!active || ticket !== state.revision) throw new DOMException("Stale page request", "AbortError");
+    if (!queueFeed && activation) await activation;
+    if (!queueFeed && (!active || ticket !== state.revision)) {
+      if (prediction) return skippedPrediction(options);
+      throw new DOMException("Stale page request", "AbortError");
+    }
     cancelledViews.delete(state.view); banner();
     controllers.set(controller, url);
     const original = options.signal || (input instanceof Request ? input.signal : null);
     const stop = () => controller.abort();
     if (original?.aborted) stop(); else original?.addEventListener("abort", stop, {once: true});
     const headers = new Headers(options.headers || (input instanceof Request ? input.headers : undefined));
-    headers.set("x-aiquant-page", state.owner); headers.set("x-aiquant-revision", String(ticket));
+    if (!queueFeed) {
+      headers.set("x-aiquant-page", state.owner);
+      headers.set("x-aiquant-revision", String(ticket));
+    }
     try {
       const response = await nativeFetch(input, {...options, headers, signal: controller.signal});
+      if (prediction && (response.status === 204 || !active || ticket !== state.revision)) {
+        controllers.delete(controller);
+        return skippedPrediction(options);
+      }
       if (url.pathname.endsWith("/queue/join")) {
         const body = typeof options.body === "string" ? JSON.parse(options.body) : null;
         const result = await response.clone().json();
@@ -98,7 +125,7 @@
           body: {session_hash: body.session_hash, fn_index: body.fn_index, event_id: result.event_id},
         });
       }
-      if (!active || ticket !== state.revision) throw new DOMException("Stale page result", "AbortError");
+      if (!queueFeed && (!active || ticket !== state.revision)) throw new DOMException("Stale page result", "AbortError");
       // Keep streaming bodies abortable until consumed; completed responses retain no controllers.
       for (const method of ["json", "text", "arrayBuffer", "blob", "formData"]) {
         const consume = response[method].bind(response);
@@ -141,12 +168,13 @@
   window.EventSource = class extends NativeEventSource {
     constructor(input, options) {
       const url = new URL(input, location.href);
-      if (isWork(url)) {
+      const scoped = isWork(url) && !url.pathname.endsWith("/queue/data");
+      if (scoped) {
         url.searchParams.set("page_owner", state.owner);
         url.searchParams.set("page_revision", state.revision);
       }
       super(url, options);
-      if (isWork(url)) {
+      if (scoped) {
         streams.add(this);
         if (!active) this.close();
       }

@@ -4,6 +4,7 @@
 
 ## Getting Started
 
+- **[stock-learning](00-basics.md#stock-learning)** — Chinese-language lessons on stock market basics and technical analysis.
 - **[stock](https://github.com/Rockyzsu/stock)** — A comprehensive learning platform covering data collection, analysis, fund analysis, K-line patterns, ML prediction and trading.
   - Metadata: Language: Python · Stars: 8,599 · License: BSD-3-CLAUSE · Maintenance: Active (last push 2026-04-17)
   - Docs/Homepage: http://30daydo.com

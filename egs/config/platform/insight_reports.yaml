@@ -39,6 +39,8 @@ backends:
   - {id: qoder, label: Qoder CLI}
   - {id: trae, label: TRAE CLI}
   - {id: codebuddy, label: CodeBuddy Code}
+  - {id: workbuddy, label: WorkBuddy CLI}
+workbuddy_commentary_tasks: [market_review, single_stock_analysis]
 registry:
   source: WorkBuddy 本地 Skill（平台适配）
   param_schema:

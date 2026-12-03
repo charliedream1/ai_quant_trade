@@ -78,18 +78,17 @@ def test_current_commentary_does_not_relax_experiment_admission(monkeypatch):
     assert not page_generation.current_commentary("backtest", "codex")
 
 
-def test_workbuddy_requires_explicit_model_and_current_observations(monkeypatch):
+def test_workbuddy_defaults_to_free_model_and_requires_current_observations(monkeypatch):
     from src.engine.insights import page_generation
 
     checks = []
     monkeypatch.setenv("ALL_IN_ONE_ENABLE_REAL_CLI", "1")
     monkeypatch.setattr(page_generation, "workbuddy_paths", lambda: checks.append(True))
+    monkeypatch.setattr(page_generation, "require_free_workbuddy_model", lambda: "hy4flash-free")
     with pytest.raises(ValueError, match="严格研究后端"):
         page_generation.capability("backtest", {"backend": "workbuddy", "model_name": "hy4flash-free"})
     assert not checks
-    with pytest.raises(ValueError, match="请选择 WorkBuddy 模型"):
-        page_generation.capability("macro", {"backend": "workbuddy"})
-    state = page_generation.capability("macro", {"backend": "workbuddy", "model_name": "hy4flash-free"})
+    state = page_generation.capability("macro", {"backend": "workbuddy"})
     assert state["model_name"] == "hy4flash-free"
     assert state["historical_validation"] is False
 

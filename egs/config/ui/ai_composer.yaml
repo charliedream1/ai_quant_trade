@@ -67,3 +67,4 @@ qoder:
   no_models: Qoder已安装；模型列表需先登录，再点击刷新模型
   login_required: Qoder尚未登录；请用同一QODER_CONFIG_DIR执行qodercli login，完成后刷新模型
   status_failed: Qoder认证状态检查失败或超时，请检查CLI及网络后重试
+default_cli: workbuddy

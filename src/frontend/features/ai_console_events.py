@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import gradio as gr
+
+from src.core.workspace_config import workspace_config
+
 from ..common.ai_console import session_choice_update
 from ..common.callbacks import safe as _safe
 from .file_reader import project_reader
@@ -79,6 +83,40 @@ def wire_sidebar(service, widgets, actions, tab, on_load):
 
 
 def wire_chat(service, widgets, actions, tab, on_load):
+    timer = gr.Timer(workspace_config()["background_status_poll_seconds"])
+    resume = gr.Button(elem_id="ai-console-refresh-turn", elem_classes=["route-control"])
+
+    def refresh_turn(identifier, status):
+        if not identifier:
+            return gr.skip(), gr.skip(), gr.skip()
+        updated, messages = service.ai_console_load_session(identifier)
+        if updated == status and "后台运行中" not in updated:
+            return gr.skip(), gr.skip(), gr.skip()
+        return updated, messages, identifier
+
+    widgets.ai_console_session_id.change(
+        inputs=widgets.ai_console_session_id,
+        js="""(id) => {
+            if (Number.isInteger(id) && id > 0) {
+                sessionStorage.setItem("aiquant-background-selection:" + location.pathname, String(id));
+            }
+        }""",
+        queue=False,
+    )
+
+    for refresh in (timer.tick, resume.click):
+        refresh(
+            _safe(refresh_turn, cancel_outputs=3),
+            inputs=[widgets.ai_console_session_id, widgets.ai_console_shell_status],
+            outputs=[widgets.ai_console_shell_status, widgets.ai_console_chat, widgets.ai_console_session_id],
+            js="""(id, status) => {
+                const saved = sessionStorage.getItem("aiquant-background-selection:" + location.pathname);
+                const current = id || (/^[1-9][0-9]*$/.test(saved || "") ? Number(saved) : null);
+                return [document.getElementById("ai-console-chat-page")?.offsetParent ? current : null, status];
+            }""",
+            queue=False,
+            show_progress="hidden",
+        )
     widgets.ai_console_new.click(
         _safe(service.ai_console_new_session),
         inputs=[widgets.ai_console_title, widgets.ai_console_project],
@@ -97,7 +135,7 @@ def wire_chat(service, widgets, actions, tab, on_load):
         queue=False,
     )
     widgets.ai_console_send.click(
-        _safe(service.ai_console_send_stream),
+        _safe(service.ai_console_submit, cancel_outputs=6),
         inputs=[
             widgets.ai_console_session_id,
             widgets.ai_console_input,
@@ -118,7 +156,7 @@ def wire_chat(service, widgets, actions, tab, on_load):
         ],
     )
     widgets.ai_console_input.submit(
-        _safe(service.ai_console_send_stream),
+        _safe(service.ai_console_submit, cancel_outputs=6),
         inputs=[
             widgets.ai_console_session_id,
             widgets.ai_console_input,

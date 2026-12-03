@@ -2,10 +2,9 @@
 
 [English](../en/00-basics.md) | [中文](../zh/00-basics.md) | [Category index](README.md) | [Language index](../README.md)
 
-- **[stock-learning](https://github.com/AdvancingStone/stock-learning)** — Stock fundamentals, technical indicators, K-line basics, chip theory, Gann theory, and trend investing.
-  - Metadata: Language: HTML · Stars: 148 · License: Not specified · Maintenance: Inactive (last push 2020-07-20)
-  - Docs/Homepage: https://github.com/AdvancingStone/stock-learning
-  - Value: Good for building baseline market concepts before moving into strategy code.
+## stock-learning
+
+- Chinese-language beginner lessons on stock market basics, technical indicators, candlestick charts, trend investing, and price–volume analysis. The repository also shows how to import indicator formulas into Tongdaxin. [Project and lesson index](https://github.com/AdvancingStone/stock-learning#readme)
 
 ## Core Python and ML Stack
 

@@ -340,6 +340,9 @@ def create_app() -> FastAPI:
 
             shutdown_strategy_workbench()
             shutdown_backtest_jobs()
+            from src.agent.workspace_background import shutdown as shutdown_workspace_turns
+
+            shutdown_workspace_turns()
             shutdown_document_jobs()
             shutdown_alpha_jobs()
             shutdown_agent_strategy_jobs()

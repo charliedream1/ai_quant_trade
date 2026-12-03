@@ -9,7 +9,7 @@ from time import perf_counter
 from typing import cast
 
 from src.agent.attachments import AttachmentBundle
-from src.agent.composer_config import composer_config, normalize_backend
+from src.agent.composer_config import composer_config, default_cli_backend, normalize_backend
 from src.agent.rag import RAGService
 from src.agent.real_models import real_model, real_profile, require_real_model
 from src.agent.workspace_backend import backend_events
@@ -118,7 +118,7 @@ class AssistantServiceMixin:
     ) -> Iterator[tuple[list[dict[str, str]], str, str]]:
         question = require_text(message, "CLI 消息")
         messages = _chat_history_messages(history)
-        provider = normalize_backend(cli_type or "codex")
+        provider = normalize_backend(cli_type or default_cli_backend())
         if provider == "generic_agent":
             raise ValueError("请选择 CLI 后端")
         yield from _cli_chat_events(question, messages, provider, model_name, reasoning_effort, access_mode)

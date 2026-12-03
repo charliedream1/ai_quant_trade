@@ -5,6 +5,7 @@ from html import escape
 from typing import Any
 
 import gradio as gr
+
 from src.data.manager import current_market
 from src.engine.insights.service import InsightReportService
 
@@ -86,6 +87,8 @@ class InsightsServiceMixin:
         effort: str,
         timeframe: str,
         end_date: str,
+        *,
+        background: bool = False,
     ):
         service = InsightReportService()
         try:
@@ -102,6 +105,9 @@ class InsightsServiceMixin:
                     "end_date": end_date,
                 }
             )
+            if background:
+                yield _view(service, run, service.store.events(run["run_id"]))
+                return
             events: list[dict[str, Any]] = []
             for update in service.follow(run["run_id"]):
                 events.extend(update["events"])

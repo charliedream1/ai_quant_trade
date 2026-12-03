@@ -13,6 +13,10 @@ def composer_config() -> dict:
     return yaml.safe_load((PROJECT_ROOT / "egs/config/ui/ai_composer.yaml").read_text(encoding="utf-8"))
 
 
+def default_cli_backend() -> str:
+    return str(composer_config()["default_cli"])
+
+
 def normalize_backend(value: str | None) -> str:
     value = str(value or "generic_agent").lower().replace("-", "_").replace(" ", "_")
     for key, profile in composer_config()["backends"].items():

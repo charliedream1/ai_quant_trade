@@ -3,6 +3,7 @@
 import json
 from typing import Any
 
+from src.agent.composer_config import default_cli_backend
 from src.core.file_storage import FileStorage
 from src.core.repository import Repository
 from src.core.timeutil import utc_now_iso
@@ -147,7 +148,7 @@ class GeneratedStrategy(StrategyBase):
 
     @staticmethod
     def normalize_cli_type(value: Any) -> str:
-        text = str(value or "trae").strip().lower().replace(" ", "_").replace("-", "_")
+        text = str(value or default_cli_backend()).strip().lower().replace(" ", "_").replace("-", "_")
         normalized = CLI_PROVIDER_ALIASES.get(text, text)
         if normalized not in CLI_PROVIDERS:
             return "trae"
