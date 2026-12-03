@@ -20,12 +20,16 @@ These modes need no new public inbound webhook. Management remains behind the ex
 
 ## Bind and authorize
 
-1. Open the administration module, then **System configuration → 消息渠道**.
+1. Open **Automation & Notifications → Mobile Notifications** or use the shortcut in the notification bell.
 2. Configure Feishu/WeCom credentials locally. For WeChat, request a QR code, scan it, then check the login result. Cancel abandoned flows; expired codes require a new flow.
-3. Enable the selected channel and enable the gateway. The master switch is saved locally as `ALL_IN_ONE_CHANNELS_ENABLED`. A configured credential is separate from an online connection.
+3. Enable the selected channel and enable the gateway under Advanced Settings. The master switch is saved locally as `ALL_IN_ONE_CHANNELS_ENABLED`. Check the online status after enabling it.
 4. Send a private message to the bot. When the channel can reply, it returns a short-lived pairing code. Refresh management, select the exact pending binding ID, and enter the code from that private chat.
 5. Grant required permissions and resource names, then approve. Send `/help` or `/status` again.
 6. For a binding with push permission, the administrator can deliberately request a test message. Verify receipt in the actual chat; queue acceptance is not proof that a person read it.
+
+To receive scheduled job notices, select the `push` permission, the `job` source, and the `success` and `warning` levels. If personal WeChat is waiting for conversation context, send another private message to the bot.
+
+Use `/ai <question>` with the `ask` grant for a conversation scoped to that binding. With the separate `plan_job` grant, send `/plan <job description>` and use `/task <request-id>` to check progress. Copy the returned draft ID into the web scheduling assistant to review and approve it. Revoking the binding invalidates pending drafts. The scheduler rejects job deletion. [Job setup](automation.md)
 
 Binding includes channel, sender and conversation. A remote chat cannot approve itself. Empty grants permit nothing. Updating grants invalidates outstanding confirmations and queued messages from the previous revision. Revocation blocks new work and delivery, without silently cancelling an already running task. Network sends already in progress cannot be recalled.
 

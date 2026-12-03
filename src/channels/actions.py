@@ -60,7 +60,16 @@ class PlatformActions:
         return {"op": "schedule", "job_id": job_id, "enabled": enabled, "snapshot": digest(job)}
 
     def validate(self, binding, action):
-        permission = {"run": "run", "cancel": "cancel", "schedule": "schedule", "ask": "ask", "kb": "ask"}[action["op"]]
+        permission = {
+            "run": "run",
+            "cancel": "cancel",
+            "schedule": "schedule",
+            "ask": "ask",
+            "kb": "ask",
+            "plan_job": "plan_job",
+        }.get(action["op"])
+        if permission is None:
+            raise PermissionError("Remote operation is unavailable")
         self.store.authorize(binding["id"], permission)
         if action["op"] == "run" and self.template(binding, action["name"]) != action:
             raise PermissionError("Template changed; request a new confirmation")
@@ -70,6 +79,11 @@ class PlatformActions:
             self.store.owned_request(binding["id"], action["request_id"])
         if action["op"] == "kb" and action["library"] not in json.loads(binding["libraries"]):
             raise PermissionError("Knowledge library is not granted")
+        if action["op"] == "plan_job":
+            from src.scheduler.assistant import assistant_config
+
+            if set(action) != {"op", "text"} or not 1 <= len(action["text"]) <= assistant_config()["request_chars"]:
+                raise ValueError("Invalid schedule draft request")
 
     @traced("agent.channel_action", "agent")
     def execute(self, request_id):
@@ -94,6 +108,11 @@ class PlatformActions:
         op = action["op"]
         if op in {"ask", "kb"}:
             response = self._answer(binding, action)
+        elif op == "plan_job":
+            from src.scheduler.assistant import ScheduleAssistant
+
+            draft = ScheduleAssistant(self.repo).generate(action["text"], binding=binding)
+            response = draft.get("clarification") or self.store.cfg["messages"]["schedule_draft"].format(**draft)
         elif op == "schedule":
             result = SchedulerService(self.repo).enable(action["job_id"], action["enabled"])
             response = json.dumps({"job_id": result["id"], "enabled": result["enabled"]})

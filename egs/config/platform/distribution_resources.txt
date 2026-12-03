@@ -434,6 +434,7 @@ egs/config/operations/mkdocs.publish.example.yaml
 egs/config/operations/quality.yaml
 egs/config/operations/runtime_environments.yaml
 egs/config/operations/scheduler_executors.example.yaml
+egs/config/operations/schedule_assistant.yaml
 egs/config/operations/tenant-compose.yaml
 egs/config/operations/tenants.example.yaml
 egs/config/platform/ai_workbench_presets.yaml

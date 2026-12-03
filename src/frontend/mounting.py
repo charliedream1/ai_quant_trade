@@ -165,11 +165,12 @@ class LazyGradioASGI:
         await app(scope, receive, send)
 
 
-class LegacyResearchASGI:
+class LegacyWorkspaceASGI:
     """Redirect bookmarked page roots; preserve older config/API endpoints during migration."""
 
-    def __init__(self, app: LazyGradioASGI):
+    def __init__(self, app: LazyGradioASGI, module: str):
         self.app = app
+        self.module = module
 
     @property
     def is_built(self) -> bool:
@@ -181,15 +182,18 @@ class LegacyResearchASGI:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         path = scope.get("path", "")
-        if scope["type"] == "http" and scope.get("method") == "GET" and path.rstrip("/").endswith("/app/research"):
+        mount = "/app/" + self.module
+        if scope["type"] == "http" and scope.get("method") == "GET" and path.rstrip("/").endswith(mount):
             query = parse_qs(scope.get("query_string", b"").decode())
-            target = resolve_destination("research", query.get("view", [""])[0])
-            if target["module"] == "research":
+            target = resolve_destination(self.module, query.get("view", [""])[0], query.get("tab", [""])[0])
+            if self.module == "research" and target["module"] == "research":
                 target = resolve_destination("research", "")
-            prefix = path.rsplit("/app/research", 1)[0]
-            response = RedirectResponse(prefix + "/app/?" + urlencode(target))
-            await response(scope, receive, send)
-            return
+            if target["module"] != self.module:
+                prefix = path.rsplit(mount, 1)[0]
+                fields = {key: values[0] for key, values in query.items() if key in {"job_id", "market"}}
+                response = RedirectResponse(prefix + "/app/?" + urlencode({**fields, **target}))
+                await response(scope, receive, send)
+                return
         await self.app(scope, receive, send)
 
 
@@ -200,7 +204,7 @@ def mount_gradio_apps(app: Any, cfg: Any, log: Any) -> list[str]:
         mounted_app = LazyGradioASGI(cfg, log, module.mount_path, module.key)
         app.mount(
             module.mount_path,
-            LegacyResearchASGI(mounted_app) if module.key == "research" else mounted_app,
+            LegacyWorkspaceASGI(mounted_app, module.key) if module.key in {"research", "admin"} else mounted_app,
             name=f"gradio-{module.key}",
         )
         mounted_apps.append(mounted_app)

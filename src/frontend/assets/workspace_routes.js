@@ -304,6 +304,9 @@
           if (name === "task_id") requestAnimationFrame(() => requestAnimationFrame(() => {
             if (ticket === epoch) document.getElementById("route-backtest-open")?.click();
           }));
+          if (name === "job_id") requestAnimationFrame(() => requestAnimationFrame(() => {
+            if (ticket === epoch) document.getElementById("automation-load-history")?.click();
+          }));
           if (name === "experiment_id") requestAnimationFrame(() => requestAnimationFrame(() => {
             if (ticket === epoch) document.getElementById("workbench-route-open")?.click();
           }));

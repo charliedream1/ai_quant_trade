@@ -5,12 +5,14 @@ import gradio as gr
 from ..common.callbacks import safe
 from ..common.components import table
 from ..common.navigation import workspace_link
+from .schedule_assistant import render_schedule_assistant
 
 
 def render_automation_quick(service):
     gr.HTML(
         "<section class='ai-shell-page-head'><div><strong>自动化任务</strong>"
-        + workspace_link("新增或编辑定时任务", "admin", "jobs")
+        + workspace_link("打开定时任务", "automation", "jobs")
+        + workspace_link("手机推送与远程交互", "automation", "push")
         + "</div></section>"
     )
     with gr.Row():
@@ -24,6 +26,8 @@ def render_automation_quick(service):
     status = gr.Markdown(elem_classes=["status-strip"])
     listing = table("定时任务", 300)
     history = table("执行历史", 220)
+    generated_jobs = render_schedule_assistant(service)
+    generated_jobs.change(lambda rows: rows, inputs=generated_jobs, outputs=listing, queue=False)
     refresh.click(safe(service.jobs), outputs=listing, queue=False)
     history_refresh.click(safe(service.job_histories), inputs=identifier, outputs=history, queue=False)
     for button, action in buttons:

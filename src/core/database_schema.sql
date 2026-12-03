@@ -783,3 +783,12 @@
     CREATE INDEX IF NOT EXISTS idx_ai_workspace_sessions_updated ON ai_workspace_sessions(updated_at);
     CREATE INDEX IF NOT EXISTS idx_ai_workspace_messages_session ON ai_workspace_messages(session_id, id);
     CREATE INDEX IF NOT EXISTS idx_job_executions_job ON job_executions(job_id, triggered_at);
+    CREATE TABLE IF NOT EXISTS schedule_drafts (
+        id TEXT PRIMARY KEY,
+        payload TEXT NOT NULL,
+        binding_id TEXT,
+        binding_revision INTEGER,
+        expires_at REAL NOT NULL,
+        job_id INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS schedule_drafts_expires ON schedule_drafts(expires_at);

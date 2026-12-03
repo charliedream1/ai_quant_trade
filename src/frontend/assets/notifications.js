@@ -27,7 +27,12 @@
     Object.keys(cfg.avatar.images).forEach(key => {const opt=node('option',ui[key]); opt.value=key; style.append(opt);});
     const selectedStyle=localStorage.getItem('aiquant-assistant-style');
     style.value = Object.hasOwn(cfg.avatar.images,selectedStyle)?selectedStyle:cfg.avatar.style;
-    label.append(style); footer.append(label); box.append(header,toolbar,note,entries,more,footer); document.body.append(box);
+    const mobile = node('button', ui.mobile_push); mobile.type = 'button';
+    mobile.onclick = () => {
+      window.dispatchEvent(new CustomEvent('aiquant:notification-open', {detail: {module:'automation',view:'push'}}));
+      close.click();
+    };
+    label.append(style); footer.append(label, mobile); box.append(header,toolbar,note,entries,more,footer); document.body.append(box);
     const toasts = node('section', '', 'notification-toasts'); toasts.id='notification-toasts'; toasts.setAttribute('aria-label',ui.title); document.body.append(toasts);
     const banner = node('button', '', 'notification-critical'); banner.id='notification-critical'; banner.hidden=true; document.body.append(banner);
     toasts.style.width=`min(${cfg.toast_width}px,calc(100vw - 24px))`;

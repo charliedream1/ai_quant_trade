@@ -26,7 +26,7 @@ runtime:
   api_timeout_seconds: 15
   rate_seconds: 1
   poll_seconds: 30
-permissions: [query, ask, run, cancel, schedule, push]
+permissions: [query, ask, run, cancel, schedule, plan_job, push]
 sources: [factor, system, backtest, job, alpha, agent, report, remote]
 severities: [info, success, warning, critical]
 safe_job_types: [news_fetch, system_health_check]
@@ -64,7 +64,8 @@ prompts:
 messages:
   denied: '未授权或操作不允许。请在本机的消息渠道管理中绑定并授权。'
   pairing: '绑定验证码：{code}。请在本机消息渠道管理中批准；验证码过期前有效。'
-  help: '/help /status /jobs /task <请求ID> /report <请求ID> /ask <问题> /kb <库名> <问题> /run <模板名> /cancel <请求ID> /enable <任务ID> /disable <任务ID> /confirm <验证码>'
+  help: '/help /status /jobs /task <请求ID> /report <请求ID> /ai <问题> /ask <问题> /plan <任务描述> /kb <库名> <问题> /run <模板名> /cancel <请求ID> /enable <任务ID> /disable <任务ID> /confirm <验证码>'
+  schedule_draft: '草稿 {draft_id} · {name} · {timezone} · Cron（UTC）{cron_utc}。在网页 AI 配置定时任务中查看并确认保存。'
   confirm: '请核对操作：{action}。确认执行请发送 /confirm {code}；验证码短时有效且仅可使用一次。'
   accepted: '请求已登记：{request_id}，请用 /task 查询；执行结果将异步通知。'
   cancelled: '已请求取消：{request_id}。请查询实际状态，取消请求不代表任务已停止。'

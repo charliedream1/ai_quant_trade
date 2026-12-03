@@ -21,6 +21,40 @@ def test_unapproved_message_pairs_without_model_or_request(store, inbound):
     assert "code_hash" not in store.public_binding(store.identify(message))
 
 
+def test_mobile_ai_and_planner_require_distinct_grants_and_never_delete(store, inbound, approved, values, monkeypatch):
+    from src.agent.llm_client import LLMClient
+    from src.scheduler.assistant import ScheduleAssistant
+
+    base_job = SchedulerService(store.repo).create(values["job"])["id"]
+    router = CommandRouter(store)
+    approved()
+    assert router.handle(inbound("/delete " + str(base_job))) == store.cfg["messages"]["denied"]
+    assert router.handle(inbound("/plan collect news")) == store.cfg["messages"]["denied"]
+    who = approved(sender=values["other_sender"], permissions=["plan_job"])
+    assert router.handle(inbound("/ai hello", sender=who["sender"])) == store.cfg["messages"]["denied"]
+    planner = {
+        "name": "Collect news",
+        "job_type": "news_fetch",
+        "cadence": "daily",
+        "hour": 9,
+        "minute": 0,
+        "weekday": None,
+        "interval_minutes": None,
+    }
+    monkeypatch.setattr(LLMClient, "complete", lambda *args, **kwargs: {"text": json.dumps(planner)})
+    assert router.handle(inbound("/plan collect news at 9am", sender=who["sender"]))
+    queued = store.db.query_one("SELECT id FROM channel_requests WHERE binding_id=?", (who["id"],))
+    store.update_request(queued["id"], "running")
+    execute_request(store, queued["id"])
+    draft = store.db.query_one("SELECT id FROM schedule_drafts WHERE binding_id=?", (who["id"],))
+    assert draft["id"] in store.owned_request(who["id"], queued["id"])["response"]
+    assert store.db.scalar("SELECT COUNT(*) FROM scheduled_jobs") == 1
+    store.revoke(who["id"])
+    with pytest.raises(PermissionError):
+        ScheduleAssistant(store.repo).save(draft["id"])
+    assert store.repo.get("scheduled_jobs", base_job)["id"] == base_job
+
+
 def test_group_requires_approved_sender_and_mention(store, inbound):
     router = CommandRouter(store)
     assert router.handle(inbound(group=True)) == ""

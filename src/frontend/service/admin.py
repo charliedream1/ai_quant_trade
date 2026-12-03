@@ -55,7 +55,23 @@ class AdminServiceMixin:
         return compact_json(result), self.system_runtime_status()
 
     def jobs(self) -> pd.DataFrame:
-        return to_frame(SchedulerService().list(page=1, page_size=100))
+        service = SchedulerService()
+        rows = service.list(page=1, page_size=100)["items"]
+        if rows:
+            placeholders = ",".join("?" for _ in rows)
+            recent = {
+                row["job_id"]: row
+                for row in service.repo.db.query(
+                    "SELECT job_id, status, result_summary FROM job_executions WHERE id IN "
+                    "(SELECT MAX(id) FROM job_executions "
+                    f"WHERE job_id IN ({placeholders}) GROUP BY job_id)",
+                    [row["job_id"] for row in rows],
+                )
+            }
+            for job in rows:
+                result = recent.get(job["job_id"], {})
+                job.update(last_status=result.get("status", ""), last_result=result.get("result_summary", ""))
+        return to_frame(rows)
 
     def create_job(self, name: str, job_type: str, cron: str, params: str, enabled: bool) -> tuple[str, pd.DataFrame]:
         item = SchedulerService().create(
@@ -78,12 +94,9 @@ class AdminServiceMixin:
             result = service.enable(value, True)
         elif action == "disable":
             result = service.enable(value, False)
-        elif action == "delete":
-            service.delete(value)
-            result = {"job_id": value, "deleted": True}
         else:
             raise ValueError("不支持的任务操作")
-        histories = [] if action == "delete" else service.histories(value, page=1, page_size=100)
+        histories = service.histories(value, page=1, page_size=100)
         return (compact_json(result), self.jobs(), to_frame(histories))
 
     def job_histories(self, job_id: Any) -> pd.DataFrame:

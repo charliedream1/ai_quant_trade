@@ -19,6 +19,9 @@ def terminal_task(repo, source, identifier, status, stamp=None):
         else:
             return
         destination = target(source if source in {"backtest", "job"} else "report", identifier)
+        if source == "job":
+            execution = repo.get("job_executions", int(identifier))
+            destination["job_id"] = str(execution["job_id"])
         NotificationStore(repo).publish(
             source,
             identifier,

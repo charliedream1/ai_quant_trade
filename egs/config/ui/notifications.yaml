@@ -32,10 +32,11 @@ source_targets:
   factor: {module: strategy, view: factors}
   system: {module: admin, view: settings}
   backtest: {module: simulation, view: backtest}
-  job: {module: admin, view: jobs}
+  job: {module: automation, view: jobs}
   report: {module: knowledge, view: reports}
 sources: {backtest: 回测, job: 定时任务, alpha: Alpha研究, agent: Agent策略, report: AI报告}
 ui:
+  mobile_push: 手机推送设置
   title: 提醒中心
   open: 打开提醒中心
   close: 关闭

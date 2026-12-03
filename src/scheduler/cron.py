@@ -15,6 +15,7 @@ except ModuleNotFoundError:
 
 APSCHEDULER_AVAILABLE = CronTrigger is not None
 FIELD_RANGES = ((0, 59), (0, 23), (1, 31), (1, 12), (0, 7))
+WEEKDAYS = ("sun", "mon", "tue", "wed", "thu", "fri", "sat")
 MAX_LOOKAHEAD_MINUTES = 366 * 24 * 60
 
 
@@ -65,6 +66,10 @@ def _parse_cron(cron_expr: str) -> tuple[set[int], set[int], set[int], set[int],
     if len(fields) != 5:
         raise BusinessError(ErrorCode.INVALID_PARAM, f"Cron 表达式必须是 5 段：{cron_expr}")
     try:
+        weekday_field = fields[4].lower()
+        for index, label in enumerate(WEEKDAYS):
+            weekday_field = weekday_field.replace(label, str(index))
+        fields[4] = weekday_field
         parsed = tuple(_parse_field(field, *FIELD_RANGES[index]) for index, field in enumerate(fields))
     except ValueError as exc:
         raise BusinessError(ErrorCode.INVALID_PARAM, f"Cron 表达式非法：{cron_expr}") from exc

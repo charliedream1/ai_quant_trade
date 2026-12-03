@@ -22,6 +22,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 from requests.adapters import HTTPAdapter
+from urllib3.exceptions import MaxRetryError, ReadTimeoutError
 from urllib3.util.retry import Retry
 
 from src.core.config import get_settings
@@ -144,6 +145,9 @@ def _request_error_reason(exc: requests.exceptions.RequestException) -> str:
     if isinstance(exc, requests.exceptions.Timeout):
         return "请求超时"
     if isinstance(exc, requests.exceptions.ConnectionError):
+        retry = exc.args[0] if exc.args else None
+        if isinstance(retry, MaxRetryError) and isinstance(retry.reason, ReadTimeoutError):
+            return "读取超时"
         return "网络连接失败"
     return "HTTP 请求失败"
 
@@ -307,6 +311,7 @@ def _cached(
     loader: Callable[[], T],
     *,
     force_refresh: bool = False,
+    allow_stale: bool = True,
 ) -> T:
     now = time.monotonic()
     with _CACHE_LOCK:
@@ -315,7 +320,7 @@ def _cached(
         if cached and not force_refresh and now - cached[0] < ttl:
             return copy.deepcopy(cached[1])
         if retry_after and now < retry_after[0]:
-            if cached:
+            if cached and allow_stale:
                 return copy.deepcopy(cached[1])
             raise BusinessError(
                 ErrorCode.DATA_SOURCE_ERROR,
@@ -336,7 +341,7 @@ def _cached(
             if cached and not force_refresh and now - cached[0] < ttl:
                 return copy.deepcopy(cached[1])
             if retry_after and now < retry_after[0]:
-                if cached:
+                if cached and allow_stale:
                     return copy.deepcopy(cached[1])
                 raise BusinessError(
                     ErrorCode.DATA_SOURCE_ERROR,
@@ -356,7 +361,7 @@ def _cached(
             _mark_health(capability, source, "degraded", reason)
             with _CACHE_LOCK:
                 _RETRY_AFTER[key] = (time.monotonic() + FAILURE_COOLDOWN_SECONDS, reason)
-            if stale is not None:
+            if stale is not None and allow_stale:
                 return stale
             if isinstance(exc, BusinessError):
                 raise
@@ -1356,13 +1361,17 @@ class EastmoneyDataSource:
                 raise RuntimeError(f"{source} K 线包含无效最低价")
         return rows
 
-    def list_news(self, category: str | None = None, keyword: str | None = None) -> list[dict[str, Any]]:
+    def list_news(
+        self, category: str | None = None, keyword: str | None = None, *, require_refresh: bool = False
+    ) -> list[dict[str, Any]]:
         items = _cached(
             "global-news",
             120,
             "news",
             "eastmoney-fast-news / sina-7x24",
             self._load_global_news_with_fallback,
+            force_refresh=require_refresh,
+            allow_stale=not require_refresh,
         )
         if category:
             items = [item for item in items if item["category"] == category]
@@ -1371,13 +1380,19 @@ class EastmoneyDataSource:
         return items
 
     def _load_global_news_with_fallback(self) -> list[dict[str, Any]]:
-        try:
-            items = self._load_global_news()
-            if items:
-                return items
-        except Exception:
-            pass
-        return self._load_global_news_sina()
+        failures = []
+        for source, load in (
+            ("东方财富财经快讯", self._load_global_news),
+            ("新浪 7×24", self._load_global_news_sina),
+        ):
+            try:
+                if items := load():
+                    return items
+                failures.append(f"{source}：返回空数据")
+            except (requests.exceptions.RequestException, RuntimeError, ValueError) as error:
+                failures.append(f"{source}：{_error_reason(error)}")
+        reason = "；".join(failures)
+        raise BusinessError(ErrorCode.DATA_SOURCE_ERROR, reason, {"capability": "news", "reason": reason})
 
     def _load_global_news(self) -> list[dict[str, Any]]:
         payload = self._get_json(

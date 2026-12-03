@@ -3,6 +3,7 @@ version: 1
 classification_batch: 2000
 default_region: all
 default_topic: all
+scheduled_retry: {retry_times: 1, retry_interval_seconds: 65}
 regions:
   domestic: [中国, 我国, 国内, 国务院, 人民银行, 证监会, 财政部, 发改委, A股, 人民币, 北京, 上海, 深圳]
   overseas: [海外, 国际, 美国, 美联储, 欧洲, 欧盟, 日本, 韩国, 英国, 俄罗斯, 乌克兰, 伊朗, 以色列, 关税, Federal Reserve, US, Europe, China tariff]

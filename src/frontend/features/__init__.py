@@ -4,6 +4,7 @@ from importlib import import_module
 
 EXPORTS = {
     "render_admin": (".admin", "render_admin"),
+    "render_automation": (".automation", "render_automation"),
     "render_ai": (".ai", "render_ai"),
     "render_floating_assistant": (".assistant", "render_floating_assistant"),
     "render_dashboard": (".dashboard", "render_dashboard"),
@@ -17,6 +18,7 @@ EXPORTS = {
 
 __all__ = [
     "render_admin",
+    "render_automation",
     "render_ai",
     "render_dashboard",
     "render_floating_assistant",

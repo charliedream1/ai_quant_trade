@@ -13,9 +13,10 @@ from src.core.logger import get_logger
 from src.core.repository import Repository, json_loads
 from src.core.task_control import TaskLease
 from src.core.timeutil import utc_now_iso
+from src.engine.market.news_policy import news_policy
 from src.notifications.events import terminal_task
 from src.scheduler.cron import next_run_iso, normalize_cron
-from src.scheduler.jobs import SKIPPED_STATUS, SUCCESS_STATUS, execute_scheduled_job
+from src.scheduler.jobs import FAILED_STATUS, SKIPPED_STATUS, SUCCESS_STATUS, execute_scheduled_job
 from src.scheduler.policies import (
     PROCESS_TIMEOUT_MODE,
     mutex_group_from_params,
@@ -26,7 +27,6 @@ from src.scheduler.policies import (
 )
 from src.scheduler.process_runner import execute_scheduled_job_in_process
 
-FAILED_STATUS = "失败"
 RUNNING_STATUS = "运行中"
 TIMED_OUT_STATUS = "超时"
 MANUAL_TRIGGER = "manual"
@@ -75,7 +75,7 @@ class SchedulerService:
         result["items"] = [self._public_job(item) for item in result["items"]]
         return result
 
-    def create(self, payload: dict[str, Any]) -> dict[str, Any]:
+    def create(self, payload: dict[str, Any], *, reload_runtime: bool = True) -> dict[str, Any]:
         now = utc_now_iso()
         cron_expr = normalize_cron(payload.get("cron") or payload.get("cron_expr") or "0 16 * * 1-5")
         enabled = bool(payload.get("enabled", True))
@@ -93,7 +93,8 @@ class SchedulerService:
                 "updated_at": now,
             },
         )
-        _reload_runtime_jobs()
+        if reload_runtime:
+            _reload_runtime_jobs()
         return self.detail(int(row["id"]))
 
     def detail(self, job_id: int) -> dict[str, Any]:
@@ -127,8 +128,7 @@ class SchedulerService:
         return self.detail(job_id)
 
     def delete(self, job_id: int) -> None:
-        self.repo.delete("scheduled_jobs", job_id)
-        _reload_runtime_jobs()
+        raise BusinessError(ErrorCode.CONSTRAINT_CONFLICT, "定时任务禁止删除。可停用定时任务。")
 
     def enable(self, job_id: int, enabled: bool) -> dict[str, Any]:
         row = self.repo.get("scheduled_jobs", job_id)
@@ -185,7 +185,10 @@ class SchedulerService:
         error_msg = ""
         attempt_count = 0
         pending_future = None
-        retry_policy = retry_policy_from_params(params)
+        news_retry = news_policy()["scheduled_retry"] if job.get("job_type") == "news_fetch" else {}
+        retry_policy = retry_policy_from_params(params, defaults=news_retry)
+        retry_other_failures = retry_policy_from_params(params).retry_times > 0 if news_retry else True
+        retryable_news_source = False
         timeout_seconds = timeout_seconds_from_params(params)
         timeout_mode = timeout_mode_from_params(params)
         self.log.info(
@@ -204,6 +207,8 @@ class SchedulerService:
             for attempt in range(1, retry_policy.max_attempts + 1):
                 attempt_count = attempt
                 delay_seconds = retry_policy.delay_seconds(attempt)
+                if retryable_news_source:
+                    delay_seconds = max(delay_seconds, float(news_retry["retry_interval_seconds"]))
                 if delay_seconds > 0:
                     time.sleep(delay_seconds)
                 try:
@@ -211,7 +216,10 @@ class SchedulerService:
                     status = str(result.get("status") or SUCCESS_STATUS)
                     summary = str(result.get("summary") or "")
                     error_msg = str(result.get("error_msg") or "")
+                    retryable_news_source = bool(news_retry and result.get("retryable_news_source"))
                     if status != FAILED_STATUS:
+                        break
+                    if not (retryable_news_source or retry_other_failures):
                         break
                     if attempt < retry_policy.max_attempts:
                         self.log.warning(
@@ -234,10 +242,11 @@ class SchedulerService:
                         timeout_mode,
                     )
                 except Exception as exc:
+                    retryable_news_source = False
                     status = FAILED_STATUS
                     summary = "任务执行失败"
                     error_msg = str(exc)
-                    if attempt < retry_policy.max_attempts:
+                    if retry_other_failures and attempt < retry_policy.max_attempts:
                         self.log.warning(
                             "scheduled job attempt failed | job_id={} attempt={}/{} error={}",
                             job_id,
@@ -247,6 +256,7 @@ class SchedulerService:
                         )
                     else:
                         self.log.exception("scheduled job failed | job_id={} trigger_type={}", job_id, trigger_type)
+                        break
                 if status != FAILED_STATUS:
                     break
             if attempt_count > 1:

@@ -4,6 +4,8 @@ reports_history_limit: 50
 route_wait_ms: 5000
 analysis_sops: {simulation: simulation_research_loop, live: live_observation_loop}
 aliases:
+  - {module: admin, view: jobs, target: automation, target_view: jobs}
+  - {module: admin, view: settings, from_tab: 消息渠道, target: automation, target_view: push}
   - {module: market, view: quotes, target: market, target_view: analysis, tab: quotes}
   - {module: market, view: news, target: market, target_view: analysis, tab: news}
   - {module: market, view: macro, target: market, target_view: analysis, tab: macro}
@@ -22,6 +24,7 @@ aliases:
   - {module: research, view: '', target: knowledge, target_view: research, tab: 研报检索}
   - {module: market, view: factors, target: strategy, target_view: factors}
 context_fields:
+  job_id: automation-job-id
   experiment_id: workbench-route-experiment
   task_id: route-backtest-task-id
   strategy_id: route-backtest-strategy-id
@@ -40,6 +43,7 @@ context_values:
 context_patterns:
   symbol: '^[A-Za-z0-9][A-Za-z0-9._-]{0,19}$'
 context_targets:
+  automation/jobs: [job_id]
   strategy/workbench: [experiment_id]
   simulation/backtest: [task_id, strategy_id, account_id]
   simulation/attribution: [analysis_strategy_id, analysis_backtest_id, analysis_account_id, live_run_id, analysis_mode]

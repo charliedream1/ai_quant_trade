@@ -44,16 +44,19 @@ class RetryPolicy:
         return min(delay, MAX_RETRY_INTERVAL_SECONDS)
 
 
-def retry_policy_from_params(params: dict[str, Any]) -> RetryPolicy:
+def retry_policy_from_params(params: dict[str, Any], *, defaults: dict[str, Any] | None = None) -> RetryPolicy:
+    defaults = defaults or {}
+    retry_default = defaults.get("retry_times", DEFAULT_RETRY_TIMES)
+    interval_default = defaults.get("retry_interval_seconds", DEFAULT_RETRY_INTERVAL_SECONDS)
     retry_times = _bounded_int(
-        params.get("retry_times", params.get("retry_count", params.get("retries", DEFAULT_RETRY_TIMES))),
-        DEFAULT_RETRY_TIMES,
+        params.get("retry_times", params.get("retry_count", params.get("retries", retry_default))),
+        retry_default,
         0,
         MAX_RETRY_TIMES,
     )
     interval_seconds = _bounded_float(
-        params.get("retry_interval_seconds", params.get("retry_interval", DEFAULT_RETRY_INTERVAL_SECONDS)),
-        DEFAULT_RETRY_INTERVAL_SECONDS,
+        params.get("retry_interval_seconds", params.get("retry_interval", interval_default)),
+        interval_default,
         0.0,
         MAX_RETRY_INTERVAL_SECONDS,
     )

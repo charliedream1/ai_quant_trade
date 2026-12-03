@@ -852,7 +852,9 @@ _SHELL_JS_TEMPLATE = r"""
       const item = known.get(destination.module);
       if (!item || !item.views.some(view => view.key === destination.view)) return;
       viewSelections.set(item.key, destination.view);
-      remember(item.key, destination.view, {tab: destination.tab, context: {task_id: String(data.task_id || "")}});
+      remember(item.key, destination.view, {tab: destination.tab, context: {
+        task_id: String(data.task_id || ""), job_id: String(data.job_id || ""),
+      }});
       select(item.key);
     });
 

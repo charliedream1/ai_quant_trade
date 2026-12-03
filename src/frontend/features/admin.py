@@ -10,9 +10,7 @@ from src.help_docs import help_docs_iframe_html
 from ..common.callbacks import safe as _safe
 from ..common.components import plot as _plot
 from ..common.components import table as _table
-from ..constants import DEFAULT_JOB_PARAMS, JOB_TYPE_OPTIONS
 from ..handlers import DomainHandler
-from .channels import render_channels
 from .remote_access_help import render_remote_access_help
 
 
@@ -23,53 +21,8 @@ def render_admin(service: DomainHandler) -> None:
                 render_remote_access_help()
                 gr.HTML(help_docs_iframe_html(), elem_id="help-docs-panel")
 
-            with gr.Tab("定时任务"):
-                job_status = gr.Code(language="json", label="操作结果")
-                with gr.Row():
-                    job_refresh = gr.Button("刷新任务", variant="primary", elem_classes=["page-refresh-btn"])
-                    job_id = gr.Number(label="任务 ID", precision=0)
-                    job_history_refresh = gr.Button("查看历史")
-                    job_trigger = gr.Button("立即执行")
-                    job_enable = gr.Button("启用")
-                    job_disable = gr.Button("停用")
-                    job_delete = gr.Button("删除", variant="stop")
-                job_table = _table("任务列表", 360)
-                job_history = _table("执行历史", 300)
-                with gr.Accordion("新建任务", open=True):
-                    with gr.Row():
-                        job_name = gr.Textbox(label="任务名称")
-                        job_type = gr.Dropdown(
-                            JOB_TYPE_OPTIONS,
-                            value="news_fetch",
-                            allow_custom_value=True,
-                            label="任务类型",
-                        )
-                        job_cron = gr.Textbox(value="*/10 * * * *", label="Cron")
-                        job_enabled = gr.Checkbox(value=True, label="启用")
-                    job_params = gr.Code(value=DEFAULT_JOB_PARAMS, language="json", label="任务参数")
-                    job_create = gr.Button("保存任务", variant="primary")
-                job_refresh.click(_safe(service.jobs), outputs=job_table)
-                job_history_refresh.click(_safe(service.job_histories), inputs=job_id, outputs=job_history)
-                job_create.click(
-                    _safe(service.create_job),
-                    inputs=[job_name, job_type, job_cron, job_params, job_enabled],
-                    outputs=[job_status, job_table],
-                )
-                for button, action in (
-                    (job_trigger, "trigger"),
-                    (job_enable, "enable"),
-                    (job_disable, "disable"),
-                    (job_delete, "delete"),
-                ):
-                    button.click(
-                        _safe(lambda value, selected=action: service.job_action(value, selected)),
-                        inputs=job_id,
-                        outputs=[job_status, job_table, job_history],
-                    )
-
             with gr.Tab("系统配置"):
                 with gr.Tabs(selected="system-settings"):
-                    render_channels()
                     with gr.Tab("系统设置", id="system-settings"):
                         initial_settings = service.settings()
                         settings_status = gr.Markdown(

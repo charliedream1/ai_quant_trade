@@ -24,8 +24,6 @@ DEFAULT_JOB_PARAMS = """{
   "announcement_profile": "",
   "announcement_profile_min_links": 1,
   "announcement_profile_check_limit": 5,
-  "retry_times": 0,
-  "retry_interval_seconds": 0,
   "timeout_seconds": 0,
   "timeout_mode": "thread",
   "mutex_group": "",

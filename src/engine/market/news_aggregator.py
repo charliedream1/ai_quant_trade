@@ -19,9 +19,9 @@ class NewsAggregator:
     def _mock_source_label(self) -> str:
         return "Mock Wire" if self.data.market == MARKET_US else "本地模拟源"
 
-    def seed_if_empty(self, force_refresh: bool = False) -> None:
+    def seed_if_empty(self, force_refresh: bool = False, *, require_live_refresh: bool = False) -> dict:
         if self.data.market == "HK":
-            return
+            return {}
         has_items = bool(
             self.repo.db.scalar(
                 "SELECT COUNT(*) AS cnt FROM news_items WHERE source = ?"
@@ -30,12 +30,17 @@ class NewsAggregator:
                 (self._mock_source_label(),) if self.data.is_mock else (),
             )
         )
-        if has_items and not force_refresh:
-            return
-        for item in self.data.list_news():
+        if has_items and not (force_refresh or require_live_refresh):
+            return {}
+        if require_live_refresh and not self.data.is_mock:
+            rows = self.data.list_news(require_refresh=True)
+        else:
+            rows = self.data.list_news()
+        inserted = 0
+        for item in rows:
             dedup_hash = hashlib.sha1((item["title"] + item["url"]).encode("utf-8"), usedforsecurity=False).hexdigest()
             # The unique key arbitrates concurrent page loads without replacing existing rows.
-            self.repo.db.execute(
+            cursor = self.repo.db.execute(
                 "INSERT INTO news_items (source, category, title, summary, url, published_at, fetched_at, "
                 "keywords, dedup_hash, sentiment) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                 "ON CONFLICT(dedup_hash) DO NOTHING",
@@ -52,6 +57,7 @@ class NewsAggregator:
                     0.3 if item["sentiment"] == "positive" else 0.0,
                 ),
             )
+            inserted += cursor.rowcount
             reads = item.get("read_count")
             if type(reads) is int and 0 <= reads < 2**63:
                 self.repo.db.execute(
@@ -60,6 +66,7 @@ class NewsAggregator:
                     "ON CONFLICT(news_id) DO UPDATE SET read_count=excluded.read_count",
                     (reads, dedup_hash),
                 )
+        return {"sources": sorted({item["source"] for item in rows}), "fetched": len(rows), "inserted": inserted}
 
     def list_news(
         self,
@@ -75,6 +82,8 @@ class NewsAggregator:
         start_time: str | None = None,
         end_time: str | None = None,
         balanced_groups: bool = False,
+        *,
+        require_live_refresh: bool = False,
     ) -> dict[str, Any]:
         if self.data.market == "HK":
             return {
@@ -84,7 +93,7 @@ class NewsAggregator:
                 "page_size": page_size,
                 "availability": "Hong Kong news provider not configured",
             }
-        self.seed_if_empty(force_refresh=refresh)
+        refreshed = self.seed_if_empty(force_refresh=refresh, require_live_refresh=require_live_refresh)
         initialize(self.repo.db)
         parts: list[tuple[str, Any]] = []
         start, end = source_time(start_time), source_time(end_time)
@@ -165,6 +174,8 @@ class NewsAggregator:
             score = item.pop("sentiment", None)
             item["sentiment"] = "positive" if score and score > 0.1 else "neutral"
             item["symbols"] = []
+        if require_live_refresh:
+            result["refresh_details"] = refreshed
         return result
 
     def keyword_cloud(

@@ -77,6 +77,14 @@ class CommandRouter:
                 action=safe_text(preview, self.store.cfg["runtime"]["preview_chars"]),
                 code=code,
             )
+        if command == "/plan":
+            self.store.authorize(binding["id"], "plan_job")
+            action = {
+                "op": "plan_job",
+                "text": safe_text(argument.strip(), self.store.cfg["runtime"]["max_message_chars"]),
+            }
+            self.actions.validate(binding, action)
+            return self._submit(binding, action)
         self.store.authorize(binding["id"], "ask")
         if command == "/kb":
             library, _, question = argument.partition(" ")
@@ -87,10 +95,10 @@ class CommandRouter:
                 "library": library,
                 "text": safe_text(question, self.store.cfg["runtime"]["max_message_chars"]),
             }
-        elif text.startswith("/") and command != "/ask":
+        elif text.startswith("/") and command not in {"/ask", "/ai"}:
             raise ValueError("Unknown command")
         else:
-            question = argument if command == "/ask" else text
+            question = argument if command in {"/ask", "/ai"} else text
             if not question.strip():
                 raise ValueError("Question missing")
             action = {"op": "ask", "text": safe_text(question, self.store.cfg["runtime"]["max_message_chars"])}

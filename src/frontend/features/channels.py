@@ -5,6 +5,7 @@ import importlib
 import io
 
 import gradio as gr
+
 from src.channels.config import channel_config
 from src.channels.management import ChannelManagement
 from src.frontend.common.callbacks import safe
@@ -18,16 +19,29 @@ def qr_html(url):
     return output.getvalue().decode("utf-8") + "<p>" + html.escape(url) + "</p>"
 
 
-def render_channels():
+def connection_overview(snapshot):
+    gateway = "消息网关运行中" if snapshot.get("gateway_active") else "消息网关已停用"
+    names = {"feishu": "飞书", "weixin": "微信", "wecom": "企业微信"}
+    rows = []
+    for channel in snapshot.get("channels", []):
+        label = names[channel["channel"]]
+        checks = (
+            "渠道已启用" if channel["enabled"] else "渠道已停用",
+            "凭据已配置" if channel["configured"] else "待配置凭据",
+            "依赖已就绪" if channel["dependency_ready"] else "缺少依赖",
+        )
+        health = html.escape(str(channel["health"].get("status", "")))
+        rows.append(f"<li><strong>{label}</strong> · {' · '.join(checks)} · <code>{health}</code></li>")
+    return f"<section><strong>{gateway}</strong><ul>{''.join(rows)}</ul></section>"
+
+
+def render_channels(tab_title=None, load_event=None):
     cfg = channel_config()
     ui = cfg["ui"]
-    with gr.Tab(ui["title"]):
+    with gr.Tab(tab_title or ui["title"]):
         gr.Markdown(ui["description"])
-        with gr.Row():
-            refresh = gr.Button(ui["refresh"])
-            start = gr.Button(ui["start"])
-            stop = gr.Button(ui["stop"])
-        status = gr.JSON(label=ui["status"])
+        overview = gr.HTML()
+        refresh = gr.Button(ui["refresh"], elem_id="mobile-push-refresh")
         with gr.Row():
             name = gr.Dropdown(list(cfg["channels"]), value="feishu", label=ui["channel"])
             enable = gr.Button(ui["enable"])
@@ -51,9 +65,16 @@ def render_channels():
             approve = gr.Button(ui["approve"], variant="primary")
             revoke = gr.Button(ui["revoke"])
             test = gr.Button(ui["test"])
+        with gr.Accordion("高级设置", open=False):
+            with gr.Row():
+                start = gr.Button(ui["start"])
+                stop = gr.Button(ui["stop"])
+        with gr.Accordion("绑定、发送及连接诊断", open=False):
+            status = gr.JSON(label=ui["status"])
 
         def snapshot(*_):
-            return ChannelManagement().snapshot()
+            value = ChannelManagement().snapshot()
+            return connection_overview(value), value
 
         def toggle_gateway(enabled):
             ChannelManagement().gateway(enabled)
@@ -89,16 +110,25 @@ def render_channels():
             result = ChannelManagement().login("begin")
             return qr_html(result["url"]), result
 
-        refresh.click(safe(snapshot), outputs=status)
-        start.click(safe(lambda: toggle_gateway(True)), outputs=status)
-        stop.click(safe(lambda: toggle_gateway(False)), outputs=status)
-        enable.click(safe(lambda selected: toggle_channel(selected, True)), inputs=name, outputs=status)
-        disable.click(safe(lambda selected: toggle_channel(selected, False)), inputs=name, outputs=status)
-        approve.click(
-            safe(grant), inputs=[binding, code, permissions, sources, severities, libraries, templates], outputs=status
+        outputs = [overview, status]
+        refresh.click(safe(snapshot, cancel_outputs=2), outputs=outputs)
+        if load_event is not None:
+            load_event(safe(snapshot, cancel_outputs=2), outputs=outputs, queue=False)
+        start.click(safe(lambda: toggle_gateway(True), cancel_outputs=2), outputs=outputs)
+        stop.click(safe(lambda: toggle_gateway(False), cancel_outputs=2), outputs=outputs)
+        enable.click(
+            safe(lambda selected: toggle_channel(selected, True), cancel_outputs=2), inputs=name, outputs=outputs
         )
-        revoke.click(safe(revoke_binding), inputs=binding, outputs=status)
-        test.click(safe(send_test), inputs=binding, outputs=status)
+        disable.click(
+            safe(lambda selected: toggle_channel(selected, False), cancel_outputs=2), inputs=name, outputs=outputs
+        )
+        approve.click(
+            safe(grant, cancel_outputs=2),
+            inputs=[binding, code, permissions, sources, severities, libraries, templates],
+            outputs=outputs,
+        )
+        revoke.click(safe(revoke_binding, cancel_outputs=2), inputs=binding, outputs=outputs)
+        test.click(safe(send_test, cancel_outputs=2), inputs=binding, outputs=outputs)
         begin.click(safe(qr_begin), outputs=[qr, login_status])
         poll.click(safe(lambda: ChannelManagement().login("poll")), outputs=login_status)
         cancel.click(safe(lambda: ("", ChannelManagement().login("cancel"))), outputs=[qr, login_status])

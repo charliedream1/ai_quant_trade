@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
+from src.core.exceptions import BusinessError, ErrorCode
 from src.core.kb_chunks import ensure_document_chunks
 from src.core.logger import get_logger
 from src.core.repository import Repository
@@ -20,6 +21,7 @@ from src.scheduler.calendar_updater import (
 )
 
 SUCCESS_STATUS = "成功"
+FAILED_STATUS = "失败"
 SKIPPED_STATUS = "跳过"
 DEFAULT_MAINTAIN_NEWS_DAYS = 180
 DEFAULT_EXECUTION_KEEP_PER_JOB = 500
@@ -98,16 +100,35 @@ def _run_news_fetch(params: dict[str, Any]) -> dict[str, Any]:
     category = str(params.get("category") or "").strip()
     if category in {"", "全部"}:
         category = ""
-    result = NewsAggregator().list_news(
-        category=category or None,
-        keyword=str(params.get("keyword") or "").strip() or None,
-        source=str(params.get("source") or "").strip() or None,
-        page=1,
-        page_size=int(params.get("page_size") or 30),
-        refresh=True,
-    )
+    try:
+        result = NewsAggregator().list_news(
+            category=category or None,
+            keyword=str(params.get("keyword") or "").strip() or None,
+            source=str(params.get("source") or "").strip() or None,
+            page=1,
+            page_size=int(params.get("page_size") or 30),
+            require_live_refresh=True,
+        )
+    except BusinessError as exc:
+        if exc.code != ErrorCode.DATA_SOURCE_ERROR or not exc.data or exc.data.get("capability") != "news":
+            raise
+        reason = exc.data.get("reason") or exc.message
+        return {
+            "status": FAILED_STATUS,
+            "summary": f"新闻更新失败，已保留历史新闻。{reason}",
+            "error_msg": reason,
+            "retryable_news_source": True,
+        }
+    if availability := result.get("availability"):
+        return {"status": SKIPPED_STATUS, "summary": availability}
     total = int(result.get("total") or 0)
-    return {"status": SUCCESS_STATUS, "summary": f"新闻采集完成，当前匹配 {total} 条。", "details": {"total": total}}
+    details = result["refresh_details"]
+    sources = "、".join(details["sources"]) or "来源未报告"
+    return {
+        "status": SUCCESS_STATUS,
+        "summary": f"新闻采集完成 · {sources} · 获取 {details['fetched']} 条 · 新入库 {details['inserted']} 条 · 当前匹配 {total} 条",
+        "details": {**details, "total": total},
+    }
 
 
 def _run_market_refresh(params: dict[str, Any]) -> dict[str, Any]:

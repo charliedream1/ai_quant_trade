@@ -1,0 +1,24 @@
+# File format: YAML; encoding: UTF-8
+request_chars: 1500
+output_chars: 2400
+max_output_tokens: 500
+timeout_seconds: 45
+draft_lifetime_seconds: 900
+timezone: Asia/Shanghai
+interval_minutes: [5, 10, 15, 20, 30, 60]
+tasks:
+  news_fetch: {label: 新闻采集, description: Collect public news into the Market News page}
+  market_refresh: {label: 行情刷新, description: Refresh public index and sector observations}
+  system_health_check: {label: 系统状态检查, description: Check registered platform services}
+prompt: >-
+  Prepare one disabled scheduled job from the request. Return a JSON object with exactly
+  name, job_type, cadence, hour, minute, weekday and interval_minutes.
+  Use cadence daily, weekdays, weekly or interval. For fixed-time schedules use local
+  clock hour and minute, with interval_minutes null. For weekly schedules use ISO
+  weekday 1 for Monday through 7 for Sunday. Otherwise use weekday null. For
+  interval schedules use a supported interval and null hour and minute.
+  A request to modify, delete, run, access files, use shell commands, or schedule
+  a task outside the list is unsupported. For unsupported or ambiguous requests
+  return {"clarification":"a short reason or question in the user's language"}.
+  Choose a concise task name in the user's language. Use only the task identifiers,
+  timezone and intervals supplied below. Return JSON only.

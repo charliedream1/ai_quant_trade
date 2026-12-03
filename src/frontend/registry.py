@@ -95,12 +95,20 @@ MODULES: tuple[GradioModule, ...] = (
         "learning", "学习空间", "learning", "按章节学习量化基础、回测和风控", 85, (("course", "量化基础课程"),)
     ),
     GradioModule(
+        "automation",
+        "自动化与通知",
+        "automation",
+        "定时任务、AI 配置与手机推送",
+        87,
+        (("jobs", "定时任务"), ("push", "手机推送")),
+    ),
+    GradioModule(
         "admin",
         "系统管理",
         "admin",
-        "任务、设置、模型、MCP 与 Skill",
+        "设置、模型、MCP 与 Skill",
         90,
-        (("help", "帮助文档"), ("jobs", "定时任务"), ("settings", "系统配置")),
+        (("help", "帮助文档"), ("settings", "系统配置")),
     ),
 )
 

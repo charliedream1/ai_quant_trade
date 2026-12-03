@@ -39,6 +39,7 @@ def _lazy_renderer(name):
 
 
 render_admin = _lazy_renderer("render_admin")
+render_automation = _lazy_renderer("render_automation")
 render_ai = _lazy_renderer("render_ai")
 render_dashboard = _lazy_renderer("render_dashboard")
 render_floating_assistant = _lazy_renderer("render_floating_assistant")
@@ -177,7 +178,7 @@ def build_gradio_module(module_key: str, runtime_key: tuple | None = None) -> gr
     module = get_module(module_key)
     service = CallbackServices()
     handlers = build_frontend_handlers(service)
-    handler = getattr(handlers, "knowledge" if module.key == "learning" else module.key)
+    handler = getattr(handlers, {"learning": "knowledge", "automation": "admin"}.get(module.key, module.key))
     blocks_options: dict[str, Any] = {
         "title": f"{module.title} - 一体化量化交易平台",
         "fill_width": True,
@@ -225,6 +226,8 @@ def build_gradio_module(module_key: str, runtime_key: tuple | None = None) -> gr
                 render_knowledge(handler)
             elif module.key == "learning":
                 render_learning()
+            elif module.key == "automation":
+                render_automation(handler, demo.load)
             elif module.key == "admin":
                 _bind_basic_market_switch(market_switcher, market_status)
                 render_admin(handler)
