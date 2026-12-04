@@ -1,5 +1,10 @@
 # 文件格式：YAML，编码：UTF-8
 version: 1
+workshop_starters:
+  - {template: rule_trend, label: 趋势跟踪}
+  - {template: mean_reversion, label: 均值回归}
+  - {template: sector_etf_rotation, label: 行业 ETF 轮动}
+  - {template: portfolio_strategic_weights, label: 股债固定权重}
 defaults:
   annual_periods: 252
   history_bars: 240

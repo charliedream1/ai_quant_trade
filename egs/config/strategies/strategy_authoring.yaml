@@ -1,0 +1,37 @@
+# File format: YAML; encoding: UTF-8
+limits:
+  requirement_chars: 5000
+  response_chars: 18000
+  active_jobs: 2
+  history: 16
+  poll_seconds: 1
+  shutdown_seconds: 12
+storage: strategy_authoring
+skill: src/skills/strategy_authoring/strategy-generate.md
+formats: {graph: strategy.yaml, python: strategy.py}
+examples:
+  - label: 趋势跟踪示例
+    requirement: 在美股 SPY 和 QQQ 上，用 10 日动量和 50 日均线过滤，保留排名第一的标的，每 5 个交易日调仓，止损 8%，总仓位不超过 80%。
+  - label: 均值回归示例
+    requirement: 在 A 股 600519 和 600036 上，使用 14 日 RSI 寻找超卖，等权，最多持有两只，单只上限 40%，止损 6%，每 5 个交易日复核。
+  - label: ETF轮动示例
+    requirement: 在 512880、512010、515030 和 512480 中按 20、60、120 日动量轮动，持有前两只，每 20 个交易日调仓。
+stages:
+  queued: Strategy request queued
+  generating: WorkBuddy is turning the requirement into a strategy
+  validating: Checking the generated artifact
+  completed: Strategy validated
+  clarification: Clarification needed
+  cancelled: Strategy authoring cancelled
+  interrupted: The previous service stopped during generation
+  failed: Strategy authoring failed
+messages:
+  cli_disabled: Enable the real CLI before generating a strategy in mock-data mode.
+  requirement: Enter a strategy requirement within the displayed character limit.
+  format: Unknown strategy output format.
+  unavailable: The WorkBuddy CLI could not complete the request.
+  response: WorkBuddy returned an invalid strategy response.
+  graph: The generated graph is incompatible with the configured strategy components.
+  python: The generated source did not pass the StrategyBase validation.
+  missing: Strategy authoring job was not found.
+  active: Wait for the current job to finish or cancel it before starting another.

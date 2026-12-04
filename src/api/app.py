@@ -343,6 +343,9 @@ def create_app() -> FastAPI:
             from src.agent.workspace_background import shutdown as shutdown_workspace_turns
 
             shutdown_workspace_turns()
+            from src.strategy.authoring_jobs import shutdown as shutdown_strategy_authoring
+
+            shutdown_strategy_authoring()
             shutdown_document_jobs()
             shutdown_alpha_jobs()
             shutdown_agent_strategy_jobs()

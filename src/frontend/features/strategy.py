@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import gradio as gr
 
-from src.agent.composer_config import cli_choices, default_cli_backend
 from src.data import current_market
 from src.engine.backtest.config import backtest_config
 
@@ -15,7 +14,6 @@ from ..common.navigation import workspace_link
 from ..handlers import DomainHandler
 from ..service.foundation import (
     BACKTEST_ENGINE_CHOICES,
-    CLI_TYPE_CHOICES,
     STRATEGY_PARAM_TYPE_CHOICES,
 )
 from .alpha import render_alpha
@@ -27,6 +25,7 @@ from .factor_monitor import render_factor_monitor
 from .parameters import render_parameter_controls
 from .qlib_lab import render_qlib_lab
 from .source_review import render_source_review
+from .strategy_authoring import render_authoring
 from .strategy_workbench import render_workbench
 
 
@@ -418,30 +417,14 @@ def render_strategy(service: DomainHandler, strategy_examples: list[tuple[str, s
                             )
 
                     with gr.Tab("CLI 工作台"):
-                        with gr.Row():
-                            cli_type = gr.Dropdown(
-                                cli_choices({key for _, key in CLI_TYPE_CHOICES}),
-                                value=default_cli_backend(),
-                                label="模拟 CLI",
-                            )
-                            cli_requirement = gr.Textbox(label="策略需求", lines=5, scale=4)
-                        cli_build = gr.Button("生成策略", variant="primary")
-                        cli_session = gr.Code(language="json", label="会话状态")
-                        cli_logs = gr.Textbox(label="执行日志", lines=8)
-                        cli_artifacts = _table("生成产物", 200)
-                        with gr.Accordion("CLI 会话列表与失败重试", open=True):
+                        render_authoring("python", "strategy-library-author")
+                        with gr.Accordion("历史模拟会话", open=False):
                             cli_sessions_refresh = gr.Button(
                                 "刷新会话列表",
                                 variant="primary",
                                 elem_classes=["page-refresh-btn"],
                             )
                             cli_sessions_table = _table("CLI 会话列表", 260)
-                            cli_retry = gr.Button("重试会话")
-                        cli_build.click(
-                            _safe(service.cli_build_with_sessions),
-                            inputs=[cli_type, cli_requirement],
-                            outputs=[cli_session, cli_logs, cli_artifacts, cli_sessions_table],
-                        )
                         cli_sessions_refresh.click(
                             _safe(service.cli_sessions),
                             outputs=cli_sessions_table,
@@ -465,8 +448,3 @@ def render_strategy(service: DomainHandler, strategy_examples: list[tuple[str, s
                                 ],
                                 outputs=[cli_import_status, strategy_table],
                             )
-                        cli_retry.click(
-                            _safe(service.cli_retry),
-                            inputs=cli_session_id,
-                            outputs=[cli_session, cli_logs, cli_artifacts, cli_sessions_table],
-                        )

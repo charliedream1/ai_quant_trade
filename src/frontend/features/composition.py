@@ -1,5 +1,7 @@
 """Lazily rendered strategy workshop, using the shared domain execution path."""
 
+from typing import Any
+
 import gradio as gr
 import pandas as pd
 import yaml
@@ -10,6 +12,8 @@ from src.data import current_market
 from src.engine.market.resource_pool import ResourcePoolService
 from src.frontend.common.callbacks import safe
 from src.frontend.common.composer_catalog import bind_cli_catalog
+from src.frontend.service.graph_documents import document_payload
+from src.frontend.service.graph_protocol import graph_patch, layout_identity, sequence
 from src.strategy.composition.config import config, templates
 from src.strategy.research_data.config import research_config
 
@@ -18,6 +22,7 @@ from .backtest_pools import render_pool_picker
 from .composition_editor import render_editor
 from .composition_graph import render_graph
 from .execution_costs import render_execution_controls
+from .strategy_authoring import PRIVATE_EVENT, render_authoring
 
 
 def render_composition(service):
@@ -44,7 +49,20 @@ def render_composition(service):
     pipeline_id = gr.Number(label=ui["pipeline_id"], precision=0, interactive=True, render=False)
     version_id = gr.Number(label=ui["version_id"], precision=0, interactive=True, render=False)
     run_id = gr.Textbox(label="运行ID", interactive=True, render=False)
-    graph_control = render_graph(service, definition, version_id, pipeline_id, run_id, preset, first["id"])
+    with gr.Row(elem_id="strategy-workshop-canvas"):
+        with gr.Column(scale=1, min_width=178, elem_id="strategy-workshop-starters"):
+            author = gr.Button("AI 编写策略", size="sm", variant="primary", elem_id="strategy-author-open")
+            gr.Markdown("### 快速构建")
+            starters = [
+                (
+                    entry["template"],
+                    gr.Button(entry["label"], size="sm", elem_id=f"strategy-starter-{entry['template']}"),
+                )
+                for entry in cfg["workshop_starters"]
+            ]
+        with gr.Column(scale=6, min_width=300):
+            author_panel = gr.Accordion("AI 编写策略", open=False, visible=False, elem_id="strategy-author-panel")
+            graph_control = render_graph(service, definition, version_id, pipeline_id, run_id, preset, first["id"])
     backtest = gr.Button("回测已保存版本", elem_id="strategy-workshop-backtest", scale=0)
     graph_enabled = graph_control is not None
     if graph_control is None:
@@ -226,14 +244,62 @@ def render_composition(service):
             outputs=[preset, definition, variant, pipeline_id, version_id, status, graph_control],
             queue=False,
         )
+    load_template = service.pipeline_graph_load if graph_enabled else service.pipeline_load
+    graph_inputs = [graph_control] if graph_enabled else []
+    template_outputs = [definition, variant, pipeline_id, version_id, status, *graph_inputs]
     load.click(
-        safe(service.pipeline_graph_load if graph_enabled else service.pipeline_load),
-        inputs=[preset, graph_control] if graph_enabled else preset,
-        outputs=[definition, variant, pipeline_id, version_id, status, graph_control]
-        if graph_enabled
-        else [definition, variant, pipeline_id, version_id, status],
+        safe(load_template, cancel_outputs=len(template_outputs)),
+        inputs=[preset, *graph_inputs],
+        outputs=template_outputs,
         queue=False,
     )
+    starter_outputs = [preset, *template_outputs, overrides, resolved]
+    for template_id, button in starters:
+        button.click(
+            safe(
+                lambda *graph, selected=template_id: (selected, *load_template(selected, *graph), "{}", ""),
+                cancel_outputs=len(starter_outputs),
+            ),
+            inputs=graph_inputs,
+            outputs=starter_outputs,
+            queue=False,
+        )
+
+    def apply_authored(row, *graph):
+        text, origin = row["artifact"], "authoring:" + row["run_id"]
+        variants = list((yaml.safe_load(text).get("variants") or {"baseline": {}}).keys())
+        update: tuple[Any, ...] = ()
+        if graph:
+            prior = graph[0] or {}
+            session, key = layout_identity(prior, origin=origin)
+            value = document_payload(text)
+            value.update(layout_session=session, layout_origin=origin, layout_key=key)
+            update = (graph_patch("load", prior, sequence(), payload=value),)
+        return (
+            None,
+            text,
+            gr.update(choices=variants, value="baseline"),
+            None,
+            None,
+            "",
+            *update,
+            "{}",
+            "",
+            row["market"],
+            pools_for_market(row["market"]),
+            None,
+            gr.update(visible=False, open=False),
+        )
+
+    with author_panel:
+        render_authoring(
+            "graph",
+            "strategy-author",
+            apply_authored,
+            graph_inputs,
+            [*starter_outputs, run_market, pool, run_id, author_panel],
+        )
+    author.click(lambda: gr.update(visible=True, open=True), outputs=author_panel, queue=False, **PRIVATE_EVENT)
     preview.click(
         safe(service.pipeline_preview), inputs=[definition, overrides, variant], outputs=resolved, queue=False
     )

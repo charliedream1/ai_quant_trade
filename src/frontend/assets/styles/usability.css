@@ -164,3 +164,15 @@ html.gradio-embedded #page-skill-standalone-slot, #page-skill-panel:not(:has(> .
 .macro-explanation[lang="en"] { display: none; }
 html[data-ui-lang="en"] .macro-explanation[lang="zh"] { display: none; }
 html[data-ui-lang="en"] .macro-explanation[lang="en"] { display: block; }
+#strategy-workshop-canvas { align-items: flex-start; }
+#strategy-workshop-starters { flex: 0 0 178px !important; min-width: 178px !important; }
+#strategy-workshop-starters button { width: 100%; text-align: start; }
+@media (max-width: 760px) {
+  #strategy-workshop-canvas > div { flex-basis: 100% !important; min-width: 0 !important; }
+  #strategy-workshop-starters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: calc(100vw - var(--workspace-gutter) - var(--workspace-gutter));
+  }
+  #strategy-workshop-starters > :is(#strategy-author-open, .markdown) { grid-column: 1 / -1; }
+}

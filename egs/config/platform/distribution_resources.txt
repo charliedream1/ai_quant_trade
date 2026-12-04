@@ -462,6 +462,7 @@ egs/config/strategies/factor_monitor.yaml
 egs/config/strategies/factor_research.yaml
 egs/config/strategies/hong_kong_execution.yaml
 egs/config/strategies/parameter_validation.yaml
+egs/config/strategies/strategy_authoring.yaml
 egs/config/strategies/strategy_components.yaml
 egs/config/strategies/strategy_execution.yaml
 egs/config/strategies/strategy_graph.yaml
@@ -922,6 +923,7 @@ src/frontend/assets/research_analysis.css
 src/frontend/assets/research_analysis.html
 src/frontend/assets/research_analysis.js
 src/skills/page_analysis/research_workspace/sectors.md
+src/skills/strategy_authoring/strategy-generate.md
 src/skills/page_analysis/research_workspace/research_reports.md
 src/skills/page_analysis/research_workspace/market_news.md
 src/skills/page_analysis/research_workspace/market_macro.md
