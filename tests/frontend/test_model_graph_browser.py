@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import sys
 from pathlib import Path
 from threading import Event
 from time import sleep
@@ -10,8 +11,43 @@ from time import sleep
 import yaml
 from playwright.sync_api import expect, sync_playwright
 
+from src.engine.market import rule_graph_jobs
 from src.engine.market.model_graph.service import GraphResearchService
 from tests.engine.test_model_relation_graph import start, wait
+from tests.engine.test_rule_graph_jobs import finished
+
+
+def test_browser_rule_graph_progress_releases_worker_on_navigation(cli_command, monkeypatch):
+    real = rule_graph_jobs.subprocess.Popen
+    workers = []
+
+    def spawn(command, **kwargs):
+        if command[1:3] != ["-m", "src.engine.market.rule_graph_worker"]:
+            return real(command, **kwargs)
+        script = Path(__file__).parents[1] / "engine/rule_graph_worker_fixture.py"
+        worker = real([sys.executable, str(script), command[-1]], **kwargs)
+        workers.append(worker)
+        return worker
+
+    monkeypatch.setattr(rule_graph_jobs.subprocess, "Popen", spawn)
+    with sync_playwright() as playwright, playwright.chromium.launch(headless=True) as browser:
+        page = browser.new_page(viewport={"width": 1500, "height": 1000})
+        page.add_init_script("localStorage.setItem('all-in-one-ui-lang','zh')")
+        page.goto(cli_command.base_url + "/app/?module=market&view=relations", wait_until="domcontentloaded")
+        frame = page.frame_locator("iframe.workspace-frame.active")
+        button = frame.locator("#rule-graph-start")
+        expect(button).to_be_visible(timeout=90000)
+        frame.locator("#fundamentals-symbol textarea").fill("600519")
+        button.click()
+        progress = frame.locator("#rule-graph-status progress")
+        expect(progress).to_be_visible(timeout=10000)
+        assert 0 < int(progress.get_attribute("value")) < 100
+        key = frame.locator("#rule-graph-run-id").locator("textarea,input").first.input_value()
+        button.dispatch_event("click")
+        frame.locator("#stock-research-tabs").get_by_role("tab", name="基本面", exact=True).click()
+        expect(frame.locator("#stock-profile-load")).to_be_visible(timeout=5000)
+        assert finished(rule_graph_jobs.RuleGraphJobs(), key, 10)["status"] == "cancelled"
+        assert len(workers) == 1 and workers[0].poll() is not None
 
 
 def test_model_graph_switch_history_preview_and_export(client, cli_command, monkeypatch, tmp_path):
@@ -41,7 +77,7 @@ def test_model_graph_switch_history_preview_and_export(client, cli_command, monk
             frame = page.frame_locator("iframe.workspace-frame.active")
             mode = frame.locator("#relation-graph-mode")
             expect(mode).to_be_visible(timeout=90000)
-            frame.locator('.page-report-action[data-report-view="relations"]').click()
+            mode.locator('label:has(input[value="model"])').click()
             expect(frame.locator("#model-graph-generate")).to_be_visible()
             for record in records:
                 run = record["run"]
@@ -133,10 +169,11 @@ def test_browser_starts_and_cancels_research(client, cli_command, monkeypatch, t
             assert entered.wait(5)
             model_status = frame.locator("#model-graph-status")
             expect(model_status).to_contain_text("Extracting relationships", timeout=10000)
-            expect(model_status.locator("progress")).to_be_visible(timeout=5000)
+            expect(model_status.locator("progress")).to_have_attribute("value", "60", timeout=5000)
+            expect(model_status.locator("progress")).to_be_visible()
             model_status.scroll_into_view_if_needed()
             page.screenshot(path=str(tmp_path / "stalled-model-graph.png"))
-            frame.locator("#model-graph-cancel").click()
+            model_status.locator("[data-graph-cancel]").click()
             assert wait(service, pending)["status"] == "cancelled"
             expect(frame.locator("#model-graph-status")).to_contain_text("cancelled", timeout=10000)
 

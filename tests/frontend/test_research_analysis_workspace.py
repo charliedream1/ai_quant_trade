@@ -2,11 +2,13 @@
 
 import json
 from threading import Event
+from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
 
 from src.api.routes import research_workspace
 from src.engine.insights import execution
+from src.engine.insights.store import InsightStore
 
 
 def test_report_from_market_button_has_dated_evidence_and_private_artifact(cli_command, tmp_path, monkeypatch):
@@ -14,7 +16,8 @@ def test_report_from_market_button_has_dated_evidence_and_private_artifact(cli_c
     monkeypatch.setenv("ALL_IN_ONE_RESEARCH_OUTPUT_ROOT", str(root))
     monkeypatch.setattr(research_workspace, "executable", lambda backend: "fixture")
     monkeypatch.setattr(research_workspace, "version", lambda backend: "fixture")
-    monkeypatch.setattr(research_workspace, "workbuddy_paths", lambda: None)
+    monkeypatch.setattr(research_workspace, "workbuddy_paths", lambda: (None, None, None))
+    monkeypatch.setattr(research_workspace, "check_workbuddy_login", lambda *_: None)
     monkeypatch.setattr(
         research_workspace,
         "discover",
@@ -41,8 +44,10 @@ def test_report_from_market_button_has_dated_evidence_and_private_artifact(cli_c
     )
     generated, resume = Event(), Event()
 
+    calls = []
+
     def generate(prompt, payload, config, _emit):
-        assert "Market and macro" in prompt or "market_overview" in prompt
+        calls.append(payload["page_task"])
         assert "2026-11-12" in prompt
         assert "_workspace_owner" not in prompt
         assert payload["model_name"] == "verified-model"
@@ -92,11 +97,29 @@ def test_report_from_market_button_has_dated_evidence_and_private_artifact(cli_c
         run_id = outcome.value.json()["run_id"]
         assert generated.wait(10)
         expect(analysis.locator("#cancel")).to_be_visible()
+        expect(analysis.locator("#tasks button:disabled")).to_have_count(4)
+        analysis.locator("#tasks button").first.dispatch_event("click")
+        assert len(calls) == 1
         resume.set()
         expect(analysis.frame_locator("#report").get_by_role("heading", name="Market report")).to_be_visible(
             timeout=20000
         )
         expect(analysis.locator("#download")).to_be_visible()
+        page.locator("#app-theme-toggle").click()
+        expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+        expect(analysis.locator("html")).to_have_attribute("data-theme", "dark")
+        tasks = analysis.locator("#tasks button").evaluate_all("buttons => buttons.map(button => button.dataset.task)")
+        assert len(tasks) == 4
+        for task in tasks:
+            if task == "market_overview":
+                continue
+            with page.expect_response(
+                lambda response: response.request.method == "POST" and response.url.endswith("/runs")
+            ) as additional:
+                analysis.locator(f'[data-task="{task}"]').click()
+            assert additional.value.status == 202, additional.value.text()
+            expect(analysis.locator("#download")).to_be_visible(timeout=20000)
+        assert sorted(calls) == sorted(tasks)
         assert (root / "trial" / run_id / "report.html").is_file()
         outsider = playwright.request.new_context(
             base_url=cli_command.base_url, extra_http_headers={"X-Research-Workspace": "0" * 32}
@@ -117,4 +140,49 @@ def test_report_from_market_button_has_dated_evidence_and_private_artifact(cli_c
         expect(stock.locator("#context")).to_contain_text("600519")
         expect(stock.locator('[data-task="stock_technical"]')).to_be_visible()
         stock.screenshot(path=str(tmp_path / "stock-analysis.png"), full_page=True)
+
+        def unavailable_login(*_):
+            raise ValueError("Fixture login unavailable")
+
+        monkeypatch.setattr(research_workspace, "check_workbuddy_login", unavailable_login)
+        page.goto(
+            cli_command.base_url + "/app/?module=market&view=analysis&tab=ai-analysis",
+            wait_until="domcontentloaded",
+        )
+        recovered = page.frame_locator("iframe.workspace-frame.active").frame_locator("#market-ai-frame")
+        expect(recovered.locator("#backend")).to_have_value("codex", timeout=20000)
+        expect(recovered.locator("#tasks button:enabled")).to_have_count(4)
+        owner = page.evaluate("localStorage.getItem('aiquant-research-workspace')")
+        stale_id = uuid4().hex
+        InsightStore().save(
+            {
+                "run_id": stale_id,
+                "status": "running",
+                "created_at": "2026-11-20T10:00:00+00:00",
+                "request": {
+                    "kind": "page_analysis",
+                    "page_task": "market_overview",
+                    "market": "CN",
+                    "backend": "codex",
+                    "start_date": "2026-11-12",
+                    "end_date": "2026-11-19",
+                    "page_inputs": {"symbol": ""},
+                    "_workspace_owner": owner,
+                },
+            }
+        )
+        page.evaluate("(key) => sessionStorage.setItem('aiquant-analysis-run:market:CN:', key)", stale_id)
+        page.route("**/research-analysis/runs?**", lambda route: route.fulfill(status=503, json={}))
+        page.route("**/research-analysis/catalog/workbuddy", lambda route: route.fulfill(status=503, json={}))
+
+        def unavailable_catalogue(*_):
+            raise TimeoutError("Fixture catalogue timeout")
+
+        monkeypatch.setattr(research_workspace, "discover", unavailable_catalogue)
+        page.reload(wait_until="domcontentloaded")
+        expect(recovered.locator("#backend")).to_have_value("codex", timeout=20000)
+        expect(recovered.locator("#status")).to_contain_text("上次分析已中断")
+        expect(recovered.locator("#tasks button:enabled")).to_have_count(4)
+        expect(recovered.locator("#model")).to_have_value("")
+        expect(recovered.locator("#history")).to_have_text("暂时无法读取报告历史。", use_inner_text=False)
         browser.close()

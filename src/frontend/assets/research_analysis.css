@@ -1,30 +1,38 @@
 :root {
-  color-scheme: light dark;
-  font-family: "Inter", system-ui, sans-serif;
-  --page: #eef3f7;
+  color-scheme: light;
+  font-family: "Inter", "Segoe UI Variable", "Microsoft YaHei", sans-serif;
+  --page: #edf7ff;
   --panel: #fff;
-  --text: #162c3c;
-  --muted: #456275;
-  --border: #b9cbd7;
-  --accent: #176c67;
+  --text: #111a20;
+  --muted: #60727b;
+  --border: #d4e7f7;
+  --accent: #2563eb;
 }
-@media (prefers-color-scheme: dark) {
-  :root { --page: #101a24; --panel: #162530; --text: #e6f1f7; --muted: #afc4d3; --border: #496276; --accent: #6ed1c8; }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b1724;
+  --panel: #142536;
+  --text: #e6eef7;
+  --muted: #9fb2c5;
+  --border: #30485f;
+  --accent: #60a5fa;
 }
 body { margin: 0; background: var(--page); color: var(--text); }
 main { width: min(1120px, calc(100% - 32px)); margin: 30px auto 48px; }
-h1 { font-size: clamp(1.9rem, 4vw, 3rem); margin: 14px 0 4px; }
+h1 { font-size: clamp(1.4rem, 2.7vw, 2rem); margin: 12px 0 4px; }
 h2 { font-size: 1.05rem; margin: 12px 0; }
 a { color: var(--accent); }
-.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; margin: 14px 0; padding: 20px; }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; margin: 12px 0; padding: clamp(12px, 2vw, 20px); }
 .fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; }
 .output { grid-column: span 2; }
 label { display: grid; align-content: start; gap: 6px; font-size: .9rem; }
 input, select, button { border: 1px solid var(--border); border-radius: 6px; min-height: 40px; padding: 6px 10px; background: var(--panel); color: var(--text); font: inherit; min-width: 0; box-sizing: border-box; }
 button, summary { cursor: pointer; }
 button:disabled { cursor: default; opacity: .55; }
-button[data-task] { border-color: var(--accent); color: var(--accent); font-weight: 650; }
+button[data-task] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 button[data-preferred] { color: var(--panel); background: var(--accent); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#task-readiness, #capability { color: var(--muted); font-size: .875rem; }
 .inline { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .inline:first-of-type { margin-top: 12px; }
 small, #catalog, #context { color: var(--muted); overflow-wrap: anywhere; }

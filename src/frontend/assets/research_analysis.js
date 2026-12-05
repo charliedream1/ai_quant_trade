@@ -15,7 +15,22 @@ const owner = /^[a-f0-9]{32}$/.test(savedOwner || "") ? savedOwner :
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 localStorage.setItem(ownerKey, owner);
 let catalogVersion = 0, catalog, settings, runId, pollTimer, reportUrl, submitting = false, active = true, viewRevision = 0;
+let runningReport = false, refreshing = false, cancelling = false;
 const runKey = `aiquant-analysis-run:${scope}:${market}:${symbol}`;
+const requestTimeout = Number(document.body.dataset.requestTimeout);
+
+const darkPreference = matchMedia("(prefers-color-scheme: dark)");
+const themeKey = "all-in-one-ui-theme";
+function applyTheme(preference = localStorage.getItem(themeKey) || document.documentElement.dataset.themePreference) {
+  document.documentElement.dataset.theme =
+    preference === "dark" || (preference === "system" && darkPreference.matches) ? "dark" : "light";
+}
+applyTheme();
+darkPreference.addEventListener("change", () => applyTheme());
+addEventListener("storage", (event) => { if (event.key === themeKey) applyTheme(); });
+addEventListener("message", (event) => {
+  if (event.origin === location.origin && event.data?.type === "aiquant:theme") applyTheme(event.data.theme);
+});
 
 document.documentElement.lang = lang;
 document.querySelectorAll("[data-en]").forEach((el) => { if (lang === "en") el.textContent = el.dataset.en; });
@@ -44,26 +59,58 @@ if (embedded) {
 }
 
 async function request(path, options = {}, file = false) {
-  const response = await fetch(api + path, {
-    ...options, cache: "no-store", headers: {
-      "X-Research-Workspace": owner, ...(options.body && {"Content-Type": "application/json"}),
-    },
-  });
-  if (!response.ok) {
-    const payload = await response.json().catch(() => ({}));
-    throw new Error(typeof payload.detail === "string" ? payload.detail : tr("请求失败，请检查设置。", "Request failed. Check the settings."));
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), requestTimeout);
+  try {
+    const response = await fetch(api + path, {
+      ...options, signal: controller.signal, cache: "no-store", headers: {
+        "X-Research-Workspace": owner, ...(options.body && {"Content-Type": "application/json"}),
+      },
+    });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      const error = new Error(typeof payload.detail === "string" ? payload.detail : tr("请求失败，请检查设置。", "Request failed. Check the settings."));
+      error.status = response.status;
+      throw error;
+    }
+    return await (file ? response.text() : response.json());
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error(tr("请求超时，请重试。", "The request timed out. Try again."));
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
   }
-  return file ? response.text() : response.json();
 }
 
 function choices(select, values) {
   select.replaceChildren(...values.map(([value, label]) => new Option(label, value)));
 }
 
+function taskBlocker() {
+  if (!settings) return tr("正在读取报告配置。", "Loading report settings.");
+  if (!settings.root) return tr("没有可用的报告输出目录。请检查上方存储设置。", "Check the output directory settings above.");
+  if (submitting || runningReport) return tr("报告任务正在运行。", "A report is in progress.");
+  if (!catalog && refreshing) return tr("正在检查 CLI。", "Checking CLI availability.");
+  if (catalog?.status === "auth_required") return tr("WorkBuddy 登录验证未通过，可切换到 Codex。", "WorkBuddy login could not be verified. You can switch to Codex.");
+  if (catalog?.status !== "ready") return tr("当前 CLI 无法运行。请切换 CLI 或刷新检查。", "Switch to an available CLI or refresh the check.");
+  if (get("backend").value === "workbuddy" && !get("model").value) {
+    return tr("请选择可用的 WorkBuddy 模型。", "Select an available WorkBuddy model.");
+  }
+  if (get("model").value === "__manual__" && !get("manual").value.trim()) {
+    return tr("请输入模型 ID。", "Enter a model ID.");
+  }
+  return "";
+}
+
 function enableTasks() {
-  const ready = settings?.root && catalog?.status === "ready" && !submitting &&
-    (get("backend").value !== "workbuddy" || get("model").value);
-  get("tasks").querySelectorAll("button").forEach((button) => { button.disabled = !ready; });
+  const blocked = taskBlocker();
+  get("task-readiness").textContent = blocked;
+  get("task-readiness").hidden = !blocked;
+  get("tasks").querySelectorAll("button").forEach((button) => { button.disabled = Boolean(blocked); });
+  get("refresh").disabled = refreshing;
+  get("cancel").disabled = cancelling;
 }
 
 function applyModel() {
@@ -95,10 +142,12 @@ function displayUsage(usage = {}) {
   get("reported-usage").hidden = !text.length;
 }
 
-async function loadCatalog(refresh = false) {
+async function loadCatalog(refresh = false, fallback = false) {
+  if (refresh && refreshing) return;
   const backend = get("backend").value;
-  const previous = refresh ? get("model").value : "";
+  const previous = refresh ? get("model").value : null;
   const revision = ++catalogVersion;
+  refreshing = true;
   catalog = null;
   enableTasks();
   get("model").disabled = true;
@@ -107,6 +156,10 @@ async function loadCatalog(refresh = false) {
   try {
     const result = await request("/catalog/" + backend + (refresh ? "?refresh=true" : ""));
     if (revision !== catalogVersion) return;
+    if (fallback && backend === "workbuddy" && (result.status !== "ready" || !result.default_model)) {
+      get("backend").value = "codex";
+      return await loadCatalog();
+    }
     catalog = result;
     const models = backend === "codex" ? [["", tr("CLI 默认模型", "CLI default model")]] : [];
     catalog.rows.forEach((row) => models.push([row.id, [row.name, row.billing].filter(Boolean).join(" · ")]));
@@ -120,6 +173,7 @@ async function loadCatalog(refresh = false) {
     get("permission").disabled = catalog.permissions.length < 2;
     const messages = {
       missing: tr("服务器未检测到该 CLI。检查安装或可执行文件配置。", "CLI was not found on the server. Check the installation or executable setting."),
+      auth_required: tr("WorkBuddy 登录验证未通过。", "WorkBuddy login could not be verified."),
       launch_failed: tr("CLI 已找到，但无法启动或读取版本。", "CLI was found but could not start or report its version."),
       failed: tr("模型目录查询失败，可刷新或使用 CLI 默认模型。", "Model discovery failed. Refresh or use the CLI default model."),
       ready: tr("模型列表已加载。", "Model catalog loaded."),
@@ -128,7 +182,17 @@ async function loadCatalog(refresh = false) {
       tr("模型目录暂无结果，可尝试 CLI 默认模型。", "The catalog returned no results. Try the CLI default model.");
     applyModel();
   } catch (error) {
-    if (revision === catalogVersion) get("catalog").textContent = error.message;
+    if (revision !== catalogVersion) return;
+    if (fallback && backend === "workbuddy") {
+      get("backend").value = "codex";
+      return await loadCatalog();
+    }
+    get("catalog").textContent = error.message;
+  } finally {
+    if (revision === catalogVersion) {
+      refreshing = false;
+      enableTasks();
+    }
   }
 }
 
@@ -153,6 +217,7 @@ async function showRun(identifier) {
     if (revision !== viewRevision || !active) return;
     const captions = {
       running: tr("分析正在运行", "Analysis running"), cancelled: tr("已取消", "Cancelled"),
+      interrupted: tr("上次分析已中断，可以重新生成", "Previous analysis was interrupted. You can generate a new report."),
       failed: tr("分析失败", "Analysis failed"), partial: tr("报告已生成，请核对证据覆盖", "Report saved. Review evidence coverage."),
       completed: tr("分析完成", "Analysis complete"),
     };
@@ -170,7 +235,10 @@ async function showRun(identifier) {
       return li;
     }));
     events.scrollTop = events.scrollHeight;
-    get("cancel").hidden = row.status !== "running";
+    runningReport = row.status === "running";
+    get("cancel").hidden = !runningReport;
+    get("history").querySelectorAll("button").forEach((button) => { button.disabled = runningReport; });
+    enableTasks();
     if (row.status === "running") {
       pollTimer = setTimeout(() => showRun(identifier), settings.poll_ms);
     } else if (["completed", "partial"].includes(row.status)) {
@@ -182,28 +250,48 @@ async function showRun(identifier) {
       get("download").href = reportUrl;
       get("download").hidden = false;
     }
-    if (row.status !== "running") await loadHistory();
+    if (row.status !== "running") void loadHistory();
   } catch (error) {
-    if (identifier === runId) get("status").textContent = error.message;
+    if (identifier === runId && revision === viewRevision && active) {
+      get("status").textContent = error.message;
+      if (error.status === 404) {
+        sessionStorage.removeItem(runKey);
+        runId = null;
+        runningReport = false;
+        get("cancel").hidden = true;
+        get("history").querySelectorAll("button").forEach((button) => { button.disabled = false; });
+        enableTasks();
+      }
+      if (runningReport) pollTimer = setTimeout(() => showRun(identifier), settings.poll_ms);
+    }
   }
 }
 
 async function loadHistory() {
-  const rows = await request("/runs?" + new URLSearchParams({scope, market, symbol}));
-  get("history").replaceChildren(...rows.map((row) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = row.title || settings.tasks[row.request.page_task]?.label[lang] || row.status;
-    button.addEventListener("click", () => showRun(row.run_id));
-    return button;
-  }));
+  try {
+    const rows = await request("/runs?" + new URLSearchParams({scope, market, symbol}));
+    get("history").replaceChildren(...rows.map((row) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.disabled = runningReport;
+      button.textContent = row.title || settings.tasks[row.request.page_task]?.label[lang] || row.status;
+      button.addEventListener("click", () => showRun(row.run_id));
+      return button;
+    }));
+  } catch {
+    get("history").textContent = tr("暂时无法读取报告历史。", "Report history is temporarily unavailable.");
+  }
 }
 
 get("backend").addEventListener("change", () => loadCatalog());
 get("refresh").addEventListener("click", () => loadCatalog(true));
 get("model").addEventListener("change", applyModel);
+get("manual").addEventListener("input", enableTasks);
 get("cancel").addEventListener("click", async () => {
+  if (cancelling || !runningReport) return;
   const identifier = runId;
+  cancelling = true;
+  enableTasks();
   try {
     await request("/runs/" + identifier + "/cancel", {method: "POST"});
     if (identifier === runId) {
@@ -212,20 +300,25 @@ get("cancel").addEventListener("click", async () => {
     }
   } catch (error) {
     get("status").textContent = error.message;
+  } finally {
+    cancelling = false;
+    enableTasks();
   }
 });
 get("controls").addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (!event.submitter?.dataset.task || submitting) return;
+  if (!event.submitter?.dataset.task || taskBlocker()) return;
   const data = Object.fromEntries(new FormData(event.currentTarget));
-  const model = data.model === "__manual__" ? get("manual").value.trim() : data.model || "";
+  const model = get("model").value === "__manual__" ? get("manual").value.trim() : get("model").value;
   submitting = true;
   enableTasks();
   get("status").textContent = tr("正在创建分析任务…", "Starting analysis…");
   try {
     const row = await request("/runs", {method: "POST", body: JSON.stringify({
-      ...data, scope, market, symbol, model, task: event.submitter.dataset.task, language: lang,
+      ...data, scope, market, symbol, model, effort: get("effort").value, permission: get("permission").value,
+      task: event.submitter.dataset.task, language: lang,
     })});
+    runningReport = true;
     await showRun(row.run_id);
   } catch (error) {
     get("status").textContent = error.message;
@@ -264,7 +357,9 @@ request("/settings?" + new URLSearchParams({scope, market})).then(async (result)
     if (preferred && preferred === preset.preferred_tab) button.dataset.preferred = "";
     get("tasks").append(button);
   });
-  await Promise.all([loadCatalog(), loadHistory()]);
   const previous = sessionStorage.getItem(runKey);
-  if (embedded && /^[a-f0-9]{32}$/.test(previous || "")) await showRun(previous);
+  runningReport = embedded && /^[a-f0-9]{32}$/.test(previous || "");
+  void loadHistory();
+  if (runningReport) void showRun(previous);
+  await loadCatalog(false, true);
 }).catch((error) => { get("status").textContent = error.message; });

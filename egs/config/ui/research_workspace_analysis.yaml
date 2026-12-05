@@ -11,6 +11,7 @@ limits:
   index_chart_samples: 72
   history: 20
   poll_ms: 1000
+  request_timeout_ms: 20000
 market_zones: {CN: Asia/Shanghai, HK: Asia/Hong_Kong, US: America/New_York}
 permissions:
   codex: [read-only, workspace-write]

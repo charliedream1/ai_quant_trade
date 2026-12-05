@@ -23,5 +23,7 @@ impact_terms:
   energy: [原油, 能源, 石油, oil, energy]
   technology: [半导体, 芯片, 出口管制, semiconductor, chip, export control]
 ui:
-  regions: [[全部地区, all], [国内, domestic], [海外, overseas], [跨境, cross_border], [待确认地区, unknown]]
+  regions: [[全部地区, all], [国内, domestic], [海外, overseas], [涉及国内与海外, cross_border], [未识别到地区, unknown]]
+  categories: [[全部, ""], [国内, domestic], [国际, international], [个股, company], [涉及国内与海外, cross_border], [未识别到地区, unknown]]
+  date_ranges: [[今天, day], [最近 7 天, week], [最近 30 天, month], [自定义日期, custom]]
   topics: [[财经与时政, all], [财经经济, finance], [时政政策, policy]]

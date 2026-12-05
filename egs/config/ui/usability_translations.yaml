@@ -473,6 +473,15 @@ CPI 与 PPI: CPI and PPI
 连线的来源与原文见各条关系的证据: See each connection's evidence for sources and original links
 新闻分类: News category
 地区待确认: Unclassified geography
+涉及国内与海外: Domestic and overseas
+未识别到地区: No region identified
+发布时间: Publication date
+起始日期: Start date
+结束日期: End date
+最近 7 天: Past 7 days
+最近 30 天: Past 30 days
+自定义日期: Custom dates
+涉及国内与海外表示标题或摘要同时匹配两类地区线索。未识别到地区表示未匹配到地区线索。: Domestic and overseas means the title or summary matches both sets of region terms. No region identified means neither set matches.
 自动化与通知: Automation & Notifications
 定时任务、AI 配置与手机推送: Scheduled jobs, AI setup and mobile notifications
 手机推送: Mobile Notifications

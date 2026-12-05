@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="zh">
+<html lang="zh" data-theme-preference="__APP_THEME__">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI 分析</title>
   <link rel="stylesheet" href="__APP_BASE__/static/research_analysis.css">
-  <script defer src="__APP_BASE__/static/research_analysis.js"></script>
+  <script defer src="__APP_BASE__/static/research_analysis.js?v=__SCRIPT_REVISION__"></script>
 </head>
-<body data-api="__APP_BASE____API_PREFIX__/research-analysis" data-app="__APP_BASE__/app/">
+<body data-api="__APP_BASE____API_PREFIX__/research-analysis" data-app="__APP_BASE__/app/" data-request-timeout="__REQUEST_TIMEOUT__">
   <main>
     <header class="masthead">
       <a id="return" href="__APP_BASE__/app/" data-en="Back to research">返回研究页</a>
@@ -30,6 +30,7 @@
       <label id="manual-field" hidden><span data-en="Manual model ID">手动填写模型 ID</span><input id="manual" maxlength="120"></label>
       <h2 data-en="Choose a report">选择报告</h2>
       <div id="tasks" class="inline"></div>
+      <p id="task-readiness" role="status"></p>
     </form>
     <section class="panel" aria-labelledby="status-heading">
       <div class="inline">

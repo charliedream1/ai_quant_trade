@@ -178,22 +178,16 @@ def _render_watchlist(service):
 
 
 def _render_news(service):
+    news_ui = news_policy()["ui"]
     news_category = gr.Radio(
-        [
-            ("全部", ""),
-            ("国内", "domestic"),
-            ("国际", "international"),
-            ("个股", "company"),
-            ("跨境", "cross_border"),
-            ("地区待确认", "unknown"),
-        ],
+        news_ui["categories"],
         value="",
         label="新闻分类",
         elem_id="news-category",
     )
     with gr.Row():
         news_region = gr.State("all")
-        news_topic = gr.Dropdown(news_policy()["ui"]["topics"], value="all", label="新闻主题", elem_id="news-topic")
+        news_topic = gr.Dropdown(news_ui["topics"], value="all", label="新闻主题", elem_id="news-topic")
         news_keyword = gr.Textbox(label="关键词", elem_id="news-keyword")
         news_source = gr.Textbox(label="来源", elem_id="news-source")
         news_search = gr.Button(
@@ -202,8 +196,28 @@ def _render_news(service):
             elem_classes=["page-refresh-btn"],
             elem_id="market-news-query",
         )
-        news_refresh = gr.Button("同步最新")
+        news_refresh = gr.Button("同步最新", elem_id="market-news-sync")
     with gr.Row():
+        date_scope = gr.Dropdown(
+            news_ui["date_ranges"],
+            value=news_topics_policy()["news_center_scope"],
+            label="发布时间",
+            elem_id="market-news-date-range",
+        )
+        date_start = gr.DateTime(
+            label="起始日期",
+            include_time=False,
+            type="string",
+            visible=False,
+            elem_id="market-news-from",
+        )
+        date_end = gr.DateTime(
+            label="结束日期",
+            include_time=False,
+            type="string",
+            visible=False,
+            elem_id="market-news-to",
+        )
         news_order = gr.Dropdown(
             [("最新发布", "latest"), ("市场重要性", "importance"), ("来源阅读量", "reads")],
             label="新闻排序",
@@ -216,6 +230,14 @@ def _render_news(service):
             label="热词统计方法",
             elem_id="market-news-keyword-method",
         )
+    date_scope.change(
+        lambda scope: (gr.update(visible=scope == "custom"), gr.update(visible=scope == "custom")),
+        inputs=date_scope,
+        outputs=[date_start, date_end],
+        queue=False,
+        show_progress="hidden",
+    )
+    gr.Markdown("涉及国内与海外表示标题或摘要同时匹配两类地区线索。未识别到地区表示未匹配到地区线索。")
     gr.Markdown("重要性按市场影响、发布时间和报道来源计算。阅读量按来源提供的数据展示。")
     news_status = gr.Markdown("设置筛选条件后查询新闻。", elem_classes=["compact-note"], elem_id="market-news-status")
     news_table = _table(
@@ -250,21 +272,42 @@ def _render_news(service):
     )
     sources = gr.HTML(source_footer())
     news_table.change(table_sources, news_table, sources, queue=False)
+    controls = [
+        news_category,
+        news_keyword,
+        news_source,
+        news_region,
+        news_topic,
+        news_order,
+        keyword_method,
+        date_scope,
+        date_start,
+        date_end,
+    ]
     for event in (news_search.click, news_category.input):
         event(
             _safe(
-                lambda category, keyword, source, region, topic, order, method: service.news(
-                    category, keyword, source, region=region, topic=topic, order=order, method=method
+                lambda category, keyword, source, region, topic, order, method, scope, start, end: service.news(
+                    category,
+                    keyword,
+                    source,
+                    region=region,
+                    topic=topic,
+                    order=order,
+                    method=method,
+                    date_scope=scope,
+                    start_date=start,
+                    end_date=end,
                 ),
                 section_styles=False,
             ),
-            inputs=[news_category, news_keyword, news_source, news_region, news_topic, news_order, keyword_method],
+            inputs=controls,
             outputs=[news_table, news_cloud, news_status],
             queue=False,
         )
     news_refresh.click(
         _safe(service.refresh_news, section_styles=False),
-        inputs=[news_category, news_keyword, news_source, news_region, news_topic, news_order, keyword_method],
+        inputs=controls,
         outputs=[news_table, news_cloud, news_status],
     )
 

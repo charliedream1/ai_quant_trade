@@ -1,6 +1,7 @@
 """Single-security research tabs and page-owned graph construction."""
 
 from html import escape
+from typing import Any
 from urllib.parse import urlsplit
 
 import gradio as gr
@@ -91,21 +92,23 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
             return gr.skip(), gr.skip(), gr.update(active=False)
         row = rule_jobs().detail(key)
         return (
-            graph_status(row),
+            graph_status(row, rendering=row["status"] in READY, stopping=rule_jobs().store.cancelled(key)),
             key if row["status"] in READY else gr.skip(),
             gr.update(active=row["status"] in RUNNING),
         )
 
     def render_rules(ready, key, mode):
         if not ready or ready != key or mode != "rules":
-            return tuple(gr.skip() for _ in range(6))
-        return rule_graph_view(rule_jobs().store.result(key))
+            return tuple(gr.skip() for _ in range(7))
+        jobs = rule_jobs()
+        values = rule_graph_view(jobs.store.result(key))
+        return (*values, graph_status(jobs.detail(key)))
 
     def cancel_rules(key):
         if not key:
             return gr.skip()
         row = rule_jobs().store.cancel(key)
-        return "Cancellation requested" if row["status"] in RUNNING else graph_status(row)
+        return graph_status(row, stopping=row["status"] in RUNNING)
 
     research_tabs("stock")
     with research_panels("stock"):
@@ -300,7 +303,7 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
                     relation_export_file,
                     rule_download,
                 ]
-                graph_initial_values = ("", [], [], [], [], None, "", "", None)
+                graph_initial_values: tuple[Any, ...] = ("", [], [], [], [], None, "", "", None)
                 relation_query.click(
                     _safe(enqueue_rules, cancel_outputs=len(graph_outputs) + 4),
                     inputs=[stock_symbol, relation_depth, relation_types],
@@ -340,9 +343,9 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
                     show_progress="hidden",
                 )
                 rule_ready.change(
-                    _safe(render_rules, cancel_outputs=6),
+                    _safe(render_rules, cancel_outputs=7),
                     inputs=[rule_ready, rule_run_id, relation_mode],
-                    outputs=graph_outputs[:6],
+                    outputs=[*graph_outputs[:6], relation_summary],
                     queue=False,
                     show_progress="hidden",
                 )

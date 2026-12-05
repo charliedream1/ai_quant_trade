@@ -148,7 +148,7 @@ def render_model_graph_panel(symbol=None):
                     "session_id": attachment,
                 }
                 row = service.start(request)
-                return row["run_id"], graph_status(row), gr.update(active=True), "", None, "", {}
+                return row["run_id"], graph_status(row, model=True), gr.update(active=True), "", None, "", {}
 
             generate.click(
                 safe(start, cancel_outputs=7),
@@ -171,7 +171,13 @@ def render_model_graph_panel(symbol=None):
                 row = service.detail(key)
                 entries = service.store.events(key)
                 return (
-                    graph_status(row, entries),
+                    graph_status(
+                        row,
+                        entries,
+                        model=True,
+                        rendering=row["status"] in READY,
+                        stopping=service.store.cancelled(key),
+                    ),
                     entries,
                     gr.update(active=row["status"] in RUNNING),
                     key if row["status"] in READY else gr.skip(),
@@ -190,7 +196,7 @@ def render_model_graph_panel(symbol=None):
                 if not key:
                     return gr.skip()
                 row = service.store.cancel(key)
-                return "Cancellation requested" if row["status"] in RUNNING else graph_status(row)
+                return graph_status(row, model=True, stopping=row["status"] in RUNNING)
 
             cancel.click(safe(cancel_run), inputs=identifier, outputs=status, queue=False, show_progress="hidden")
             refresh.click(
@@ -223,13 +229,14 @@ def render_model_graph_panel(symbol=None):
 
             def render_ready(completed, key, include_inferences):
                 if not completed or completed != key:
-                    return gr.skip(), gr.skip(), gr.skip()
-                return render_result(key, include_inferences)[1:]
+                    return gr.skip(), gr.skip(), gr.skip(), gr.skip()
+                status_text, *outputs = render_result(key, include_inferences)
+                return status_text + " · 100%", *outputs
 
             ready.change(
-                safe(render_ready, cancel_outputs=3),
+                safe(render_ready, cancel_outputs=4),
                 inputs=[ready, identifier, include],
-                outputs=view_outputs[1:],
+                outputs=view_outputs,
                 queue=False,
                 show_progress="hidden",
             )

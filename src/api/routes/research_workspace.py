@@ -1,6 +1,7 @@
 """Authenticated full-page market and company report tools."""
 
 from datetime import date, timedelta
+from hashlib import sha256
 from math import isfinite
 from pathlib import Path
 from subprocess import SubprocessError
@@ -13,7 +14,9 @@ from pydantic import BaseModel, Field
 from src.agent.cli_catalog import catalog_config, discover, preferred_model, require_free_workbuddy_model
 from src.agent.composer_config import composer_config, default_cli_backend
 from src.agent.providers.native import executable, version
+from src.core.config import get_settings
 from src.core.page_work import PageWork, context
+from src.core.task_control import lease_alive
 from src.core.workspace_config import workspace_config as research_ui
 from src.data.manager import REQUEST_MARKET
 from src.data.security_master import SecurityMasterService
@@ -21,7 +24,7 @@ from src.engine.insights.page_analysis import cancel, start
 from src.engine.insights.research_workspace import collect_workspace, guide_preset, market_today, workspace_config
 from src.engine.insights.research_workspace_storage import JOB_STORAGE, output_root, research_storage
 from src.engine.insights.store import InsightStore
-from src.engine.market.model_graph.generation import workbuddy_paths
+from src.engine.market.model_graph.generation import check_workbuddy_login, workbuddy_paths
 
 router = APIRouter(prefix="/research-analysis", tags=["Research analysis"])
 page_router = APIRouter()
@@ -52,10 +55,14 @@ def analysis_page(request: Request):
     from html import escape
 
     template = (ASSETS / "research_analysis.html").read_text(encoding="utf-8")
+    revision = sha256((ASSETS / "research_analysis.js").read_bytes()).hexdigest()[:16]
     base = request.scope.get("root_path", "").rstrip("/")
     return HTMLResponse(
         template.replace("__APP_BASE__", escape(base, quote=True))
         .replace("__API_PREFIX__", escape(request.app.state.research_api_prefix, quote=True))
+        .replace("__APP_THEME__", escape(get_settings().ui_theme, quote=True))
+        .replace("__SCRIPT_REVISION__", revision)
+        .replace("__REQUEST_TIMEOUT__", str(workspace_config()["limits"]["request_timeout_ms"]))
         .replace("__RISK_ZH__", escape(research_ui()["risk_notice"]["zh"]))
         .replace("__RISK_EN__", escape(research_ui()["risk_notice"]["en"], quote=True)),
         headers={"Cache-Control": "no-store", "Referrer-Policy": "same-origin"},
@@ -90,10 +97,17 @@ def analysis_catalog(backend: Provider, refresh: bool = False):
         if backend == "codex":
             status = "ready" if executable(backend) and version(backend) else "missing"
         else:
-            workbuddy_paths()
+            installation, authentication, _ = workbuddy_paths()
+            status = "auth_required"
+            check_workbuddy_login(installation, authentication)
+            status = "ready"
     except (OSError, ValueError, SubprocessError):
-        status = "launch_failed" if backend == "codex" else "missing"
-    catalog = discover(backend, refresh)
+        if status != "auth_required":
+            status = "launch_failed" if backend == "codex" else "missing"
+    try:
+        catalog = discover(backend, refresh)
+    except (OSError, SubprocessError):
+        catalog = {"status": "failed", "rows": []}
     return {
         "status": status,
         "catalog_status": catalog["status"],
@@ -198,6 +212,9 @@ def report_status(identifier: str, owner: Owner):
 
     store = InsightStore()
     row = owned_run(store, identifier, owner)
+    if row["status"] == "running" and not lease_alive("insight", identifier):
+        latest = owned_run(store, identifier, owner)
+        row = {**latest, "status": "interrupted"} if latest["status"] == "running" else latest
     recorded = store.events(identifier)
     events = [
         {"kind": item["kind"], "text": redact_text(item["text"])}

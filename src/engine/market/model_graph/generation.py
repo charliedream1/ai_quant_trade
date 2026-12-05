@@ -110,17 +110,71 @@ def workbuddy_paths():
 
     cfg = config()["workbuddy"]
     paths = tuple(Path(resolve_env_value(cfg[key])) for key in ("installation_env", "authentication_env"))
-    installation, authentication = paths
+    root, authentication = paths
     product = product_catalog_path()
-    if (
-        not all(path.is_absolute() for path in paths)
-        or not (installation / "WorkBuddy.exe").is_file()
-        or not (installation / "resources/app.asar").is_file()
-        or not authentication.is_file()
-        or product is None
-    ):
+    if not all(path.is_absolute() for path in paths) or not authentication.is_file() or product is None:
+        raise ValueError(cfg["messages"]["configuration"])
+    installation = workbuddy_installation(root)
+    if installation is None:
         raise ValueError(cfg["messages"]["configuration"])
     return installation, authentication, product
+
+
+def workbuddy_executable(installation: Path) -> Path:
+    application = installation / "WorkBuddy-app.exe"
+    return application if application.is_file() else installation / "WorkBuddy.exe"
+
+
+def workbuddy_installation(root: Path) -> Path | None:
+    root = root.resolve()
+
+    def usable(path: Path) -> bool:
+        return path.resolve().is_relative_to(root) and (
+            workbuddy_executable(path).resolve().is_relative_to(root)
+            and workbuddy_executable(path).is_file()
+            and (path / "resources/app.asar").is_file()
+            and (path / "resources/app.asar").resolve().is_relative_to(root)
+        )
+
+    if usable(root):
+        return root
+    versions = [
+        (tuple(map(int, path.name.split("."))), path)
+        for path in (root / "versions").glob("*")
+        if path.name.isascii()
+        and all(part.isdecimal() for part in path.name.split("."))
+        and len(path.name) <= 32
+        and usable(path)
+    ]
+    return max(versions)[1] if versions else None
+
+
+def _workbuddy_account(installation, authentication, environment):
+    cfg = config()["workbuddy"]
+    helper = SOURCE_ROOT / "src/agent/providers/workbuddy_login.cjs"
+    try:
+        login = subprocess.run(
+            [str(workbuddy_executable(installation)), str(helper), str(installation), str(authentication)],
+            env=environment,
+            capture_output=True,
+            timeout=cfg["authentication_timeout_seconds"],
+            check=False,
+        )
+        if login.returncode:
+            raise ValueError
+        account = json.loads(login.stdout)
+        token, uid = account["auth"]["accessToken"], account["account"]["uid"]
+        if not isinstance(token, str) or not token or not isinstance(uid, str) or not uid:
+            raise ValueError
+        return token, uid
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError):
+        raise ValueError(cfg["messages"]["login"]) from None
+
+
+def check_workbuddy_login(installation, authentication):
+    environment = process_environment("document")
+    environment["ELECTRON_RUN_AS_NODE"] = "1"
+    _workbuddy_account(installation, authentication, environment)
 
 
 def complete_workbuddy(
@@ -165,26 +219,8 @@ def complete_workbuddy(
     temporary = {key: str(temp_directory) for key in ("TEMP", "TMP", "TMPDIR")} if temp_directory else None
     environment = process_environment("document", temporary)
     environment["ELECTRON_RUN_AS_NODE"] = "1"
-    helper = SOURCE_ROOT / "src/agent/providers/workbuddy_login.cjs"
-    try:
-        login = subprocess.run(
-            [str(installation / "WorkBuddy.exe"), str(helper), str(installation), str(authentication)],
-            env=environment,
-            capture_output=True,
-            timeout=cfg["authentication_timeout_seconds"],
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError):
-        raise ValueError(cfg["messages"]["login"]) from None
-    if login.returncode:
-        raise ValueError(cfg["messages"]["login"])
-    try:
-        account = json.loads(login.stdout)
-        token, uid = account["auth"]["accessToken"], account["account"]["uid"]
-        if not isinstance(token, str) or not token or not isinstance(uid, str) or not uid:
-            raise ValueError
-    except (ValueError, TypeError, KeyError):
-        raise ValueError(cfg["messages"]["login"]) from None
+    executable = str(workbuddy_executable(installation))
+    token, uid = _workbuddy_account(installation, authentication, environment)
     if cancelled():
         raise InterruptedError("WorkBuddy request cancelled")
     profile = directory / "cli_profile"
@@ -201,7 +237,7 @@ def complete_workbuddy(
     )
     environment["ALL_IN_ONE_PROVIDER_DEPTH"] = str(provider_config()["defaults"]["max_provider_depth"])
     command = [
-        str(installation / "WorkBuddy.exe"),
+        executable,
         str(installation / "resources/app.asar/cli/bin/codebuddy"),
         *cfg["arguments"],
         "--model",

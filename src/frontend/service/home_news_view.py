@@ -7,6 +7,7 @@ from html import escape
 from typing import Any
 from urllib.parse import urlsplit
 
+from src.engine.market.news_policy import news_policy
 from src.engine.market.news_topics import deduplicate, source_time
 
 from .home_config import limit
@@ -14,9 +15,9 @@ from .home_config import limit
 
 def _group(item):
     region = item.get("region")
-    regions = {"domestic": "国内", "overseas": "海外", "cross_border": "跨境"}
+    regions = {value: title for title, value in news_policy()["ui"]["regions"]}
     topic = "时政政策" if "policy" in (item.get("topics") or []) else "财经经济"
-    return regions.get(region, "待确认地区"), topic
+    return regions.get(region, regions["unknown"]), topic
 
 
 def _selection(items, count, source_cap):

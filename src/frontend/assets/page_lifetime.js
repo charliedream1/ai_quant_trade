@@ -18,8 +18,86 @@
   let active = true;
   let activation;
   const controllers = new Map(), streams = new Set(), queued = new Map();
+  const pendingActions = new Map();
   const cancelledViews = new Set();
   const directPrediction = (url) => /\/gradio_api\/(?:run|api)\//.test(url.pathname);
+  const dependencyFor = (request) => {
+    const config = document.querySelector("gradio-app")?.config || window.gradio_config;
+    const dependency = config?.dependencies?.find((row) => row.id === request?.fn_index);
+    return {config, dependency};
+  };
+  const actionFor = (request) => {
+    const {config, dependency} = dependencyFor(request);
+    const component = dependency?.targets?.map(([id, event]) =>
+      event === "click" && config.components.find((item) => item.id === id && item.type === "button")
+    ).find(Boolean);
+    if (!component) return null;
+    const selector = component.props?.elem_id || "component-" + component.id;
+    const buttons = ["market-news-query", "market-news-sync"].includes(selector)
+      ? ["market-news-query", "market-news-sync"] : [selector];
+    const key = JSON.stringify([state.revision, request.session_hash, buttons]);
+    if (pendingActions.has(key)) return pendingActions.get(key);
+    return {
+      key,
+      buttons: buttons.map((id) => {
+        const element = document.getElementById(id);
+        return element?.matches("button") ? element : element?.querySelector("button");
+      }).filter(Boolean),
+    };
+  };
+  const release = (action) => {
+    if (!action || pendingActions.get(action.key) !== action) return;
+    pendingActions.delete(action.key);
+    action.buttons.forEach((button) => {
+      button.removeAttribute("aria-busy");
+      button.removeAttribute("aria-disabled");
+    });
+  };
+  const endEvent = (prefix) => {
+    if (!/"msg"\s*:\s*"process_completed"/.test(prefix)) return;
+    const event = prefix.match(/"event_id"\s*:\s*"([^"]+)"/)?.[1];
+    if (!event) return;
+    release(queued.get(event)?.action);
+    queued.delete(event);
+  };
+  const observeQueue = async (response) => {
+    const reader = response.body?.getReader();
+    if (!reader) return;
+    const decoder = new TextDecoder();
+    let prefix = "", newline = false;
+    try {
+      for (;;) {
+        const {done, value} = await reader.read();
+        if (done) break;
+        const parts = decoder.decode(value, {stream: true}).replace(/\r/g, "").split("\n");
+        for (let index = 0; index < parts.length; index++) {
+          const part = parts[index];
+          if (newline && !part && index < parts.length - 1) {
+            endEvent(prefix);
+            prefix = "";
+          } else if (prefix.length < __EVENT_PREFIX_CHARS__) {
+            prefix += part.slice(0, __EVENT_PREFIX_CHARS__ - prefix.length);
+          }
+          if (index < parts.length - 1) newline = true;
+          else if (part) newline = false;
+        }
+      }
+    } catch { /* The SDK handles disconnects and reconnection. */ }
+    finally { reader.releaseLock(); }
+  };
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest?.("button");
+    if (button?.dataset.graphCancel) {
+      const control = document.getElementById(button.dataset.graphCancel);
+      (control?.matches("button") ? control : control?.querySelector("button"))?.click();
+      return;
+    }
+    const graphStatus = {"rule-graph-start": "rule-graph-status", "model-graph-generate": "model-graph-status"};
+    if (button?.getAttribute("aria-busy") !== "true" &&
+        !document.getElementById(graphStatus[button?.id])?.querySelector(".graph-task-progress:not([hidden])")) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
   const banner = () => {
     if (!document.body) return;
     let element = document.getElementById("page-work-cancelled");
@@ -42,6 +120,7 @@
       method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(item.body),
     }).catch(() => {}));
     queued.clear();
+    pendingActions.forEach(release);
     controllers.forEach((url, controller) => {
       // Let Gradio deliver its normal close_stream after /cancel. Abrupt SSE disconnects
       // trigger an upstream async-generator error on some supported Gradio releases.
@@ -60,6 +139,7 @@
     signal("deactivate");
     banner();
     window.dispatchEvent(new Event("aiquant:page-suspended"));
+    document.querySelectorAll(".graph-task-progress").forEach((card) => { card.hidden = true; });
     document.querySelectorAll(".section-loading").forEach((section) => {
       section.classList.remove("section-loading"); section.classList.add("section-cancelled");
     });
@@ -80,7 +160,7 @@
       /\/api\/.*\/(?:stream|events|preview)/.test(url.pathname) || /\/file-previews\//.test(url.pathname));
   const skippedPrediction = (options) => {
     const request = typeof options.body === "string" ? JSON.parse(options.body) : {};
-    const dependency = window.gradio_config?.dependencies?.find((row) => row.id === request.fn_index);
+    const {dependency} = dependencyFor(request);
     const outputs = (dependency?.outputs || []).map(() => ({__type__: "update"}));
     return new Response(JSON.stringify({data: outputs, is_generating: false}), {
       headers: {"Content-Type": "application/json"},
@@ -92,6 +172,7 @@
     // One Gradio queue feed carries responses for both old and new views in this frame.
     // Navigation cancels individual events, so the feed itself must survive revision changes.
     const queueFeed = url.pathname.endsWith("/queue/data");
+    const queueJoin = url.pathname.endsWith("/queue/join");
     const prediction = directPrediction(url);
     if (!active && prediction) return skippedPrediction(options);
     if (!active && !queueFeed) throw new DOMException("Page navigation cancelled the request", "AbortError");
@@ -100,6 +181,21 @@
     if (!queueFeed && (!active || ticket !== state.revision)) {
       if (prediction) return skippedPrediction(options);
       throw new DOMException("Stale page request", "AbortError");
+    }
+    let body;
+    if ((prediction || queueJoin) && typeof options.body === "string") {
+      try { body = JSON.parse(options.body); } catch { /* Let Gradio validate its payload. */ }
+    }
+    const action = actionFor(body);
+    if (action?.request) {
+      return queueJoin ? (await action.request).clone() : skippedPrediction(options);
+    }
+    if (action) {
+      pendingActions.set(action.key, action);
+      action.buttons.forEach((button) => {
+        button.setAttribute("aria-busy", "true");
+        button.setAttribute("aria-disabled", "true");
+      });
     }
     cancelledViews.delete(state.view); banner();
     controllers.set(controller, url);
@@ -112,48 +208,40 @@
       headers.set("x-aiquant-revision", String(ticket));
     }
     try {
-      const response = await nativeFetch(input, {...options, headers, signal: controller.signal});
+      const request = nativeFetch(input, {...options, headers, signal: controller.signal});
+      if (action) action.request = request;
+      const response = await request;
       if (prediction && (response.status === 204 || !active || ticket !== state.revision)) {
         controllers.delete(controller);
+        release(action);
         return skippedPrediction(options);
       }
-      if (url.pathname.endsWith("/queue/join")) {
-        const body = typeof options.body === "string" ? JSON.parse(options.body) : null;
-        const result = await response.clone().json();
+      if (queueJoin) {
+        const result = await response.clone().json().catch(() => ({}));
         if (body && result.event_id) queued.set(result.event_id, {
           url: url.href.replace("/queue/join", "/cancel"),
           body: {session_hash: body.session_hash, fn_index: body.fn_index, event_id: result.event_id},
+          action,
         });
+        else release(action);
       }
+      if (queueFeed) void observeQueue(response.clone());
       if (!queueFeed && (!active || ticket !== state.revision)) throw new DOMException("Stale page result", "AbortError");
       // Keep streaming bodies abortable until consumed; completed responses retain no controllers.
       for (const method of ["json", "text", "arrayBuffer", "blob", "formData"]) {
         const consume = response[method].bind(response);
         response[method] = async (...values) => {
-          try { return await consume(...values); } finally { controllers.delete(controller); }
+          try { return await consume(...values); }
+          finally { controllers.delete(controller); if (prediction) release(action); }
         };
       }
       if (response.body) {
         const getReader = response.body.getReader.bind(response.body);
         response.body.getReader = (...values) => {
           const reader = getReader(...values), read = reader.read.bind(reader);
-          const decoder = new TextDecoder();
-          let prefixBuffer = "", startOfEvent = true;
           reader.read = async (...items) => {
             try {
               const value = await read(...items);
-              if (url.pathname.endsWith("/queue/data") && value.value) {
-                // Event identity precedes large output payloads. Inspect only its bounded prefix.
-                const chunk = decoder.decode(value.value, {stream: true});
-                const parts = chunk.split("\n\n");
-                for (let index = 0; index < parts.length; index++) {
-                  if (startOfEvent) prefixBuffer = (prefixBuffer + parts[index]).slice(0, __EVENT_PREFIX_CHARS__);
-                  const match = prefixBuffer.match(/"msg"\s*:\s*"process_completed"[^\n]*?"event_id"\s*:\s*"([^"]+)"/);
-                  if (match) queued.delete(match[1]);
-                  if (index < parts.length - 1) { prefixBuffer = ""; startOfEvent = true; }
-                  else if (prefixBuffer.length >= __EVENT_PREFIX_CHARS__) startOfEvent = false;
-                }
-              }
               if (value.done) controllers.delete(controller);
               return value;
             } catch (error) { controllers.delete(controller); throw error; }
@@ -162,7 +250,7 @@
         };
       } else controllers.delete(controller);
       return response;
-    } catch (error) { controllers.delete(controller); throw error; }
+    } catch (error) { controllers.delete(controller); release(action); throw error; }
     finally { original?.removeEventListener("abort", stop); }
   };
   window.EventSource = class extends NativeEventSource {
@@ -174,6 +262,9 @@
         url.searchParams.set("page_revision", state.revision);
       }
       super(url, options);
+      if (url.origin === location.origin && url.pathname.endsWith("/queue/data")) {
+        this.addEventListener("message", (event) => endEvent(event.data.slice(0, __EVENT_PREFIX_CHARS__)));
+      }
       if (scoped) {
         streams.add(this);
         if (!active) this.close();

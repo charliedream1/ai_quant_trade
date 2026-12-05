@@ -172,6 +172,43 @@ html[data-ui-lang="en"] .macro-explanation[lang="en"] { display: block; }
 .ranking-positive { color: #b82931; font-weight: 600; }
 .ranking-negative { color: #167957; font-weight: 600; }
 .macro-explanation .macro-definition { display: block; margin: 4px 0 2px; font-size: .82rem; font-weight: normal; }
+button[aria-busy="true"] { cursor: progress; opacity: .72; }
+button[aria-busy="true"]::after {
+  content: "";
+  display: inline-block;
+  width: .8em;
+  height: .8em;
+  margin-inline-start: .4em;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: aiquant-action-spin .8s linear infinite;
+}
+@keyframes aiquant-action-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { button[aria-busy="true"]::after { animation: none; } }
+.graph-task-progress {
+  position: fixed;
+  z-index: 30;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(21rem, calc(100% - 2rem));
+  box-sizing: border-box;
+  padding: 1rem 1.15rem;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: .55rem .75rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-raised);
+  color: var(--ink);
+}
+.graph-task-progress[hidden] { display: none; }
+.graph-task-progress progress { grid-column: 1 / -1; width: 100%; accent-color: var(--brand); }
+.graph-task-progress button { grid-column: 3; }
+.graph-task-progress [lang="en"], html[data-ui-lang="en"] .graph-task-progress [lang="zh"] { display: none; }
+html[data-ui-lang="en"] .graph-task-progress [lang="en"] { display: inline; }
 .investment-risk { display: block; margin: 12px 0 4px; font-size: .8rem; color: var(--body-text-color-subdued, currentColor); }
 .investment-risk [lang="en"], html[data-ui-lang="en"] .investment-risk [lang="zh"] { display: none; }
 html[data-ui-lang="en"] .investment-risk [lang="en"] { display: inline; }

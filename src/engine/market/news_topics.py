@@ -44,6 +44,28 @@ def time_range(scope, *, now=None):
     return (midnight - timedelta(days=days - 1)).isoformat(), stamp.isoformat()
 
 
+def news_date_bounds(scope, start=None, end=None, *, now=None):
+    """Resolve inclusive calendar dates using the configured news time zone."""
+    cfg = policy()
+    zone = ZoneInfo(cfg["timezone"])
+    today = (now or utc_now()).astimezone(zone).date()
+    if scope == "custom":
+        try:
+            first, last = (datetime.fromisoformat(str(value)).date() for value in (start, end))
+        except ValueError:
+            raise ValueError("Choose both news dates.") from None
+    else:
+        days = cfg["window_days"].get(scope or cfg["news_center_scope"])
+        if days is None:
+            raise ValueError("Unknown news date range.")
+        first, last = today - timedelta(days=days - 1), today
+    if not first <= last <= today:
+        raise ValueError("Choose an ordered news date range ending on or before today.")
+    lower = datetime(first.year, first.month, first.day, tzinfo=zone)
+    upper = datetime(last.year, last.month, last.day, tzinfo=zone) + timedelta(days=1, milliseconds=-1)
+    return lower.isoformat(), upper.isoformat()
+
+
 @lru_cache(maxsize=1)
 def segmenter():
     cache = get_settings().data_dir / "news_tokenizer"

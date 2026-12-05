@@ -10,7 +10,8 @@ import gradio as gr
 
 from src.core.panel_updates import OBSERVATION_READY, panel_ready, panel_values
 from src.core.work_progress import progress
-from src.engine.market.news_topics import market_importance, ranked_keywords, time_range
+from src.engine.market.news_policy import news_policy
+from src.engine.market.news_topics import market_importance, news_date_bounds, ranked_keywords
 from src.engine.market.news_topics import policy as news_topic_policy
 
 from .contracts import CrossDomainCallbacks
@@ -433,19 +434,49 @@ class MarketServiceMixin(StockResearchMixin, MarketQuotesMixin):
         topic="all",
         order="latest",
         method="tfidf",
+        date_scope=None,
+        start_date=None,
+        end_date=None,
     ) -> tuple[pd.DataFrame, go.Figure, str]:
-        cache_parts = ("news_window_v2", category or "", keyword or "", source or "", region, topic, order, method)
+        bounds = news_date_bounds(date_scope, start_date, end_date)
+        cache_parts = (
+            "news_window_v3",
+            category or "",
+            keyword or "",
+            source or "",
+            region,
+            topic,
+            order,
+            method,
+            *bounds,
+        )
         if not refresh:
             payload, cache_hit, refreshed_at = _daily_cached(
                 cache_parts,
                 lambda: self._build_news(
-                    category, keyword, source, refresh=False, region=region, topic=topic, order=order, method=method
+                    category,
+                    keyword,
+                    source,
+                    refresh=False,
+                    region=region,
+                    topic=topic,
+                    order=order,
+                    method=method,
+                    bounds=bounds,
                 ),
                 force_refresh=force_refresh,
             )
             return payload[0], payload[1], f"{payload[2]}  ·  {_cache_badge(cache_hit, refreshed_at)}"
         payload = self._build_news(
-            category, keyword, source, refresh=True, region=region, topic=topic, order=order, method=method
+            category,
+            keyword,
+            source,
+            refresh=True,
+            region=region,
+            topic=topic,
+            order=order,
+            method=method,
+            bounds=bounds,
         )
         return payload[0], payload[1], f"{payload[2]}  ·  最后刷新 `{_display_now()}`  ·  已同步最新"
 
@@ -459,11 +490,12 @@ class MarketServiceMixin(StockResearchMixin, MarketQuotesMixin):
         topic="all",
         order="latest",
         method="tfidf",
+        bounds=None,
     ) -> tuple[pd.DataFrame, go.Figure, str]:
         category_value = None if category in (None, "", "全部") else category
         source_value = str(source or "").strip() or None
         aggregator = NewsAggregator()
-        start, end = time_range(news_topic_policy()["news_center_scope"])
+        start, end = bounds or news_date_bounds(None)
         page_size = news_topic_policy()["limits"]["news_center_page_size"]
         result = aggregator.list_news(
             category_value,
@@ -482,9 +514,11 @@ class MarketServiceMixin(StockResearchMixin, MarketQuotesMixin):
             rows.sort(key=lambda item: -item["importance"])
         elif order == "reads":
             rows.sort(key=lambda item: -item.get("read_count", -1))
+        regions = {value: title for title, value in news_policy()["ui"]["regions"]}
         for item in rows:
             item["summary"] = item.get("summary") or "暂无摘要"
             item["original"] = _news_source_link(item.get("url"))
+            item["region"] = regions.get(item.get("region"), regions["unknown"])
         frame = to_frame(
             rows[:page_size],
             [
@@ -524,10 +558,30 @@ class MarketServiceMixin(StockResearchMixin, MarketQuotesMixin):
         return frame, keyword_figure(cloud), status
 
     def refresh_news(
-        self, category: str, keyword: str, source: str, region="all", topic="all", order="latest", method="tfidf"
+        self,
+        category: str,
+        keyword: str,
+        source: str,
+        region="all",
+        topic="all",
+        order="latest",
+        method="tfidf",
+        date_scope=None,
+        start_date=None,
+        end_date=None,
     ) -> tuple[pd.DataFrame, go.Figure, str]:
         return self.news(
-            category, keyword, source, refresh=True, region=region, topic=topic, order=order, method=method
+            category,
+            keyword,
+            source,
+            refresh=True,
+            region=region,
+            topic=topic,
+            order=order,
+            method=method,
+            date_scope=date_scope,
+            start_date=start_date,
+            end_date=end_date,
         )
 
     def news_detail(self, news_id: Any) -> str:
