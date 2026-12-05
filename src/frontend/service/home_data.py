@@ -51,18 +51,19 @@ class HomeAccount:
     currency: str = "CNY"
 
 
-def account_snapshot(mode: str, force_refresh: bool = False, on_local=None) -> HomeAccount:
+def account_snapshot(mode: str, force_refresh: bool = False, on_local=None, *, selection: str = "") -> HomeAccount:
+    key = ["account", mode, selection] if selection else ["account", mode]
     payload, _, _ = _daily_cached(
-        ("home_account_snapshot", mode),
+        ("home_account_snapshot", mode, selection),
         lambda: HomeAccount(
-            **shared_observation(["account", mode], lambda: asdict(_read_account(mode, on_local)), force_refresh)
+            **shared_observation(key, lambda: asdict(_read_account(mode, on_local, selection)), force_refresh)
         ),
         force_refresh=force_refresh,
     )
     return payload
 
 
-def _read_account(mode: str, on_local=None) -> HomeAccount:
+def _read_account(mode: str, on_local=None, selection: str = "") -> HomeAccount:
     progress("Reading account records")
     repo = Repository()
     snapshot = HomeAccount(
@@ -76,7 +77,14 @@ def _read_account(mode: str, on_local=None) -> HomeAccount:
             repo.db.query_one("SELECT * FROM live_configs ORDER BY updated_at DESC, id DESC LIMIT 1") or {}
         )
         return snapshot
-    snapshot.account = repo.db.query_one("SELECT * FROM paper_accounts ORDER BY updated_at DESC, id DESC LIMIT 1") or {}
+    kind, _, identifier = selection.partition(":")
+    if kind == "portfolio" and identifier.isdigit():
+        return _read_portfolio_account(repo, snapshot, int(identifier), on_local)
+    snapshot.account = (
+        repo.get_optional("paper_accounts", int(identifier))
+        if kind == "paper" and identifier.isdigit()
+        else repo.db.query_one("SELECT * FROM paper_accounts ORDER BY updated_at DESC, id DESC LIMIT 1")
+    ) or {}
     snapshot.currency = snapshot.account.get("currency", {"HK": "HKD", "US": "USD"}.get(current_market(), "CNY"))
     if not snapshot.account:
         snapshot.basis = label("empty_account")
@@ -125,6 +133,66 @@ def _read_account(mode: str, on_local=None) -> HomeAccount:
         )
         or 0
     )
+    return snapshot
+
+
+def _read_portfolio_account(repo, snapshot, identifier, on_local):
+    from src.engine.paper.monitoring import PaperMonitoring
+
+    loaded = PaperMonitoring(repo).account("portfolio", identifier)
+    settings = PaperMonitoring(repo).settings("portfolio", identifier)
+    state = loaded["state"]
+    snapshot.account = {key: loaded[key] for key in ("id", "name", "updated_at")}
+    snapshot.currency = {"CN": "CNY", "HK": "HKD", "US": "USD"}[settings["market"]]
+    snapshot.valued_at = loaded["last_as_of"] or loaded["updated_at"]
+    book = state.get("book", {})
+    curve = state.get("curve", {})
+    sleeves = list(book.get("sleeves", {}).values())
+    positions: dict[str, dict[str, Any]] = {}
+    if sleeves:
+        snapshot.cash = float(book.get("reserve", 0)) + sum(float(item.get("cash", 0)) for item in sleeves)
+    for sleeve in sleeves:
+        for symbol, lots in sleeve.get("lots", {}).items():
+            row = positions.setdefault(symbol, {"symbol": symbol, "name": symbol, "quantity": 0, "cost": 0.0})
+            row["quantity"] += sum(lot["quantity"] for lot in lots)
+            row["cost"] += sum(lot["cost"] for lot in lots)
+    for symbol, row in positions.items():
+        price = number(book.get("prices", {}).get(symbol))
+        quantity, cost = row["quantity"], row.pop("cost")
+        if not quantity or price is None:
+            continue
+        value = quantity * price
+        snapshot.holdings.append(
+            {
+                **row,
+                "latest_price": price,
+                "market_value": value,
+                "float_pnl": value - cost,
+                "float_pnl_pct": (value / cost - 1) * 100 if cost else None,
+                "updated_at": snapshot.valued_at,
+                "data_source": "组合模拟账本",
+            }
+        )
+    snapshot.position_count = len(snapshot.holdings)
+    snapshot.profit_count = sum(row["float_pnl"] > 0 for row in snapshot.holdings)
+    snapshot.loss_count = sum(row["float_pnl"] < 0 for row in snapshot.holdings)
+    values = curve.get("equity") or []
+    if values:
+        snapshot.total_asset = float(values[-1])
+    if snapshot.total_asset and snapshot.holdings:
+        market_values = [row["market_value"] for row in snapshot.holdings]
+        snapshot.exposure = sum(market_values) / snapshot.total_asset
+        snapshot.concentration = max(market_values) / snapshot.total_asset
+    base = sum(float(item.get("units", 0)) for item in sleeves) + float(book.get("reserve", 0))
+    if base and values:
+        snapshot.total_pnl = float(values[-1]) - base
+        snapshot.daily_pnl = float(values[-1]) - float(values[-2] if len(values) > 1 else base)
+        snapshot.history = [
+            {"nav_date": day, "net_value": value / base, "total_asset": value}
+            for day, value in zip(curve.get("dates", []), values, strict=False)
+        ]
+    if on_local:
+        on_local(snapshot)
     return snapshot
 
 

@@ -77,7 +77,7 @@ class PaperAccountService:
             "cash": account["current_cash"],
             "market_value": round(market_value, 2),
             "total_asset": round(total_asset, 2),
-            "daily_pnl": 0.0,
+            "daily_pnl": round(total_asset - self._prior_asset(account), 2),
             "total_pnl": round(total_asset - float(account["initial_cash"]), 2),
             "net_value": round(total_asset / float(account["initial_cash"]), 4),
             "position_count": len(positions),
@@ -85,8 +85,10 @@ class PaperAccountService:
             "execution_costs": json_loads(account["execution_costs"], {}),
         }
 
-    def order(self, account_id: int, payload: dict[str, Any]) -> dict[str, Any]:
+    def order(self, account_id: int, payload: dict[str, Any], *, execution_key: str | None = None) -> dict[str, Any]:
         account = self.get(account_id)
+        if execution_key and (prior := self._order_for_key(account_id, execution_key)):
+            return prior
         symbol = payload["symbol"]
         if account["market"] == "HK":
             symbol = hk_symbol(symbol)
@@ -132,12 +134,14 @@ class PaperAccountService:
         if direction == "买" and float(account["current_cash"]) < amount + fee:
             raise BusinessError(ErrorCode.PAPER_ORDER_REJECTED, "可用资金不足")
         with self.repo.db.transaction(immediate=True):
+            if execution_key and (prior := self._order_for_key(account_id, execution_key)):
+                return prior
             order = self.repo.insert(
                 "paper_orders",
                 {
                     "account_id": account_id,
                     "symbol": symbol,
-                    "market": quote.get("market", "CN"),
+                    "market": account["market"],
                     "direction": direction,
                     "order_type": "市价" if is_market else "限价",
                     "price": fill_price if is_market else price,
@@ -154,13 +158,27 @@ class PaperAccountService:
                     self._fill_order(account_id, order, quote.get("name", symbol), terms[0], quantity, terms[1])
                     or order
                 )
-        self._snapshot(account_id)
+            if execution_key:
+                self.repo.db.execute(
+                    "INSERT INTO paper_order_keys(account_id,execution_key,order_id) VALUES(?,?,?)",
+                    (account_id, execution_key, order["id"]),
+                )
         order["order_id"] = order["id"]
         order["accepted_status"] = "accepted"
         order["match_note"] = "已成交" if fill_now else "限价未触发，委托进入待撮合"
         return order
 
-    def match_orders(self, account_id: int) -> dict[str, Any]:
+    def _order_for_key(self, account_id: int, execution_key: str) -> dict[str, Any] | None:
+        row = self.repo.db.query_one(
+            "SELECT o.* FROM paper_order_keys k JOIN paper_orders o ON o.id=k.order_id "
+            "WHERE k.account_id=? AND k.execution_key=?",
+            (account_id, execution_key),
+        )
+        if row:
+            row.update(order_id=row["id"], accepted_status="accepted", match_note=row["status"])
+        return row
+
+    def match_orders(self, account_id: int, *, revalue: bool = True) -> dict[str, Any]:
         account = self.get(account_id)
         policy = json_loads(account["execution_costs"], {})
         pending = self.repo.list(
@@ -216,7 +234,7 @@ class PaperAccountService:
             filled = self._fill_order(account_id, order, quote.get("name", order["symbol"]), price, quantity, costs)
             if filled is not None:
                 matched.append(filled)
-        self._snapshot(account_id)
+        self._snapshot(account_id, revalue=revalue)
         remaining = self.repo.db.query_one(
             "SELECT COUNT(*) AS pending FROM paper_orders WHERE account_id = ? AND status = ?",
             (account_id, "待撮合"),
@@ -276,9 +294,16 @@ class PaperAccountService:
         )
         for row in rows:
             row["available_qty"] = self._available(account, row)
-            quote = data.stock_quote(row["symbol"])
-            row["latest_price"] = quote["latest_price"]
-            row["market_value"] = round(float(quote["latest_price"]) * int(row["quantity"]), 2)
+            try:
+                quote = data.stock_quote(row["symbol"])
+                price = float(quote["latest_price"])
+                if quote.get("is_stale") or not isfinite(price) or price <= 0:
+                    raise ValueError("Quote unavailable")
+                row.update(
+                    latest_price=price, market_value=round(price * int(row["quantity"]), 2), valuation_status="current"
+                )
+            except (BusinessError, OSError, RuntimeError, ValueError, TypeError, KeyError):
+                row.update(latest_price=row["market_value"] / row["quantity"], valuation_status="last_recorded")
             row["float_pnl"] = round(row["market_value"] - float(row["avg_cost"]) * int(row["quantity"]), 2)
             row["float_pnl_pct"] = round(row["float_pnl"] / max(float(row["avg_cost"]) * int(row["quantity"]), 1), 4)
         return rows
@@ -418,7 +443,7 @@ class PaperAccountService:
             },
         )
         self._apply_fill(account_id, order["symbol"], name, order["direction"], price, quantity, fee)
-        return self.repo.update(
+        updated = self.repo.update(
             "paper_orders",
             int(order["id"]),
             {
@@ -428,24 +453,54 @@ class PaperAccountService:
                 "updated_at": now,
             },
         )
+        self._snapshot(account_id, revalue=False)
+        return updated
 
-    def _snapshot(self, account_id: int) -> None:
-        account = self.get(account_id)
-        positions = self.positions(account_id)
-        market_value = sum(float(p["market_value"]) for p in positions)
+    def _account_day(self, account):
+        policy = json_loads(account["execution_costs"], {})
+        return account_day(policy) if policy else today_date()
+
+    def _prior_asset(self, account):
+        previous = self.repo.db.scalar(
+            "SELECT total_asset FROM paper_nav_history WHERE account_id=? AND nav_date<? ORDER BY nav_date DESC LIMIT 1",
+            (account["id"], self._account_day(account)),
+        )
+        return float(previous if previous is not None else account["initial_cash"])
+
+    def _snapshot(self, account_id: int, *, revalue: bool = True) -> None:
+        marks = self.positions(account_id) if revalue else []
+        with self.repo.db.transaction(immediate=True):
+            for row in marks:
+                if row["valuation_status"] == "current":
+                    self.repo.db.execute(
+                        "UPDATE paper_positions SET market_value=? WHERE id=? AND updated_at=? AND quantity=?",
+                        (row["market_value"], row["id"], row["updated_at"], row["quantity"]),
+                    )
+            self._write_snapshot(self.get(account_id))
+
+    def _write_snapshot(self, account):
+        account_id = int(account["id"])
+        market_value = float(
+            self.repo.db.scalar(
+                "SELECT COALESCE(SUM(market_value),0) FROM paper_positions WHERE account_id=? AND quantity>0",
+                (account_id,),
+            )
+            or 0
+        )
         total = float(account["current_cash"]) + market_value
+        prior = self._prior_asset(account)
         self.repo.db.execute(
             """INSERT OR REPLACE INTO paper_nav_history
                (account_id, nav_date, total_asset, cash, market_value, net_value, daily_return, created_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 account_id,
-                today_date(),
+                self._account_day(account),
                 round(total, 2),
                 account["current_cash"],
                 round(market_value, 2),
                 round(total / float(account["initial_cash"]), 4),
-                0.0,
+                total / prior - 1 if prior else 0.0,
                 utc_now_iso(),
             ),
         )

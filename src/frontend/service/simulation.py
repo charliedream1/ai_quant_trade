@@ -8,6 +8,8 @@ from src.core.panel_updates import panel_values
 from src.engine.backtest.benchmark_history import index_choices
 from src.engine.backtest.comparison import compare_saved_runs
 from src.engine.backtest.saved_runs import saved_run_choices
+from src.engine.paper.monitoring import PaperMonitoring
+from src.engine.paper.monitoring import policy as paper_policy
 
 from .backtest_comparison import presentation
 from .foundation import (
@@ -231,7 +233,31 @@ class SimulationServiceMixin:
         task = BacktestRunner().detail(value)
         name = str(account_name or "").strip() or f"回测{value}模拟账户"
         initial_cash = float(capital or task.get("initial_cash") or 1000000)
-        return self.create_paper_account(name, task.get("strategy_id"), initial_cash)
+        snapshot = task.get("parameter_snapshot") or {}
+        run = snapshot.get("run") or {}
+        market = run.get("market") or task.get("market")
+        symbols = list(task.get("symbols") or [])
+        settings = {"universe_symbols": symbols[: paper_policy()["max_symbols"]]}
+        if run.get("engine") == "composition":
+            from src.strategy.composition.accounts import PipelineAccounts
+
+            version = snapshot.get("resolved_params", {}).get("pipeline_version")
+            if not version:
+                raise gr.Error("该回测未记录组合策略版本")
+            account = PipelineAccounts().create(int(version), name)
+            PaperMonitoring().save("portfolio", account["id"], {**settings, "market": market or "CN"})
+            key = f"portfolio:{account['id']}"
+            message = f"组合模拟账户已创建。[打开账户](/app/?module=simulation&view=paper&paper_selection={key})"
+            return message, gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip()
+        outputs = self.create_paper_account(name, task.get("strategy_id"), initial_cash, market=market)
+        identifier = outputs[1]
+        if task.get("strategy_id"):
+            settings["parameters"] = snapshot.get("resolved_params", {})
+        PaperMonitoring().save("paper", identifier, settings)
+        return (
+            f"{outputs[0]}。[打开账户](/app/?module=simulation&view=paper&paper_selection=paper%3A{identifier})",
+            *outputs[1:],
+        )
 
     def saved_backtest_catalog(self, market, page, selection):
         choices = saved_run_choices(market, max(1, int(page or 1)))
@@ -388,11 +414,13 @@ class SimulationServiceMixin:
         strategy_id: Any,
         capital: Any,
         execution_costs: dict[str, Any] | None = None,
+        market: str | None = None,
     ) -> tuple[str, int, str, pd.DataFrame, pd.DataFrame, go.Figure]:
         payload: dict[str, Any] = {
             "name": require_text(name, "账户名称"),
             "initial_capital": float(capital or 1000000),
             "execution_costs": execution_costs,
+            "market": market,
         }
         if strategy_id not in (None, "", 0):
             payload["strategy_id"] = require_id(strategy_id, "策略 ID")

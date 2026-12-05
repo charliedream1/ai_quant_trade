@@ -195,6 +195,15 @@ def _run_backtest(params: dict[str, Any]) -> dict[str, Any]:
 
 
 def _run_paper_check(params: dict[str, Any]) -> dict[str, Any]:
+    if params.get("managed_paper_account"):
+        from src.engine.paper.decisions import run_monitor
+
+        result = run_monitor(params["account_kind"], int(params["account_id"]))
+        return {
+            "status": SKIPPED_STATUS if result.get("skipped") else SUCCESS_STATUS,
+            "summary": result.get("reason") or "Simulated account monitoring completed.",
+            "details": result,
+        }
     repo = Repository()
     service = PaperAccountService(repo=repo)
     account_id = _optional_int(params.get("account_id"))

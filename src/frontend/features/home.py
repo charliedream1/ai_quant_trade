@@ -7,17 +7,22 @@ from typing import Any
 
 import gradio as gr
 
+from src.core.repository import Repository
 from src.data import current_market, normalize_market
 from src.engine.market.news_topics import policy as keyword_policy
+from src.engine.paper.monitoring import PaperMonitoring
+from src.engine.paper.monitoring import policy as paper_policy
 
 from ..common.callbacks import safe
 from ..common.components import plot as _plot
 from ..common.components import table
 from ..common.data_sources import source_footer, table_sources
+from ..common.navigation import workspace_link
 from ..handlers import DomainHandler
 from ..service.foundation import ACCOUNT_MODE_CHOICES, switch_ui_market
 from ..service.home_tables import home_styled_frame
 from ..service.home_views import release_calendar
+from .paper_management import account_choices
 
 
 def render_home(
@@ -25,6 +30,7 @@ def render_home(
 ) -> None:
     selection = gr.State({"market": current_market(), "mode": "paper", "revision": 0})
     market_revision = gr.State(0)
+    account_revision = gr.Textbox(value="", elem_classes=["route-control"])
     with gr.Column(elem_id="home-dashboard"):
         with gr.Row(elem_classes=["home-control-row"]):
             gr.HTML("<div class='home-title'><strong>账户与市场总览</strong></div>")
@@ -43,6 +49,10 @@ def render_home(
                 elem_id="home-refresh",
                 elem_classes=["page-refresh-btn"],
             )
+        with gr.Row():
+            paper_selection = gr.Dropdown([], label="模拟账户", elem_id="home-paper-account")
+            paper_entry = gr.HTML(workspace_link("管理模拟账户", "simulation", "paper"), elem_id="home-paper-manage")
+        paper_timer = gr.Timer(paper_policy()["dashboard_poll_seconds"])
         status = gr.Markdown("正在读取账户、行情与任务快照。", elem_id="home-data-status")
         alerts = gr.HTML(elem_id="home-alerts")
         kpis = gr.HTML(elem_id="home-kpis")
@@ -108,14 +118,14 @@ def render_home(
         def keep(state, revision):
             return state["revision"] == revision
 
-        def account(mode, state):
+        def account(mode, state, selected):
             revision = state["revision"]
-            result = service.home_account(mode, force_refresh=force)
+            result = service.home_account(mode, force_refresh=force, selection=selected or "")
             return result if keep(state, revision) else tuple(gr.skip() for _ in range(9))
 
-        def operations_load(mode, state):
+        def operations_load(mode, state, selected):
             revision = state["revision"]
-            result = service.home_operations(mode, force_refresh=force)
+            result = service.home_operations(mode, force_refresh=force, selection=selected or "")
             return result if keep(state, revision) else tuple(gr.skip() for _ in range(3))
 
         def market_load(mode, state):
@@ -130,21 +140,21 @@ def render_home(
 
         account_read = event(
             safe(account),
-            inputs=[account_mode, selection],
+            inputs=[account_mode, selection, paper_selection],
             outputs=[status, kpis, risk, risk_alerts, risk_radar, trend, allocation, contribution, holdings],
             queue=False,
         )
         if account_only:
             account_read.then(
                 safe(operations_load),
-                inputs=[account_mode, selection],
+                inputs=[account_mode, selection, paper_selection],
                 outputs=[alerts, actions_summary, operations],
                 queue=False,
             )
             return
         event(
             safe(operations_load),
-            inputs=[account_mode, selection],
+            inputs=[account_mode, selection, paper_selection],
             outputs=[alerts, actions_summary, operations],
             queue=False,
         )
@@ -184,6 +194,77 @@ def render_home(
     )
     bind(account_event.then, False, account_only=True)
     bind(load_event, False)
+    bind(paper_selection.change, True, account_only=True)
+    bind(account_revision.change, True, account_only=True)
+
+    def account_options(value):
+        choices = account_choices()
+        valid = {key for _, key in choices}
+        if value not in valid:
+            previous = Repository().db.query_one(
+                "SELECT id FROM paper_accounts ORDER BY updated_at DESC,id DESC LIMIT 1"
+            )
+            value = f"paper:{previous['id']}" if previous else choices[0][1] if choices else None
+        return gr.update(choices=choices, value=value)
+
+    load_event(safe(account_options), inputs=paper_selection, outputs=paper_selection, queue=False)
+    refresh.click(safe(account_options), inputs=paper_selection, outputs=paper_selection, queue=False)
+
+    def paper_link(key, mode):
+        if mode != "paper":
+            return gr.update(visible=False)
+        suffix = ""
+        if key:
+            kind, identifier = key.split(":")
+            row = PaperMonitoring().settings(kind, int(identifier))
+            suffix = " · 监控启用" if row["enabled"] else " · 监控暂停"
+        return gr.update(
+            value=workspace_link("管理模拟账户" + suffix, "simulation", "paper", paper_selection=key),
+            visible=True,
+        )
+
+    for change in (paper_selection.change, account_mode.input, account_revision.change):
+        change(safe(paper_link), inputs=[paper_selection, account_mode], outputs=paper_entry, queue=False)
+    account_mode.input(lambda mode: gr.update(visible=mode == "paper"), account_mode, paper_selection, queue=False)
+
+    def revision_if_changed(mode, key, prior):
+        if mode != "paper" or not key:
+            return gr.skip()
+        kind, identifier = key.split(":")
+        repo = Repository()
+        if kind == "paper":
+            stamp = repo.db.query_one(
+                "SELECT p.updated_at, MAX(n.created_at) AS valuation, MAX(j.updated_at) AS schedule "
+                "FROM paper_accounts p LEFT JOIN paper_nav_history n ON n.account_id=p.id "
+                "LEFT JOIN paper_account_settings s ON s.account_kind='paper' AND s.account_id=p.id "
+                "LEFT JOIN scheduled_jobs j ON j.id=s.job_id WHERE p.id=? GROUP BY p.id",
+                (int(identifier),),
+            )
+        else:
+            stamp = repo.db.query_one(
+                "SELECT p.updated_at, p.version, s.updated_at AS settings "
+                "FROM strategy_pipeline_accounts p LEFT JOIN paper_account_settings s "
+                "ON s.account_kind='portfolio' AND s.account_id=p.id WHERE p.id=?",
+                (int(identifier),),
+            )
+        value = str((key, stamp))
+        return value if prior and value != prior else gr.skip()
+
+    def initialize_revision(mode, key):
+        return revision_if_changed(mode, key, "initial")
+
+    paper_selection.change(
+        safe(initialize_revision),
+        inputs=[account_mode, paper_selection],
+        outputs=account_revision,
+        queue=False,
+    )
+    paper_timer.tick(
+        safe(revision_if_changed),
+        inputs=[account_mode, paper_selection, account_revision],
+        outputs=account_revision,
+        queue=False,
+    )
     load_event(release_calendar, outputs=releases, queue=False)
     refresh.click(release_calendar, outputs=releases, queue=False)
     keyword_mode.input(

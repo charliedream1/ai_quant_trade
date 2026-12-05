@@ -148,6 +148,8 @@ class SchedulerService:
         job = self._public_job(self.repo.get("scheduled_jobs", job_id))
         params = job.get("target") or {}
         if trigger_type == CRON_TRIGGER:
+            if not job["enabled"] and params.get("managed_paper_account"):
+                return self._record_skipped(job_id, trigger_type, "Paper account monitoring is paused.", job)
             skip_summary = trading_day_skip_summary(params)
             if skip_summary:
                 return self._record_skipped(job_id, trigger_type, skip_summary, job)

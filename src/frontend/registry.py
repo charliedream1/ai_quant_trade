@@ -64,7 +64,7 @@ MODULES: tuple[GradioModule, ...] = (
         "simulation",
         "回测、模拟交易与归因",
         50,
-        (("backtest", "回测与模拟"), ("attribution", "运行归因")),
+        (("backtest", "回测与模拟"), ("paper", "模拟账户"), ("attribution", "运行归因")),
     ),
     GradioModule(
         "live", "实盘", "live", "发布、风控、运行与归因", 60, (("deployment", "发布策略"), ("attribution", "归因分析"))

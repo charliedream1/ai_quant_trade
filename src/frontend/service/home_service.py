@@ -17,8 +17,8 @@ from .view_primitives import _normalize_account_mode
 
 
 class HomeServiceMixin:
-    def home_account(self, account_mode="paper", force_refresh=False):
-        return home_account(_normalize_account_mode(account_mode), force_refresh)
+    def home_account(self, account_mode="paper", force_refresh=False, selection=""):
+        return home_account(_normalize_account_mode(account_mode), force_refresh, selection)
 
     def home_market(self, account_mode="paper", force_refresh=False):
         return home_market(_normalize_account_mode(account_mode), force_refresh)
@@ -35,7 +35,7 @@ class HomeServiceMixin:
     def home_news_bundle(self, account_mode="paper", keyword_mode="lexical", force_refresh=False):
         return home_news_bundle(_normalize_account_mode(account_mode), keyword_mode, force_refresh)
 
-    def home_operations(self, account_mode="paper", force_refresh=False):
+    def home_operations(self, account_mode="paper", force_refresh=False, selection=""):
         repo = Repository()
         mode = _normalize_account_mode(account_mode)
         query = (
@@ -43,7 +43,12 @@ class HomeServiceMixin:
             if mode == "paper"
             else "SELECT id FROM live_configs ORDER BY updated_at DESC,id DESC LIMIT 1"
         )
-        account = repo.db.query_one(query)
+        kind, _, identifier = selection.partition(":")
+        account = (
+            repo.get_optional("paper_accounts" if kind == "paper" else "strategy_pipeline_accounts", int(identifier))
+            if mode == "paper" and kind in {"paper", "portfolio"} and identifier.isdigit()
+            else repo.db.query_one(query)
+        )
         pending = (
             int(
                 repo.db.scalar(
@@ -52,10 +57,11 @@ class HomeServiceMixin:
                 )
                 or 0
             )
-            if account and mode == "paper"
+            if account and mode == "paper" and kind != "portfolio"
             else 0
         )
-        valuation = cached_observation(["account", mode]) or {}
+        key = ["account", mode, selection] if selection else ["account", mode]
+        valuation = cached_observation(key) or {}
         rows = action_rows(
             repo, mode, bool(account), valuation.get("exposure") or 0, valuation.get("concentration") or 0, pending
         )

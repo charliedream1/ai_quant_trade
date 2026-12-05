@@ -411,6 +411,24 @@ ETF 敞口复核: ETF exposure review
 已保存策略组合复核: Saved composition review
 已完成回测复核: Completed backtest review
 模拟账户与归因复核: Paper account and attribution review
+模拟账户: Paper Accounts
+管理模拟账户: Manage paper accounts
+选择模拟账户: Select paper account
+刷新账户列表: Refresh account list
+配置与监控: Configuration and monitoring
+账户市场: Account market
+关联策略: Linked strategy
+监控频率: Monitoring interval
+启用定时监控: Enable scheduled monitoring
+允许策略提交模拟委托: Enable strategy-generated paper orders
+保存监控配置: Save monitoring settings
+执行一次监控: Run monitoring now
+监控记录: Monitoring history
+新建手动模拟账户: Create manual paper account
+在图形策略工坊创建组合模拟账户: Create a portfolio paper account in the strategy workshop
+组合模拟账本: Portfolio paper ledger
+成交与费用: Fills and fees
+成交记录: Fill history
 已保存模拟归因复核: Saved paper attribution review
 只读实盘风险与归因复核: Read-only live risk and attribution review
 所选论文或研报复核: Selected research paper or report review

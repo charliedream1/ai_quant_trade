@@ -1,0 +1,11 @@
+# File format: YAML. Encoding: UTF-8.
+default_minutes: 15
+interval_minutes: [5, 15, 30, 60]
+warmup_calendar_days: 370
+max_symbols: 50
+history_limit: 20
+dashboard_poll_seconds: 10
+markets:
+  CN: {timezone: Asia/Shanghai, sessions: [["09:30", "11:30"], ["13:00", "15:00"]], calendar: cn_stock}
+  HK: {timezone: Asia/Hong_Kong, sessions: [["09:30", "12:00"], ["13:00", "16:00"]], calendar: hk_stock}
+  US: {timezone: America/New_York, sessions: [["09:30", "16:00"]], calendar: us_stock}

@@ -4,6 +4,7 @@ reports_history_limit: 50
 route_wait_ms: 5000
 analysis_sops: {simulation: simulation_research_loop, live: live_observation_loop}
 aliases:
+  - {module: simulation, view: backtest, from_tab: 模拟交易, target: simulation, target_view: paper}
   - {module: admin, view: jobs, target: automation, target_view: jobs}
   - {module: admin, view: settings, from_tab: 消息渠道, target: automation, target_view: push}
   - {module: market, view: quotes, target: market, target_view: analysis, tab: quotes}
@@ -29,6 +30,7 @@ context_fields:
   task_id: route-backtest-task-id
   strategy_id: route-backtest-strategy-id
   account_id: route-paper-account-id
+  paper_selection: route-paper-selection
   analysis_strategy_id: route-analysis-strategy-id
   analysis_backtest_id: route-analysis-backtest-id
   analysis_account_id: route-analysis-account-id
@@ -41,11 +43,13 @@ context_values:
   analysis_mode: [simulation, live]
   graph_mode: [model, rules, quick]
 context_patterns:
+  paper_selection: '^(paper|portfolio):[1-9][0-9]*$'
   symbol: '^[A-Za-z0-9][A-Za-z0-9._-]{0,19}$'
 context_targets:
   automation/jobs: [job_id]
   strategy/workbench: [experiment_id]
   simulation/backtest: [task_id, strategy_id, account_id]
+  simulation/paper: [account_id, paper_selection]
   simulation/attribution: [analysis_strategy_id, analysis_backtest_id, analysis_account_id, live_run_id, analysis_mode]
   live/attribution: [analysis_strategy_id, analysis_backtest_id, analysis_account_id, live_run_id, analysis_mode]
   market/stock: [symbol, graph_mode]

@@ -1,16 +1,36 @@
 """Paper trading routes."""
 
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Body, Query
 
 from src.api.route_guards import ValidatedRoute
 from src.api.schemas.common import ok
 from src.engine.paper import PaperAccountService
+from src.engine.paper.monitoring import PaperMonitoring
+from src.scheduler.executor import SchedulerService
 
 router = APIRouter(tags=["策略仿真-模拟盘"], route_class=ValidatedRoute)
 PAGE_QUERY = Query(1, ge=1)
 PAGE_SIZE_QUERY = Query(20, ge=1, le=100)
+
+
+@router.get("/paper-monitoring/{kind}/{account_id}")
+def monitoring_configuration(kind: Literal["paper", "portfolio"], account_id: int):
+    return ok(PaperMonitoring().settings(kind, account_id))
+
+
+@router.put("/paper-monitoring/{kind}/{account_id}")
+def save_monitoring(kind: Literal["paper", "portfolio"], account_id: int, payload: Annotated[dict[str, Any], Body()]):
+    return ok(PaperMonitoring().save(kind, account_id, payload))
+
+
+@router.post("/paper-monitoring/{kind}/{account_id}/run")
+def run_monitoring(kind: Literal["paper", "portfolio"], account_id: int):
+    settings = PaperMonitoring().settings(kind, account_id)
+    if not settings["job_id"]:
+        raise ValueError("Save the account monitoring configuration first")
+    return ok(SchedulerService().trigger(settings["job_id"]))
 
 
 @router.get("/paper-accounts")

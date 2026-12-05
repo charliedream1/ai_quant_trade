@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import gradio as gr
+import pandas as pd
 
 from src.core.workspace_config import workspace_config
 from src.data import current_market
+from src.engine.paper import PaperAccountService
 
 from ..common.backtest_status import backtest_status as _backtest_status
 from ..common.callbacks import safe as _safe
@@ -20,6 +22,7 @@ from ..service.foundation import (
 from .analysis import render_analysis
 from .backtest_pools import render_pool_picker
 from .execution_costs import render_execution_controls
+from .paper_management import render_paper_monitoring
 from .parameters import render_parameter_controls
 
 
@@ -339,112 +342,130 @@ def render_simulation(service: DomainHandler) -> None:
                                 backtest_exposure_plot,
                             ],
                         )
-                    with gr.Tab("模拟交易"):
-                        with gr.Accordion("新建账户", open=True):
-                            with gr.Row():
-                                paper_name = gr.Textbox(label="账户名称")
-                                paper_strategy_id = gr.Number(label="策略 ID（可选）", precision=0)
-                                paper_capital = gr.Number(value=1000000, label="初始资金")
-                            paper_execution = render_execution_controls(service, paper=True)
-                            with gr.Row():
-                                paper_create = gr.Button("创建账户", variant="primary")
-                        paper_status = gr.Markdown(elem_classes=["status-strip"])
-                        with gr.Row():
-                            paper_account_id = gr.Number(label="账户 ID", precision=0, elem_id="route-paper-account-id")
-                            paper_refresh = gr.Button("刷新账户", elem_classes=["page-refresh-btn"])
-                        paper_overview = gr.Code(language="json", label="账户概览")
-                        with gr.Row():
-                            paper_positions = _table("持仓", 300)
-                            paper_orders = _table("委托", 300)
-                        paper_nav = _plot(
-                            label="账户净值",
-                            elem_classes=["chart-panel"],
+            with gr.Tab("模拟账户") as paper_tab:
+                with gr.Accordion("新建手动模拟账户", open=False):
+                    with gr.Row():
+                        paper_name = gr.Textbox(label="账户名称")
+                        paper_strategy_id = gr.Number(label="策略 ID（可选）", precision=0)
+                        paper_capital = gr.Number(value=1000000, label="初始资金")
+                    paper_execution = render_execution_controls(service, paper=True)
+                    with gr.Row():
+                        paper_create = gr.Button("创建账户", variant="primary")
+                paper_status = gr.Markdown(elem_classes=["status-strip"])
+                with gr.Row():
+                    paper_account_id = gr.Number(label="账户 ID", precision=0, elem_id="route-paper-account-id")
+                    paper_refresh = gr.Button("刷新账户", elem_classes=["page-refresh-btn"])
+                render_paper_monitoring(paper_account_id, paper_refresh, paper_tab)
+                paper_overview = gr.Code(language="json", label="账户概览")
+                with gr.Row():
+                    paper_positions = _table("持仓", 300)
+                    paper_orders = _table("委托", 300)
+                with gr.Accordion("成交与费用", open=False):
+                    paper_fills = _table("成交记录", 250, elem_id="paper-recent-fills")
+                paper_nav = _plot(
+                    label="账户净值",
+                    elem_classes=["chart-panel"],
+                )
+                with gr.Accordion("委托下单", open=True):
+                    with gr.Row():
+                        paper_symbol = gr.Textbox(value="600519", label="股票代码/名称")
+                        paper_side = gr.Radio(["buy", "sell"], value="buy", label="方向")
+                        paper_order_type = gr.Radio(["market", "limit"], value="market", label="订单类型")
+                        paper_price = gr.Number(label="委托价格")
+                        paper_quantity = gr.Number(value=100, label="数量", precision=0)
+                        paper_submit = gr.Button("提交委托", variant="primary")
+                with gr.Row():
+                    paper_cancel_order_id = gr.Number(label="撤单订单 ID", precision=0)
+                    paper_cancel = gr.Button("撤销委托", variant="stop")
+                    paper_match = gr.Button("撮合挂单", variant="primary")
+                paper_create.click(
+                    _safe(
+                        lambda *values: service.create_paper_account(
+                            *values[:3], execution_costs=paper_execution.parse(values[3:])
                         )
-                        with gr.Accordion("委托下单", open=True):
-                            with gr.Row():
-                                paper_symbol = gr.Textbox(value="600519", label="股票代码/名称")
-                                paper_side = gr.Radio(["buy", "sell"], value="buy", label="方向")
-                                paper_order_type = gr.Radio(["market", "limit"], value="market", label="订单类型")
-                                paper_price = gr.Number(label="委托价格")
-                                paper_quantity = gr.Number(value=100, label="数量", precision=0)
-                                paper_submit = gr.Button("提交委托", variant="primary")
-                        with gr.Row():
-                            paper_cancel_order_id = gr.Number(label="撤单订单 ID", precision=0)
-                            paper_cancel = gr.Button("撤销委托", variant="stop")
-                            paper_match = gr.Button("撮合挂单", variant="primary")
-                        paper_create.click(
-                            _safe(
-                                lambda *values: service.create_paper_account(
-                                    *values[:3], execution_costs=paper_execution.parse(values[3:])
-                                )
-                            ),
-                            inputs=[paper_name, paper_strategy_id, paper_capital, *paper_execution.inputs],
-                            outputs=[
-                                paper_status,
-                                paper_account_id,
-                                paper_overview,
-                                paper_positions,
-                                paper_orders,
-                                paper_nav,
-                            ],
-                        )
-                        paper_refresh.click(
-                            _safe(service.paper_overview),
-                            inputs=paper_account_id,
-                            outputs=[paper_overview, paper_positions, paper_orders, paper_nav],
-                        )
-                        paper_submit.click(
-                            _safe(service.paper_order),
-                            inputs=[
-                                paper_account_id,
-                                paper_symbol,
-                                paper_side,
-                                paper_order_type,
-                                paper_price,
-                                paper_quantity,
-                            ],
-                            outputs=[
-                                paper_status,
-                                paper_overview,
-                                paper_positions,
-                                paper_orders,
-                                paper_nav,
-                            ],
-                        )
-                        paper_cancel.click(
-                            _safe(service.paper_cancel),
-                            inputs=[paper_account_id, paper_cancel_order_id],
-                            outputs=[
-                                paper_status,
-                                paper_overview,
-                                paper_positions,
-                                paper_orders,
-                                paper_nav,
-                            ],
-                        )
-                        paper_match.click(
-                            _safe(service.paper_match_orders),
-                            inputs=paper_account_id,
-                            outputs=[
-                                paper_status,
-                                paper_overview,
-                                paper_positions,
-                                paper_orders,
-                                paper_nav,
-                            ],
-                        )
-                        backtest_to_paper.click(
-                            _safe(service.backtest_to_paper_account),
-                            inputs=[backtest_task_id, backtest_paper_name, backtest_paper_cash],
-                            outputs=[
-                                backtest_paper_status,
-                                paper_account_id,
-                                paper_overview,
-                                paper_positions,
-                                paper_orders,
-                                paper_nav,
-                            ],
-                        )
+                    ),
+                    inputs=[paper_name, paper_strategy_id, paper_capital, *paper_execution.inputs],
+                    outputs=[
+                        paper_status,
+                        paper_account_id,
+                        paper_overview,
+                        paper_positions,
+                        paper_orders,
+                        paper_nav,
+                    ],
+                )
+                paper_refresh.click(
+                    _safe(service.paper_overview),
+                    inputs=paper_account_id,
+                    outputs=[paper_overview, paper_positions, paper_orders, paper_nav],
+                )
+                paper_submit.click(
+                    _safe(service.paper_order),
+                    inputs=[
+                        paper_account_id,
+                        paper_symbol,
+                        paper_side,
+                        paper_order_type,
+                        paper_price,
+                        paper_quantity,
+                    ],
+                    outputs=[
+                        paper_status,
+                        paper_overview,
+                        paper_positions,
+                        paper_orders,
+                        paper_nav,
+                    ],
+                )
+                paper_cancel.click(
+                    _safe(service.paper_cancel),
+                    inputs=[paper_account_id, paper_cancel_order_id],
+                    outputs=[
+                        paper_status,
+                        paper_overview,
+                        paper_positions,
+                        paper_orders,
+                        paper_nav,
+                    ],
+                )
+                paper_match.click(
+                    _safe(service.paper_match_orders),
+                    inputs=paper_account_id,
+                    outputs=[
+                        paper_status,
+                        paper_overview,
+                        paper_positions,
+                        paper_orders,
+                        paper_nav,
+                    ],
+                )
+
+                def recent_fills(identifier):
+                    if not identifier:
+                        return []
+                    rows = PaperAccountService().fills(int(identifier), page=1, page_size=50)["items"]
+                    return pd.DataFrame(rows, columns=["traded_at", "symbol", "direction", "quantity", "price", "fee"])
+
+                for event in (paper_account_id.change, paper_orders.change):
+                    event(_safe(recent_fills), inputs=paper_account_id, outputs=paper_fills, queue=False)
+                paper_account_id.change(
+                    _safe(lambda identifier: service.paper_overview(identifier) if identifier else (gr.skip(),) * 4),
+                    inputs=paper_account_id,
+                    outputs=[paper_overview, paper_positions, paper_orders, paper_nav],
+                    queue=False,
+                )
+                backtest_to_paper.click(
+                    _safe(service.backtest_to_paper_account),
+                    inputs=[backtest_task_id, backtest_paper_name, backtest_paper_cash],
+                    outputs=[
+                        backtest_paper_status,
+                        paper_account_id,
+                        paper_overview,
+                        paper_positions,
+                        paper_orders,
+                        paper_nav,
+                    ],
+                )
 
             with gr.Tab("运行归因"):
                 render_analysis(service)

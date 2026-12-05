@@ -396,6 +396,25 @@
         updated_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS paper_account_settings (
+        account_kind TEXT NOT NULL CHECK(account_kind IN ('paper', 'portfolio')),
+        account_id INTEGER NOT NULL,
+        settings TEXT NOT NULL,
+        job_id INTEGER REFERENCES scheduled_jobs(id),
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY(account_kind, account_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS paper_account_cycles (
+        account_kind TEXT NOT NULL,
+        account_id INTEGER NOT NULL,
+        decision_date TEXT NOT NULL,
+        status TEXT NOT NULL,
+        snapshot TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY(account_kind, account_id, decision_date)
+    );
+
     CREATE TABLE IF NOT EXISTS paper_orders (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         account_id INTEGER NOT NULL REFERENCES paper_accounts(id) ON DELETE CASCADE,
@@ -410,6 +429,13 @@
         status TEXT NOT NULL DEFAULT '待撮合',
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS paper_order_keys (
+        account_id INTEGER NOT NULL REFERENCES paper_accounts(id) ON DELETE CASCADE,
+        execution_key TEXT NOT NULL,
+        order_id INTEGER NOT NULL REFERENCES paper_orders(id) ON DELETE CASCADE,
+        PRIMARY KEY(account_id, execution_key)
     );
 
     CREATE TABLE IF NOT EXISTS paper_trades (

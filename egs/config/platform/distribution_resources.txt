@@ -461,6 +461,7 @@ egs/config/strategies/factor_memberships.example.yaml
 egs/config/strategies/factor_monitor.yaml
 egs/config/strategies/factor_research.yaml
 egs/config/strategies/hong_kong_execution.yaml
+egs/config/strategies/paper_monitoring.yaml
 egs/config/strategies/parameter_validation.yaml
 egs/config/strategies/strategy_authoring.yaml
 egs/config/strategies/strategy_components.yaml

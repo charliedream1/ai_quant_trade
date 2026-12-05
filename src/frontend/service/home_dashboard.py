@@ -34,7 +34,7 @@ def account_status(snapshot: HomeAccount) -> str:
     )
 
 
-def home_account(mode: str, force_refresh: bool = False) -> tuple:
+def home_account(mode: str, force_refresh: bool = False, selection: str = "") -> tuple:
     def publish_local(snapshot):
         latest = snapshot.history[-1] if snapshot.history else {}
         recorded_asset = number(latest.get("total_asset"))
@@ -48,7 +48,7 @@ def home_account(mode: str, force_refresh: bool = False) -> tuple:
         panel_ready(1, home_views.account_kpis(provisional))
         panel_ready(5, home_charts.account_trend(snapshot))
 
-    snapshot = account_snapshot(mode, force_refresh, publish_local)
+    snapshot = account_snapshot(mode, force_refresh, publish_local, selection=selection)
     builders = (
         lambda: account_status(snapshot),
         lambda: home_views.account_kpis(snapshot),
