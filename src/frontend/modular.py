@@ -11,6 +11,7 @@ from . import features
 from .common.callbacks import enable_progressive_queue
 from .common.callbacks import safe as _safe
 from .common.components import supports_parameter as _supports_parameter
+from .common.data_sources import risk_footer
 from .features.learning import render_learning
 from .handlers import build_frontend_handlers
 from .header import header_html
@@ -236,9 +237,6 @@ def build_gradio_module(module_key: str, runtime_key: tuple | None = None) -> gr
 
         render_page_analysis(demo, module.key, handler)
         render_floating_assistant(handlers.assistant)
-        gr.HTML(
-            "<div class='compact-note'><p>仅供学习和研究使用，不构成投资建议。"
-            "数据源与交易通道状态以系统配置为准。</p></div>"
-        )
+        gr.HTML(risk_footer())
 
     return enable_progressive_queue(demo).queue(default_concurrency_limit=8)

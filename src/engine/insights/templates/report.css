@@ -5,3 +5,6 @@ section,aside{margin:20px 0;padding:26px;background:white;border:1px solid #dce8
 aside{background:#fff8e5;font-size:14px}.chart{padding:10px;overflow:hidden}a{color:#157baa;margin-right:10px}details{padding:12px 0;border-bottom:1px solid #e6edf4}summary{cursor:pointer;color:#316e8b}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}footer{padding:20px;text-align:center;color:#667c8d;font-size:13px}
 @media(max-width:640px){main{padding:12px}header,section{padding:18px}h1{font-size:24px}}
 .toc{display:flex;flex-wrap:wrap;gap:8px 14px;padding:10px 4px;font-size:14px}
+.evidence-table{overflow:auto}.evidence-table table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.evidence-table th,.evidence-table td{padding:8px 10px;text-align:start;border-bottom:1px solid #e6edf4}
+.dated-evidence li{margin:6px 0;line-height:1.5}.dated-evidence time,.dated-evidence small{color:#426175;margin-right:8px}

@@ -7,19 +7,33 @@ limits:
   default_days: 30
   max_days: 366
   records_per_source: 12
+  index_series: 3
+  index_chart_samples: 72
   history: 20
   poll_ms: 1000
 market_zones: {CN: Asia/Shanghai, HK: Asia/Hong_Kong, US: America/New_York}
 permissions:
   codex: [read-only, workspace-write]
   workbuddy: [read-only]
+account_usage_links:
+  workbuddy: https://www.codebuddy.cn/docs/workbuddy/Usage
+  trae: https://docs.trae.cn/ide_plans-and-billing
+report_language:
+  zh: >-
+    面向投研读者写作。用中文指标名称、时间和单位解释数字。摘要按市场走势、
+    宏观信号或相关主题组织。正文给出证据支持的变化和分歧以及可核验的后续观察。
+    内部字段名、原始 JSON、版本哈希和空值占位符保留在证据附录。
+  en: >-
+    Write for a research reader. Explain numbers using human-readable names, dates and units.
+    Describe the observed change, its evidence and the next verifiable observation.
+    Keep internal field names, raw JSON, revision identifiers and missing-value placeholders in the evidence appendix.
 presets:
   market_overview:
     scope: market
     preferred_tab: quotes
     label: {zh: 市场与宏观, en: Market and macro review}
     method: economics
-    sources: [indices, macro]
+    sources: [index_history, indices, macro]
     guide: market_macro
   market_themes:
     scope: market

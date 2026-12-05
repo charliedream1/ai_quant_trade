@@ -51,6 +51,7 @@
   let epoch = 0;
   let currentView = "", currentNonce = "";
   let currentTab = "";
+  let aiSourceTab = "quotes";
   let preparedMarket = "";
   let securityValue, securityPending = false, securitySerial = 0;
   let securityRequest = null;
@@ -88,8 +89,31 @@
       }
     });
     updateActions();
+    if (module === "market") syncMarketAnalysis();
     document.dispatchEvent(new Event("aiquant:research-page-shown"));
     return true;
+  };
+  window.addEventListener("message", (event) => {
+    const frame = document.getElementById("market-ai-frame");
+    if (event.origin !== location.origin || event.source !== frame?.contentWindow ||
+        event.data?.type !== "aiquant:close-market-analysis") return;
+    selectTab(document.getElementById(`research-tab-${aiSourceTab}`));
+  });
+  const syncMarketAnalysis = () => {
+    const frame = document.getElementById("market-ai-frame");
+    if (!frame) return;
+    if (currentView !== "analysis" || currentTab !== "ai-analysis") {
+      frame.contentWindow?.postMessage({type: "aiquant:analysis-visibility", active: false}, location.origin);
+      return;
+    }
+    const url = new URL("../research-analysis/", location.href);
+    url.search = new URLSearchParams({
+      scope: "market", tab: aiSourceTab, embedded: "1",
+      market: (window.aiquantPageWork?.state?.market || new URLSearchParams(location.search).get("market") || "cn").toUpperCase(),
+      lang: document.documentElement.dataset.uiLang || "zh",
+    });
+    if (frame.src !== url.href) frame.src = url.href;
+    else frame.contentWindow?.postMessage({type: "aiquant:analysis-visibility", active: true}, location.origin);
   };
   const setTextInput = (input, value) => {
     if (input.value === String(value)) return;
@@ -150,7 +174,7 @@
     refresh.dataset.researchRefresh = group.tabs[currentTab]?.action || "";
     refresh.hidden = !document.getElementById(refresh.dataset.researchRefresh);
     ai.dataset.reportView = currentView === "stock" || currentView === "analysis" ? "workspace" : "";
-    ai.hidden = !ai.dataset.reportView && !reportSupported();
+    ai.hidden = currentTab === "ai-analysis" || (!ai.dataset.reportView && !reportSupported());
     actions.hidden = refresh.hidden && ai.hidden;
   };
   const markSecurity = (value) => {
@@ -467,6 +491,10 @@
     const button = event.target.closest("#page-skill-standalone, .page-report-action");
     if (!button) return;
     if (button.dataset.reportView === "workspace") {
+      if (currentView === "analysis") {
+        selectTab(document.getElementById("research-tab-ai-analysis"));
+        return;
+      }
       const target = new URL("../research-analysis/", location.href);
       target.search = new URLSearchParams({
         scope: currentView === "stock" ? "stock" : "market", tab: currentTab,
@@ -497,6 +525,12 @@
     if (!tabButtons(group).includes(button)) return;
     const next = button.dataset.tabId;
     if (!Object.hasOwn(group.tabs, next) || next === currentTab) return;
+    if (currentView === "analysis" && next === "ai-analysis") aiSourceTab = currentTab || "quotes";
+    if (currentView === "analysis" && currentTab === "ai-analysis") {
+      document.getElementById("market-ai-frame")?.contentWindow?.postMessage(
+        {type: "aiquant:analysis-visibility", active: false}, location.origin
+      );
+    }
     currentTab = next;
     cancel();
     resetContext();
@@ -511,6 +545,12 @@
     waitFor(() => showResearch(group), epoch);
     if (securityPending) resetSecurity();
   };
+  window.addEventListener("aiquant:page-suspended", () => {
+    document.getElementById("market-ai-frame")?.contentWindow?.postMessage(
+      {type: "aiquant:analysis-visibility", active: false}, location.origin
+    );
+  });
+  window.addEventListener("aiquant:page-resumed", () => requestAnimationFrame(syncMarketAnalysis));
   document.addEventListener("click", (event) => {
     if (event.isTrusted) selectTab(event.target.closest?.("[role='tab']"));
   }, true);

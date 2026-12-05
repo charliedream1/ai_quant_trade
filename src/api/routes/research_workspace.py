@@ -1,6 +1,7 @@
 """Authenticated full-page market and company report tools."""
 
 from datetime import date, timedelta
+from math import isfinite
 from pathlib import Path
 from subprocess import SubprocessError
 from typing import Annotated, Literal, cast
@@ -13,6 +14,7 @@ from src.agent.cli_catalog import catalog_config, discover, preferred_model, req
 from src.agent.composer_config import composer_config, default_cli_backend
 from src.agent.providers.native import executable, version
 from src.core.page_work import PageWork, context
+from src.core.workspace_config import workspace_config as research_ui
 from src.data.manager import REQUEST_MARKET
 from src.data.security_master import SecurityMasterService
 from src.engine.insights.page_analysis import cancel, start
@@ -52,9 +54,10 @@ def analysis_page(request: Request):
     template = (ASSETS / "research_analysis.html").read_text(encoding="utf-8")
     base = request.scope.get("root_path", "").rstrip("/")
     return HTMLResponse(
-        template.replace("__APP_BASE__", escape(base, quote=True)).replace(
-            "__API_PREFIX__", escape(request.app.state.research_api_prefix, quote=True)
-        ),
+        template.replace("__APP_BASE__", escape(base, quote=True))
+        .replace("__API_PREFIX__", escape(request.app.state.research_api_prefix, quote=True))
+        .replace("__RISK_ZH__", escape(research_ui()["risk_notice"]["zh"]))
+        .replace("__RISK_EN__", escape(research_ui()["risk_notice"]["en"], quote=True)),
         headers={"Cache-Control": "no-store", "Referrer-Policy": "same-origin"},
     )
 
@@ -75,6 +78,7 @@ def analysis_settings(market: Market = "CN", scope: Scope = "market"):
         "storage_error": storage_error,
         "poll_ms": cfg["limits"]["poll_ms"],
         "default_backend": default_cli_backend(),
+        "account_usage_links": cfg["account_usage_links"],
     }
 
 
@@ -194,12 +198,29 @@ def report_status(identifier: str, owner: Owner):
 
     store = InsightStore()
     row = owned_run(store, identifier, owner)
+    recorded = store.events(identifier)
     events = [
         {"kind": item["kind"], "text": redact_text(item["text"])}
-        for item in store.events(identifier)
-        if item["kind"] in {"stage", "tool", "artifact", "error", "cancellation", "skill", "process"}
+        for item in recorded
+        if item["kind"] in {"stage", "tool", "artifact", "error", "cancellation", "skill", "process", "usage"}
     ]
-    return {**public_run(row), "events": events}
+    return {**public_run(row), "events": events, "reported_usage": _reported_usage(recorded)}
+
+
+def _reported_usage(events):
+    calls = [event["data"] for event in events if event["kind"] == "usage" and isinstance(event.get("data"), dict)]
+    tokens: dict[str, int] = {}
+    amounts = [row.get("reported_cost") for row in calls]
+    for row in calls:
+        for key, value in (row.get("tokens") or {}).items():
+            if key.endswith("_tokens") and type(value) is int and value >= 0:
+                tokens[key] = tokens.get(key, 0) + value
+    usd = (
+        sum(amounts)
+        if amounts and all(type(value) in (int, float) and isfinite(value) and value >= 0 for value in amounts)
+        else None
+    )
+    return {"calls": len(calls), "tokens": tokens, "reported_usd": usd}
 
 
 @router.post("/runs/{identifier}/cancel")
@@ -217,6 +238,7 @@ def report_html(identifier: str, owner: Owner):
     return FileResponse(
         store.artifact(identifier, "report.html"),
         filename="report.html",
+        media_type="text/html; charset=utf-8",
         headers={
             "X-Content-Type-Options": "nosniff",
             "Content-Security-Policy": "sandbox",

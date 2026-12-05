@@ -4,10 +4,17 @@ from functools import lru_cache
 from html import escape
 from math import isnan
 
-import yaml
+from src.core.workspace_config import workspace_config
+from src.engine.economics.config import economics_config, macro_indicator_guide
 
-from src.core.config import PROJECT_ROOT
-from src.engine.economics.config import economics_config
+
+def risk_footer():
+    texts = workspace_config()["risk_notice"]
+    return (
+        '<footer class="investment-risk">'
+        + "".join(f'<span lang="{lang}" class="no-i18n">{escape(text)}</span>' for lang, text in texts.items())
+        + "</footer>"
+    )
 
 
 def source_footer(*parts):
@@ -16,7 +23,7 @@ def source_footer(*parts):
 
 
 def row_sources(rows):
-    latest_by_source = {}
+    latest_by_source: dict[str, str] = {}
     for row in rows:
         source = next(
             (
@@ -58,7 +65,7 @@ def economic_sources(snapshot):
 
 @lru_cache(maxsize=1)
 def macro_guide():
-    guide = yaml.safe_load((PROJECT_ROOT / "egs/config/data/macro_indicator_guide.yaml").read_text(encoding="utf-8"))
+    guide = macro_indicator_guide()
     markup = []
     for key, series in economics_config()["macro"].items():
         details = []
@@ -68,7 +75,8 @@ def macro_guide():
             source = escape(guide["methodology"][key], quote=True)
             details.append(
                 f'<details lang="{locale}" class="macro-explanation no-i18n"><summary title="{description}">'
-                f"{label} ⓘ</summary><p>{description} {increase} {decrease} "
+                f'<strong>{label}</strong><span class="macro-definition">{description}</span></summary>'
+                f"<p>{increase} {decrease} "
                 f'<a href="{source}" target="_blank" rel="noopener noreferrer">'
                 f"{'统计口径' if locale == 'zh' else 'Methodology'}</a></p></details>"
             )

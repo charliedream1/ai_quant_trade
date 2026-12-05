@@ -56,3 +56,6 @@ logging:
     queued: 等待后台处理
     running: 正在执行
 background_status_poll_seconds: 2
+risk_notice:
+  zh: '风险提示：市场有风险。行情、回测及 AI 分析仅供研究参考，历史表现不代表未来结果。'
+  en: 'Risk notice. Markets involve risk. Quotes, backtests and AI analysis are for research. Past performance does not predict future results.'

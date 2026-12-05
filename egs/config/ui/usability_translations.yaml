@@ -486,6 +486,21 @@ AI 配置定时任务: Schedule a Job with AI
 查看手机端草稿: Review mobile draft
 确认保存为停用任务: Save as a disabled job
 手动创建定时任务: Create a job manually
+个股榜单: Stock rankings
+查询榜单: Load rankings
+全市场: Entire market
+分类范围: Ranking scope
+行业或概念板块: Industry or concept board
+指标说明: Indicator description
+龙虎榜: Exchange trading disclosures
+成交额榜: Traded value
+换手率榜: Turnover rate
+振幅榜: Intraday range
+量比榜: Volume ratio
+涨停榜: Limit-up list
+跌停榜: Limit-down list
+披露入口: Exchange disclosure
+全部交易所: All exchanges
 快速构建: Quick Build
 趋势跟踪: Trend following
 均值回归: Mean reversion

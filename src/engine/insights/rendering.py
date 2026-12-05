@@ -8,14 +8,27 @@ import plotly.graph_objects as go
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from plotly.subplots import make_subplots
 
+from src.core.workspace_config import workspace_config
 
-def charts(evidence: dict[str, Any], config: dict[str, Any]) -> list[str]:
+from .report_observations import additional_charts, observation_tables
+
+
+def charts(evidence: dict[str, Any], config: dict[str, Any], language="zh") -> list[str]:
     figures: list[str] = []
     colors = config["defaults"]
     for source in evidence["sources"]:
         kind, rows = source["kind"], source["data"]
+        label = lambda zh, en: en if language == "en" else zh  # noqa: E731
+        extra = list(additional_charts(kind, rows, label))
         if isinstance(rows, dict):
-            rows = rows.get("recent_bars" if kind == "price_history" else "snapshot", [])
+            rows = (
+                rows.get("chart_bars", rows.get("recent_bars", []))
+                if kind == "price_history"
+                else rows.get("snapshot", [])
+            )
+        if extra:
+            figures.extend(_chart_html(chart, colors, not figures) for chart in extra if chart.data)
+            continue
         if kind in {"indices", "sectors"}:
             valid = [row for row in rows if isinstance(row.get("change_pct"), (float, int))]
             if not valid:
@@ -59,21 +72,22 @@ def charts(evidence: dict[str, Any], config: dict[str, Any]) -> list[str]:
             figure.update_xaxes(tickformat="%Y-%m")
         else:
             continue
-        figure.update_layout(
-            template="plotly_white",
-            height=colors["chart_height"],
-            margin={"l": 45, "r": 25, "t": 55, "b": 60},
-            colorway=colors["chart_colors"],
-            showlegend=False,
-        )
-        figures.append(
-            figure.to_html(
-                full_html=False,
-                include_plotlyjs=True if not figures else False,
-                config={"responsive": True, "displaylogo": False},
-            )
-        )
+        figures.append(_chart_html(figure, colors, not figures))
     return figures
+
+
+def _chart_html(figure, colors, include_bundle):
+    figure.update_layout(
+        template="plotly_white",
+        height=colors["chart_height"],
+        margin={"l": 45, "r": 25, "t": 55, "b": 60},
+        colorway=colors["chart_colors"],
+        showlegend=len(figure.data) > 1,
+        font={"family": "Inter, Microsoft YaHei, Noto Sans CJK SC, sans-serif"},
+    )
+    return figure.to_html(
+        full_html=False, include_plotlyjs=include_bundle, config={"responsive": True, "displaylogo": False}
+    )
 
 
 def render_report(report: dict[str, Any], evidence: dict[str, Any], run: dict[str, Any], config: dict[str, Any]) -> str:
@@ -82,12 +96,17 @@ def render_report(report: dict[str, Any], evidence: dict[str, Any], run: dict[st
     sources = [
         {**row, "formatted": json.dumps(row["data"], ensure_ascii=False, indent=2)} for row in evidence["sources"]
     ]
+    language = "en" if run["request"].get("language") == "en" else "zh"
+    tables, dated_evidence = observation_tables(evidence, lambda zh, en: en if language == "en" else zh)
     return environment.get_template("report.html").render(
         report=report,
         evidence=evidence,
         run=run,
         ui=config["ui"],
         sources=sources,
-        charts=charts(evidence, config),
+        charts=charts(evidence, config, language),
+        tables=tables,
+        dated_evidence=dated_evidence,
+        risk_notice=workspace_config()["risk_notice"][language],
         css=(directory / "report.css").read_text(encoding="utf-8"),
     )

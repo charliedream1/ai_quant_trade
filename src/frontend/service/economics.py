@@ -14,7 +14,7 @@ from src.core.exceptions import BusinessError, ErrorCode
 from src.core.panel_updates import panel_ready
 from src.core.redaction import redact_text
 from src.data import current_market
-from src.engine.economics.config import economics_config
+from src.engine.economics.config import economics_config, macro_indicator_guide
 from src.engine.economics.service import EconomicAnalysis
 from src.engine.insights.service import InsightReportService
 
@@ -77,6 +77,7 @@ def economic_table(snapshot):
             [
                 {
                     "指标": r["label"],
+                    "指标说明": macro_indicator_guide()["zh"].get(r["series"], [""])[0],
                     "观察期": r["observation_date"],
                     "数值": r["value"],
                     "单位": r["unit"],

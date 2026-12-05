@@ -30,6 +30,7 @@ from ..service.foundation import (
     parse_stock_symbols,
 )
 from .economics import render_economics
+from .market_rankings import render_market_rankings
 from .research_layout import research_panel, research_panels, research_tabs
 from .stock_analysis import render_stock_analysis
 
@@ -805,10 +806,13 @@ def render_market(service: DomainHandler, default_relation_types: list[str]) -> 
                 with research_panels("analysis"):
                     with research_panel("quotes"):
                         _render_quotes(service)
+                        render_market_rankings()
                     with research_panel("macro"):
                         render_economics(service, "macro", show_report=False)
                     with research_panel("news"):
                         _render_news(service)
+                    with research_panel("ai-analysis"):
+                        gr.HTML('<iframe id="market-ai-frame" title="市场 AI 分析" loading="lazy"></iframe>')
             with gr.Column(elem_id="market-watchlist-view", elem_classes=["research-page"]):
                 resource_pool_id = gr.Dropdown(
                     label="资源池", elem_id="market-resource-pool", choices=[], interactive=True

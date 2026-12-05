@@ -118,5 +118,12 @@ def workbuddy_commentary(prompt, payload, cfg, emit, directory, *, storage=False
         **({"temp_directory": directory} if storage else {}),
     )
     current_observation().finish(model=result["model"], usage=result["usage"])
-    emit("stage", ui["workbuddy_finished"], {key: result[key] for key in ("model", "reported_cost", "duration_ms")})
+    emit(
+        "usage",
+        ui["workbuddy_finished"],
+        {
+            **{key: result[key] for key in ("model", "reported_cost", "duration_ms")},
+            "tokens": result["usage"],
+        },
+    )
     return result["text"]

@@ -6,6 +6,7 @@ const scope = query.get("scope") === "stock" ? "stock" : "market";
 const market = ["CN", "HK", "US"].includes(query.get("market")) ? query.get("market") : "CN";
 const symbol = scope === "stock" ? query.get("symbol") || "" : "";
 const api = document.body.dataset.api;
+const embedded = query.get("embedded") === "1" && parent !== window;
 const get = (id) => document.getElementById(id);
 const tr = (zh, en) => lang === "zh" ? zh : en;
 const ownerKey = "aiquant-research-workspace";
@@ -13,7 +14,8 @@ const savedOwner = localStorage.getItem(ownerKey);
 const owner = /^[a-f0-9]{32}$/.test(savedOwner || "") ? savedOwner :
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 localStorage.setItem(ownerKey, owner);
-let catalogVersion = 0, catalog, settings, runId, pollTimer, reportUrl, submitting = false;
+let catalogVersion = 0, catalog, settings, runId, pollTimer, reportUrl, submitting = false, active = true, viewRevision = 0;
+const runKey = `aiquant-analysis-run:${scope}:${market}:${symbol}`;
 
 document.documentElement.lang = lang;
 document.querySelectorAll("[data-en]").forEach((el) => { if (lang === "en") el.textContent = el.dataset.en; });
@@ -25,6 +27,21 @@ returnUrl.search = new URLSearchParams({module: "market", view: scope === "stock
 if (query.get("tab")) returnUrl.searchParams.set("tab", query.get("tab"));
 if (symbol) returnUrl.searchParams.set("symbol", symbol);
 get("return").href = returnUrl;
+if (embedded) {
+  document.body.classList.add("embedded-analysis");
+  get("return").addEventListener("click", (event) => {
+    event.preventDefault();
+    parent.postMessage({type: "aiquant:close-market-analysis"}, location.origin);
+  });
+  addEventListener("message", ({source, origin, data}) => {
+    if (source !== parent || origin !== location.origin || data?.type !== "aiquant:analysis-visibility") return;
+    if (active === Boolean(data.active)) return;
+    active = Boolean(data.active);
+    viewRevision++;
+    clearTimeout(pollTimer);
+    if (active && settings && runId && get("report").hidden) showRun(runId);
+  });
+}
 
 async function request(path, options = {}, file = false) {
   const response = await fetch(api + path, {
@@ -55,8 +72,27 @@ function applyModel() {
   const names = {low: tr("低", "Low"), medium: tr("中", "Medium"), high: tr("高", "High"), xhigh: tr("极高", "Extra high")};
   choices(get("effort"), efforts.map((item) => [item, names[item] || item || tr("CLI 默认", "CLI default")]));
   get("effort").disabled = efforts.length < 2;
+  const capability = [];
+  if (efforts.length < 2) capability.push(tr("思考强度由当前 CLI 或模型决定。", "The current CLI or model controls reasoning effort."));
+  if (catalog?.permissions.length === 1) capability.push(tr("当前报告使用只读模式。", "This report uses read-only mode."));
+  get("capability").textContent = capability.join(" ");
   get("manual-field").hidden = get("model").value !== "__manual__";
   enableTasks();
+}
+
+function displayUsage(usage = {}) {
+  const text = [];
+  if (Object.hasOwn(usage.tokens || {}, "input_tokens")) {
+    text.push(tr("输入 Token", "Input tokens") + " " + usage.tokens.input_tokens.toLocaleString());
+  }
+  if (Object.hasOwn(usage.tokens || {}, "output_tokens")) {
+    text.push(tr("输出 Token", "Output tokens") + " " + usage.tokens.output_tokens.toLocaleString());
+  }
+  if (typeof usage.reported_usd === "number") {
+    text.push(tr("CLI 报告成本", "CLI-reported cost") + " " + usage.reported_usd + " USD");
+  }
+  get("reported-usage").textContent = text.join(" · ");
+  get("reported-usage").hidden = !text.length;
 }
 
 async function loadCatalog(refresh = false) {
@@ -107,11 +143,14 @@ function clearReport() {
 async function showRun(identifier) {
   clearTimeout(pollTimer);
   runId = identifier;
+  sessionStorage.setItem(runKey, identifier);
+  if (!active) return;
+  const revision = ++viewRevision;
   clearReport();
   const path = "/runs/" + identifier;
   try {
     const row = await request(path);
-    if (identifier !== runId) return;
+    if (revision !== viewRevision || !active) return;
     const captions = {
       running: tr("分析正在运行", "Analysis running"), cancelled: tr("已取消", "Cancelled"),
       failed: tr("分析失败", "Analysis failed"), partial: tr("报告已生成，请核对证据覆盖", "Report saved. Review evidence coverage."),
@@ -121,6 +160,7 @@ async function showRun(identifier) {
       captions.running = tr("正在停止分析…", "Stopping analysis…");
     }
     const parameters = row.request;
+    displayUsage(row.reported_usage);
     get("status").textContent = [captions[row.status] || row.status, parameters.backend, parameters.model_name,
       parameters.reasoning_effort, parameters.access_mode, parameters.start_date + " – " + parameters.end_date].filter(Boolean).join(" · ");
     const events = get("events");
@@ -135,10 +175,10 @@ async function showRun(identifier) {
       pollTimer = setTimeout(() => showRun(identifier), settings.poll_ms);
     } else if (["completed", "partial"].includes(row.status)) {
       const html = await request(path + "/html", {}, true);
-      if (identifier !== runId) return;
+      if (revision !== viewRevision || !active) return;
       get("report").srcdoc = html;
       get("report").hidden = false;
-      reportUrl = URL.createObjectURL(new Blob([html], {type: "text/html"}));
+      reportUrl = URL.createObjectURL(new Blob([html], {type: "text/html;charset=utf-8"}));
       get("download").href = reportUrl;
       get("download").hidden = false;
     }
@@ -198,9 +238,22 @@ get("controls").addEventListener("submit", async (event) => {
 request("/settings?" + new URLSearchParams({scope, market})).then(async (result) => {
   settings = result;
   get("backend").value = result.default_backend;
+  get("backend").disabled = false;
   get("start").value = result.start_date;
   get("end").value = get("end").max = result.end_date;
   get("root").textContent = result.root || result.storage_error;
+  const accounts = get("account-usage");
+  const label = document.createElement("small");
+  label.textContent = tr("账户余额请查看官方用量", "See official usage for account balances");
+  accounts.append(label);
+  for (const [name, href] of Object.entries(result.account_usage_links || {})) {
+    const link = document.createElement("a");
+    link.href = href;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = name === "workbuddy" ? "WorkBuddy" : "TRAE";
+    accounts.append(link);
+  }
   const preferred = query.get("tab");
   Object.entries(result.tasks).forEach(([task, preset]) => {
     const button = document.createElement("button");
@@ -212,4 +265,6 @@ request("/settings?" + new URLSearchParams({scope, market})).then(async (result)
     get("tasks").append(button);
   });
   await Promise.all([loadCatalog(), loadHistory()]);
+  const previous = sessionStorage.getItem(runKey);
+  if (embedded && /^[a-f0-9]{32}$/.test(previous || "")) await showRun(previous);
 }).catch((error) => { get("status").textContent = error.message; });

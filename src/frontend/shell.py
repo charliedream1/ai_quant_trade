@@ -603,6 +603,10 @@ _SHELL_JS_TEMPLATE = r"""
       frames.forEach((frame, frameKey) => frame.classList.toggle("active", frameKey === item.key));
       if (!frames.has(item.key)) setStatus(`正在加载${item.title}...`);
       const frame = frameFor(item);
+      if (!frame.dataset.routesReady) {
+        const destination = new URL(moduleUrl(item), location.origin);
+        if (frame.src !== destination.href) frame.src = destination.href;
+      }
       frame.classList.add("active");
       postView(frame, item);
       touch(item.key);

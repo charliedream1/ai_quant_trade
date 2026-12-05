@@ -16,7 +16,7 @@
     </header>
     <form id="controls" class="panel">
       <div class="fields">
-        <label>CLI<select id="backend" name="backend"><option value="codex">Codex CLI</option><option value="workbuddy">WorkBuddy CLI</option></select></label>
+        <label>CLI<select id="backend" name="backend" disabled><option value="codex">Codex CLI</option><option value="workbuddy">WorkBuddy CLI</option></select></label>
         <label><span data-en="Model">模型</span><select id="model" name="model"></select></label>
         <label><span data-en="Reasoning effort">思考强度</span><select id="effort" name="effort"></select></label>
         <label><span data-en="Permissions">操控权限</span><select id="permission" name="permission"></select></label>
@@ -25,6 +25,8 @@
         <label class="output"><span data-en="Output subdirectory">输出子目录</span><input id="directory" name="directory" maxlength="160" aria-describedby="root"><small id="root"></small></label>
       </div>
       <div class="inline"><button id="refresh" type="button" data-en="Refresh models">刷新模型</button><span id="catalog" role="status"></span></div>
+      <p id="capability"></p>
+      <div id="account-usage" class="inline"></div>
       <label id="manual-field" hidden><span data-en="Manual model ID">手动填写模型 ID</span><input id="manual" maxlength="120"></label>
       <h2 data-en="Choose a report">选择报告</h2>
       <div id="tasks" class="inline"></div>
@@ -36,6 +38,7 @@
         <a id="download" download="report.html" hidden data-en="Download HTML">下载 HTML</a>
       </div>
       <p id="status" role="status"></p>
+      <p id="reported-usage" hidden></p>
       <ol id="events"></ol>
       <iframe id="report" title="HTML report" sandbox="allow-scripts" hidden></iframe>
     </section>
@@ -43,6 +46,7 @@
       <summary data-en="Report history">报告历史</summary>
       <div id="history"></div>
     </details>
+    <footer class="report-risk" data-en="__RISK_EN__">__RISK_ZH__</footer>
   </main>
 </body>
 </html>

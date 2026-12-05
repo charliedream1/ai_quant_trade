@@ -8,9 +8,12 @@ from zoneinfo import ZoneInfo
 import yaml
 
 from src.core.config import PROJECT_ROOT
+from src.core.exceptions import BusinessError
 from src.core.page_analysis_snapshot import portable
 from src.core.redaction import redact
 from src.data import DataSourceManager
+from src.data.market_reference import dated_index_history
+from src.engine.economics.config import economics_config
 from src.engine.economics.service import EconomicAnalysis
 
 from .config import insight_config
@@ -82,21 +85,60 @@ class WorkspaceEvidence:
 
     def macro(self):
         snapshot = EconomicAnalysis().macro(market=self.market)
-        config = workspace_config()
-        rows = self.dated(snapshot["observations"])
-        series = list(dict.fromkeys(row["series"] for row in rows))
+        series, previous = {}, {}
+        latest = self.end.isoformat()
+        first = self.start.isoformat()
+        for name in economics_config()["macro"]:
+            matching = [row for row in snapshot["observations"] if row["series"] == name]
+            inside = [row for row in matching if first <= row["observation_date"] <= latest][-self.limit :]
+            baseline = next((row for row in reversed(matching) if row["observation_date"] < first), None)
+            if inside:
+                series[name] = inside
+            if baseline:
+                previous[name] = baseline
         return (
             {
-                "series": {
-                    key: [item for item in rows if item["series"] == key][: config["limits"]["records_per_source"]]
-                    for key in series
-                },
+                "series": series,
+                "prior_period": previous,
                 "sources": snapshot["sources"],
-                "interpretation": "Observations from the current revision. Original publication dates may be unknown.",
+                "gaps": snapshot["gaps"],
+                "interpretation": "In-window observations and separately identified prior-period context. These are current revisions. Original publication dates may be unknown.",
             }
-            if rows
+            if series or previous
             else {}
         )
+
+    def index_history(self):
+        if self.data.is_mock:
+            return {}
+        supported = economics_config()["market_history"].get(self.market.lower(), {})
+        limits = workspace_config()["limits"]
+        series, missing = [], []
+        for index, label in list(supported.items())[: limits["index_series"]]:
+            try:
+                rows = dated_index_history(
+                    self.market,
+                    index,
+                    self.start.isoformat(),
+                    self.end.isoformat(),
+                    (self.end - self.start).days + 1,
+                )
+            except (OSError, RuntimeError, ValueError):
+                rows = []
+            if not rows:
+                missing.append(label)
+                continue
+            samples = min(len(rows), limits["index_chart_samples"])
+            positions = [round(i * (len(rows) - 1) / max(1, samples - 1)) for i in range(samples)]
+            series.append(
+                {
+                    "label": label,
+                    "observations": [rows[i] for i in positions],
+                    "sessions": len(rows),
+                    "period_return_pct": round((rows[-1]["close"] / rows[0]["close"] - 1) * 100, 2),
+                }
+            )
+        return {"series": series, "missing_indices": missing} if series else {}
 
     def financials(self):
         snapshot = EconomicAnalysis().fundamentals(self.symbol, market=self.market)
@@ -124,6 +166,7 @@ class WorkspaceEvidence:
             "first_session": rows[-1]["date"],
             "last_session": rows[0]["date"],
             "recent_bars": rows[: self.limit],
+            "chart_bars": list(reversed(rows[: workspace_config()["limits"]["index_chart_samples"]])),
         }
 
     def build(self, name):
@@ -153,7 +196,7 @@ def collect_workspace(payload, emit):
         emit("tool", f"Loading {name.replace('_', ' ')}")
         try:
             value = collector.build(name)
-        except (OSError, RuntimeError, ValueError) as exc:
+        except (BusinessError, OSError, RuntimeError, ValueError) as exc:
             gaps.append(f"{name}: source unavailable ({type(exc).__name__})")
             continue
         if value:
@@ -162,7 +205,7 @@ def collect_workspace(payload, emit):
                     "id": f"E{len(sources) + 1}",
                     "kind": name,
                     "data": redact(portable(value)),
-                    "data_source": collector.data.source_name,
+                    "data_source": "Tencent Finance" if name == "index_history" else collector.data.source_name,
                     "is_mock": collector.data.is_mock,
                 }
             )

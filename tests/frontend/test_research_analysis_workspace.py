@@ -69,11 +69,10 @@ def test_report_from_market_button_has_dated_evidence_and_private_artifact(cli_c
         context = browser.new_context(viewport={"width": 1400, "height": 950})
         page = context.new_page()
         page.goto(cli_command.base_url + "/app/?module=market&view=analysis&tab=quotes", wait_until="domcontentloaded")
-        with page.expect_popup() as opened:
-            page.frame_locator("iframe.workspace-frame.active").locator(
-                "#research-workspace-actions .page-report-action"
-            ).click(timeout=90000)
-        analysis = opened.value
+        market_frame = page.frame_locator("iframe.workspace-frame.active")
+        market_frame.locator("#research-workspace-actions .page-report-action").click(timeout=90000)
+        analysis = market_frame.frame_locator("#market-ai-frame")
+        assert len(context.pages) == 1
         expect(analysis.locator("#backend")).to_have_value("workbuddy")
         expect(analysis.locator("#model")).to_have_value("hy4flash-free")
         analysis.locator("#backend").select_option("codex")
@@ -85,7 +84,7 @@ def test_report_from_market_button_has_dated_evidence_and_private_artifact(cli_c
         analysis.locator("#start").fill("2026-11-12")
         analysis.locator("#end").fill("2026-11-19")
         analysis.locator("#directory").fill("trial")
-        with analysis.expect_response(
+        with page.expect_response(
             lambda response: response.request.method == "POST" and response.url.endswith("/runs")
         ) as outcome:
             analysis.locator('[data-task="market_overview"]').click()
@@ -105,6 +104,7 @@ def test_report_from_market_button_has_dated_evidence_and_private_artifact(cli_c
         assert outsider.get(f"/api/v1/research-analysis/runs/{run_id}/html").status == 404
         assert outsider.get(f"/api/v1/insights/runs/{run_id}").status == 404
         outsider.dispose()
+        page.screenshot(path=str(tmp_path / "market-analysis.png"), full_page=True)
         with page.expect_popup() as stock_opened:
             page.goto(
                 cli_command.base_url + "/app/?module=market&view=stock&tab=technical&symbol=600519",
@@ -116,6 +116,5 @@ def test_report_from_market_button_has_dated_evidence_and_private_artifact(cli_c
         stock = stock_opened.value
         expect(stock.locator("#context")).to_contain_text("600519")
         expect(stock.locator('[data-task="stock_technical"]')).to_be_visible()
-        analysis.screenshot(path=str(tmp_path / "market-analysis.png"), full_page=True)
         stock.screenshot(path=str(tmp_path / "stock-analysis.png"), full_page=True)
         browser.close()

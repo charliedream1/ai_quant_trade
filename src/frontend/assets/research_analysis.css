@@ -35,3 +35,5 @@ small, #catalog, #context { color: var(--muted); overflow-wrap: anywhere; }
 [hidden] { display: none !important; }
 @media (max-width: 720px) { .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 375px) { .fields { grid-template-columns: minmax(0, 1fr); } .output { grid-column: 1; } }
+.embedded-analysis main { width: min(100%, 1260px); margin: 0 auto; padding: 0 12px; box-sizing: border-box; }
+.report-risk { color: var(--muted); font-size: .82rem; padding: 10px 0; }

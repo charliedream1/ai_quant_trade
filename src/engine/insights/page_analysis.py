@@ -15,7 +15,7 @@ from src.data import current_market
 
 from .config import insight_config
 from .execution import execute
-from .research_workspace import guide_preset
+from .research_workspace import guide_preset, workspace_config
 from .store import InsightStore
 
 PAGE_EVIDENCE: ContextVar[dict | None] = ContextVar("page_analysis_evidence", default=None)
@@ -58,7 +58,9 @@ def settings(preset, language="en"):
         "shared_model_client": True,
     }
     if preset.get("guide_resource"):
-        cfg["tasks"]["page_analysis"]["method_resources"] = [preset["guide_resource"]]
+        task = cfg["tasks"]["page_analysis"]
+        task["method_resources"] = [preset["guide_resource"]]
+        task["instruction"] += "\n" + workspace_config()["report_language"][language]
     cfg["ui"]["verification"] = page_cfg["ui"]["verification"]
     cfg["ui"].update(page_cfg["report_copy"][language])
     return cfg

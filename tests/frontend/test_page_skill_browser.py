@@ -43,19 +43,20 @@ def test_pending_report_stops_without_blocking_rule_view(cli_command, monkeypatc
             frame = page.frame_locator("iframe.workspace-frame.active")
             refresh = frame.locator('#research-workspace-actions [data-research-refresh="market-quotes-refresh"]')
             expect(refresh).to_be_visible(timeout=90000)
-            with page.expect_popup() as opened:
-                frame.locator("#research-workspace-actions .page-report-action").click()
-            analysis = opened.value
+            frame.locator("#research-workspace-actions .page-report-action").click()
+            analysis = frame.frame_locator("#market-ai-frame")
+            analysis.locator("#backend").select_option("codex")
             analysis.locator('[data-task="market_overview"]').click()
             assert entered.wait(10)
             if navigate_before_cancel:
                 frame.locator('#market-analysis-tabs [data-tab-id="news"]').click()
                 expect(frame.locator("#news-category")).to_be_visible()
+                frame.locator("#research-workspace-actions .page-report-action").click()
             analysis.locator("#cancel").click()
             assert stopped.wait(8)
             expect(analysis.locator("#status")).to_contain_text("Cancelled", timeout=10000)
-            if navigate_before_cancel:
-                frame.locator('#market-analysis-tabs [data-tab-id="quotes"]').click()
+            analysis.locator("#return").click()
+            frame.locator('#market-analysis-tabs [data-tab-id="quotes"]').click()
             expect(refresh).to_be_visible()
         finally:
             browser.close()

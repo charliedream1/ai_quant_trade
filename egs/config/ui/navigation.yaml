@@ -58,6 +58,7 @@ tab_groups:
       quotes: {label: 行情与板块, action: market-quotes-refresh}
       macro: {label: 宏观经济, action: macro-load}
       news: {label: 市场新闻, action: market-news-query}
+      ai-analysis: {label: AI 分析}
   market/watchlist:
     id: market-watchlist-tabs
     default: resources

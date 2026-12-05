@@ -12,6 +12,7 @@ from .common.callbacks import safe as _safe
 from .common.components import chatbot as _chatbot
 from .common.components import supports_parameter as _supports_parameter
 from .common.components import table as _table
+from .common.data_sources import risk_footer
 from .features.learning import render_learning
 from .handlers import build_frontend_handlers
 from .header import header_html
@@ -105,10 +106,7 @@ def build_gradio_app() -> gr.Blocks:
             render_admin(handlers.admin)
 
         render_floating_assistant(handlers.assistant)
-        gr.HTML(
-            "<div class='compact-note'><p>仅供学习和研究使用，不构成投资建议。"
-            "数据源与交易通道状态以系统配置为准。</p></div>"
-        )
+        gr.HTML(risk_footer())
 
     from .common.callbacks import enable_progressive_queue
 

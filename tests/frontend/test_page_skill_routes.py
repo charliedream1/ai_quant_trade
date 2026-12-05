@@ -48,7 +48,15 @@ def test_all_registered_view_tasks_mount_without_generation(cli_command, monkeyp
                     selected_tab.click(timeout=90000)
                     expect(selected_tab).to_have_attribute("aria-selected", "true")
                     action = frame.locator("#research-workspace-actions .page-report-action")
-                    if module == "market" and view in {"analysis", "stock"}:
+                    if module == "market" and view == "analysis":
+                        action.click(timeout=90000)
+                        panel = frame.frame_locator("#market-ai-frame")
+                        expect(panel.locator("#tasks button").first).to_be_visible(timeout=20000)
+                        expect(panel.locator("#return")).to_be_visible()
+                        panel.locator("#return").click()
+                        assert called == []
+                        continue
+                    if module == "market" and view == "stock":
                         with page.expect_popup() as opened:
                             action.click(timeout=90000)
                         report_page = opened.value
@@ -59,7 +67,12 @@ def test_all_registered_view_tasks_mount_without_generation(cli_command, monkeyp
                     action.click(timeout=90000)
                 else:
                     page.locator("#workspace-page-report").click(timeout=90000)
-                frame.get_by_text("Analysis options", exact=True).click(timeout=90000)
+                panel = frame.locator("#page-skill-panel")
+                options = panel.get_by_text("Analysis options", exact=True).or_(
+                    panel.get_by_text("分析选项", exact=True)
+                )
+                expect(options, f"Report options for {module}/{scope}").to_be_visible(timeout=25000)
+                options.click()
                 expect(frame.locator("#page-skill-task input")).to_have_value(label, timeout=20000)
                 assert called == []
             page.screenshot(path=str(tmp_path / "page-analysis-route-matrix.png"))
