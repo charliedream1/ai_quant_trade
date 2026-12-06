@@ -555,6 +555,17 @@ ETF轮动示例: ETF rotation example
 CLI 模型（留空使用默认值）: CLI model (blank uses provider default)
 思考强度: Reasoning effort
 图谱截至日期: Graph as-of date
+高级设置: Advanced settings
+公司关系层数: Company research depth
+一层 · 快速: One layer · Quick
+两层 · 标准: Two layers · Standard
+三层 · 深入: Three layers · Deep
+关系视图: Relationship view
+关系路径与证据: Relationship paths and evidence
+导出图谱: Export graph
+新闻与事件: News and events
+产品与经营: Products and operations
+资本与控制: Capital and control
 来源回看天数: Source lookback days
 最大研究轮次: Maximum research rounds
 公开原文链接（每行一条）: Original public URLs (one per line)
@@ -577,7 +588,17 @@ CLI 可用状态: Actual provider availability
 个股关系图谱与证据: Evidence-grounded stock relationships
 已保存图谱结果: Saved graph result
 导出当前图谱: Export this saved graph
+保存关系图谱 HTML: Save graph as HTML
 下载图谱 JSON: Graph JSON export
 CLI 运行日志: CLI run log
+正在提交图谱任务…: Submitting graph research…
+正在查找证券…: Looking up securities…
+未找到匹配的证券: No matching securities
+证券搜索暂不可用，请重试。: Security search is temporarily unavailable. Try again.
+查询后显示技术指标解读。: Run the analysis to see technical indicator readings.
+当前未取得有效 K 线，暂无法计算。: Valid bars are unavailable for technical analysis.
+资产负债表已就绪，正在等待其他财务来源。: The balance sheet is ready. Other financial sources are loading.
+其他财务来源仍在加载。: Other financial sources are loading.
+该报告期没有可用的资产负债表。: A balance sheet is unavailable for this reporting period.
 点击生成后开始 CLI 研究。查看、筛选和导出使用已保存结果，图谱标明事实与推断。: Generate to start CLI research. Viewing,
   filtering and export reuse the saved graph, which distinguishes claims from inferences.

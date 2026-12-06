@@ -1,12 +1,15 @@
 """Authorized original passages and public reads, never model-supplied source text."""
 
 import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from hashlib import sha256
+from time import monotonic
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from bs4 import BeautifulSoup
 
+from src.core.config import get_settings
 from src.core.kb_importer import parse_document_bytes
 from src.core.network_policy import network_session
 from src.core.repository import Repository
@@ -16,6 +19,7 @@ from src.knowledge.files import KnowledgeFiles
 from src.knowledge.sag2_retrieval import SAG2Retrieval
 
 from .config import config
+from .disclosures import publication_date, read_notes
 
 
 class EvidenceCorpus:
@@ -24,7 +28,17 @@ class EvidenceCorpus:
         self.sources = []
         self.candidates = []
 
-    def add(self, title, text, *, url="", published_at=None, provenance="public_original", document_id=None):
+    def add(
+        self,
+        title,
+        text,
+        *,
+        url="",
+        published_at=None,
+        provenance="public_original",
+        document_id=None,
+        report_period=None,
+    ):
         limits = config()["limits"]
         if len(self.sources) >= limits["sources"]:
             raise ValueError("Graph source budget exhausted")
@@ -55,6 +69,7 @@ class EvidenceCorpus:
             "sha256": digest,
             "url": url,
             "published_at": published_at,
+            "report_period": report_period,
             "first_seen_at": utc_now_iso(),
             "coverage": "excerpt" if len(text) > maximum else "parsed_original",
             "provenance": provenance,
@@ -98,12 +113,69 @@ class EvidenceCorpus:
                 continue
             self.add(row["title"], row["content"], provenance="authorized_local_document", document_id=row["id"])
 
+    def load_reference(self):
+        if get_settings().data_mode == "mock" or self.request["as_of"] != date.today().isoformat():
+            return []
+        from src.data.market_reference import company_disclosure
+
+        fields, url = company_disclosure(self.request["symbol"], self.request["market"])
+        allowed = config()["expansion"]["profile_fields"]
+        text = "\n".join(f"{key}: {fields[key]}" for key in allowed if fields.get(key))
+        if text and url:
+            self.add(self.request["company_name"], text, url=url, provenance="current_company_profile")
+        return self.sources
+
+    def load_dimensions(self):
+        from .reference import public_records
+
+        return public_records(self.request) if get_settings().data_mode == "real" else []
+
+    def search_dimensions(self, queries):
+        policy = config()["reference_sources"]
+
+        def discover(item):
+            branch, query = item
+            try:
+                return [{**row, "branch": branch} for row in self.search(query)[: policy["discovery_per_branch"]]]
+            except (OSError, RuntimeError, ValueError):
+                return []
+
+        with ThreadPoolExecutor(max_workers=policy["discovery_workers"]) as executor:
+            return [row for result in executor.map(discover, queries) for row in result]
+
     def read(self, url):
         if len(url) > config()["limits"]["url_chars"]:
             raise ValueError("Graph source URL exceeds budget")
-        name, content, final_url = download_document(url)
+        official_date = publication_date(url)
+        check = None
+        if official_date:
+            from src.core.page_work import check as check_page
+
+            check = check_page
+        policy = config()["official_disclosures"]
+        name, content, final_url = download_document(
+            url,
+            check=check,
+            deadline=monotonic() + policy["fetch_seconds"] if official_date else None,
+            max_bytes=policy["max_bytes"] if official_date else None,
+        )
+        published = publication_date(final_url) if official_date else None
+        if published and name.lower().endswith(".pdf"):
+            notes = read_notes(content, final_url)
+            if notes["claims"]:
+                excerpt = "\n\n".join(dict.fromkeys(claim["quote"] for claim in notes["claims"]))
+                row = self.add(
+                    notes["title"],
+                    excerpt,
+                    url=final_url,
+                    published_at=published,
+                    report_period=notes["report_period"],
+                    provenance="issuer_financial_notes",
+                )
+                row["disclosure_claims"] = notes["claims"]
+                row["coverage"] = "excerpt"
+                return row
         parsed = parse_document_bytes(name, content)
-        published = None
         if name.lower().endswith((".html", ".htm")):
             soup = BeautifulSoup(content, "html.parser")
             metadata = soup.find("meta", attrs={"property": "article:published_time"}) or next(

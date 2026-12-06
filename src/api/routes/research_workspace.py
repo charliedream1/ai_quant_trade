@@ -219,9 +219,9 @@ def report_status(identifier: str, owner: Owner):
         row = {**latest, "status": "interrupted"} if latest["status"] == "running" else latest
     recorded = store.events(identifier)
     events = [
-        {"kind": item["kind"], "text": redact_text(item["text"])}
+        {"kind": item["kind"], "text": redact_text(item["text"]), "time": item["time"]}
         for item in recorded
-        if item["kind"] in {"stage", "tool", "artifact", "error", "cancellation", "skill", "process", "usage"}
+        if item["kind"] in {"stage", "tool", "artifact", "error", "cancellation", "skill", "process", "usage", "cli"}
     ]
     return {**public_run(row), "events": events, "reported_usage": _reported_usage(recorded)}
 

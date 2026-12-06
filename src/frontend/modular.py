@@ -237,6 +237,7 @@ def build_gradio_module(module_key: str, runtime_key: tuple | None = None) -> gr
 
         render_page_analysis(demo, module.key, handler)
         render_floating_assistant(handlers.assistant)
-        gr.HTML(risk_footer())
+        if module.key != "market":
+            gr.HTML(risk_footer(), elem_id="module-risk-footer")
 
     return enable_progressive_queue(demo).queue(default_concurrency_limit=8)

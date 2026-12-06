@@ -231,7 +231,7 @@ async function showRun(identifier) {
     const events = get("events");
     events.replaceChildren(...row.events.map((event) => {
       const li = document.createElement("li");
-      li.textContent = event.text;
+      li.textContent = event.kind === "cli" && event.time ? `${event.time} · ${event.text}` : event.text;
       return li;
     }));
     events.scrollTop = events.scrollHeight;

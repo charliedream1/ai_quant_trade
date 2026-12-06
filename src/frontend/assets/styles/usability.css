@@ -104,7 +104,9 @@ html.gradio-embedded #page-skill-standalone-slot, #page-skill-panel:not(:has(> .
 #market-stock-view[data-security-pending] :is(.data-table, .chart-panel, #stock-company-introduction) { visibility: hidden; }
 #stock-analysis-security:has(#stock-security-resolved .prose:not(:empty)) #stock-security-initial { display: none; }
 #research-workspace-actions[data-security-pending] button { pointer-events: none; opacity: .55; }
-#stock-suggestions[hidden], #stock-suggestions-block:has(#stock-suggestions[hidden]) { display: none; }
+#stock-suggestions[hidden], #stock-search-status:empty,
+#stock-suggestions-block:has(#stock-suggestions[hidden]):has(#stock-search-status:empty) { display: none; }
+#stock-search-status { margin: 0; color: var(--muted); font-size: .85rem; }
 #stock-suggestions { display: grid; gap: 2px; max-height: 15rem; overflow-y: auto; }
 #stock-suggestions button { text-align: start; padding: .45rem .7rem; border-radius: .35rem; color: var(--ink); }
 #stock-suggestions button:is(:hover, [aria-selected="true"]) { background: var(--background-fill-secondary); }
@@ -213,9 +215,38 @@ button[aria-busy="true"]::after {
 .graph-cli-log li { margin-block: .22rem; }
 .graph-cli-log [lang="en"], .graph-cli-log:lang(en) [lang="zh"] { display: none; }
 .graph-cli-log:lang(en) [lang="en"] { display: inline; }
+.model-graph-summary { padding: .6rem .8rem; border-inline-start: 3px solid var(--brand); }
+.model-graph-summary p { margin: .3rem 0 0; color: var(--muted); }
+.model-graph-coverage { display: flex; flex-wrap: wrap; gap: .35rem .8rem; padding: .25rem 0 0; margin: 0; list-style: none; }
+.model-graph-coverage li { padding: .2rem .45rem; border: 1px solid var(--border-color-primary); border-radius: .35rem; }
+.graph-localized [lang="en"], .graph-localized:lang(en) [lang="zh"] { display: none; }
+.graph-localized:lang(en) [lang="en"] { display: inline; }
+.model-graph-summary [lang="en"], .model-graph-summary:lang(en) [lang="zh"],
+#model-graph-evidence [lang="en"], #model-graph-evidence:lang(en) [lang="zh"] { display: none; }
+.model-graph-summary:lang(en) [lang="en"], #model-graph-evidence:lang(en) [lang="en"] { display: inline; }
+.model-graph-paths { display: grid; gap: .35rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); margin-block-end: .8rem; }
+.model-graph-paths details, #model-graph-evidence [data-graph-evidence] { border: 1px solid var(--border-color-primary); border-radius: .5rem; padding: .45rem .65rem; }
+#model-graph-evidence [data-graph-evidence] + [data-graph-evidence] { margin-block-start: .35rem; }
+.model-graph-paths button { text-align: start; text-decoration: underline; cursor: pointer; }
+#model-graph-scroll-hint { display: none; }
+#model-relation-panel:not(:has(.model-graph-summary)) :is(#model-graph-filters, #model-graph-viewport, #model-graph-evidence-panel, #model-graph-downloads),
+#model-graph-log-panel:not(:has(.graph-cli-log)) { display: none; }
+@media (max-width: 760px) {
+  #model-relation-panel:has(.model-graph-summary) #model-graph-scroll-hint {
+    display: block;
+    color: var(--muted);
+    font-size: .8rem;
+  }
+  #model-graph-scroll-hint [lang="en"], #model-graph-scroll-hint:lang(en) [lang="zh"] { display: none; }
+  #model-graph-scroll-hint:lang(en) [lang="en"] { display: inline; }
+  #model-graph-viewport { display: block; width: 100%; min-width: 0; overflow-x: auto; }
+  #model-graph-viewport #model-graph-plot { min-width: 760px !important; max-width: none !important; }
+  #model-graph-viewport .draglayer .drag { touch-action: pan-x pan-y; }
+  #model-graph-viewport .annotation-text-g { display: none; }
+}
 .investment-risk { display: block; margin: 12px 0 4px; font-size: .8rem; color: var(--body-text-color-subdued, currentColor); }
-.investment-risk [lang="en"], html[data-ui-lang="en"] .investment-risk [lang="zh"] { display: none; }
-html[data-ui-lang="en"] .investment-risk [lang="en"] { display: inline; }
+.investment-risk [lang="en"], .investment-risk:lang(en) [lang="zh"] { display: none; }
+.investment-risk:lang(en) [lang="en"] { display: inline; }
 #strategy-workshop-canvas { align-items: flex-start; }
 #strategy-workshop-starters { flex: 0 0 178px !important; min-width: 178px !important; }
 #strategy-workshop-starters button { width: 100%; text-align: start; }

@@ -59,6 +59,13 @@ class GraphGeneration:
     def bind_cli_log(self, record):
         self._cli_event = record
 
+    def prepare(self):
+        if self.selection["backend"] == "workbuddy":
+            installation, authentication, _ = workbuddy_paths()
+            check_workbuddy_login(installation, authentication)
+        else:
+            require_native(self.selection)
+
     def _log_cli(self, phase):
         callback = self._cli_event
         if callback:
@@ -203,7 +210,16 @@ def check_workbuddy_login(installation, authentication):
 
 
 def complete_workbuddy(
-    prompt, *, model, directory, cancelled, system_prompt, max_output_chars=None, temp_directory=None, cli_event=None
+    prompt,
+    *,
+    model,
+    directory,
+    cancelled,
+    system_prompt,
+    max_output_chars=None,
+    temp_directory=None,
+    cli_event=None,
+    visible_feedback=None,
 ):
     """Run the shared text-only desktop CLI with a private working profile."""
     cfg = config()["workbuddy"]
@@ -293,6 +309,11 @@ def complete_workbuddy(
                 ),
                 encoding="utf-8",
             )
+
+        if visible_feedback and event.get("type") == "assistant":
+            for block in (event.get("message") or {}).get("content") or []:
+                if isinstance(block, dict) and block.get("type") == "text" and isinstance(block.get("text"), str):
+                    visible_feedback(redact_text(block["text"], secrets=(token, uid)))
 
     final: dict[str, Any] = text_only_process(command, environment, profile, prompt, limits, cancelled, observe)
     if final.get("is_error") or not isinstance(final.get("result"), str):

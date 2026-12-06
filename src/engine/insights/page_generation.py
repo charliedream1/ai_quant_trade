@@ -92,9 +92,10 @@ def commentary(prompt, payload, cfg, emit):
         stdin_prompt=True,
         cancelled=payload.get("_cancelled"),
     ):
+        if event.kind in {"process", "turn", "message", "warning", "error"}:
+            emit(event.kind, event.text)
         if event.kind == "error":
             raise ValueError(event.text)
-        emit(event.kind, event.text)
         if event.kind == "message":
             size += len(event.text)
             if size > cfg["defaults"]["max_output_chars"]:
@@ -108,6 +109,12 @@ def commentary(prompt, payload, cfg, emit):
 def workbuddy_commentary(prompt, payload, cfg, emit, directory, *, storage=False):
     ui = analysis_config()["ui"]
     emit("stage", ui["workbuddy_started"])
+
+    def cli_event(phase):
+        if phase == "running":
+            emit("process", "WorkBuddy CLI is running")
+
+    emit("process", "Starting WorkBuddy CLI")
     result = complete_workbuddy(
         prompt,
         model=payload["model_name"],
@@ -115,9 +122,12 @@ def workbuddy_commentary(prompt, payload, cfg, emit, directory, *, storage=False
         cancelled=payload.get("_cancelled") or (lambda: False),
         system_prompt=cfg["prompts"]["system"],
         max_output_chars=cfg["defaults"]["max_output_chars"],
+        cli_event=cli_event,
+        visible_feedback=lambda text: emit("message", text),
         **({"temp_directory": directory} if storage else {}),
     )
     current_observation().finish(model=result["model"], usage=result["usage"])
+    emit("process", "WorkBuddy CLI returned its response")
     emit(
         "usage",
         ui["workbuddy_finished"],

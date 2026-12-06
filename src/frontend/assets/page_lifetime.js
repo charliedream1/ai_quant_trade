@@ -53,14 +53,22 @@
       button.removeAttribute("aria-disabled");
     });
   };
-  const endEvent = (prefix) => {
+  const endEvent = (prefix, session) => {
+    if (/"msg"\s*:\s*"close_stream"/.test(prefix)) {
+      queued.forEach((item, id) => {
+        if (item.body.session_hash !== session) return;
+        release(item.action);
+        queued.delete(id);
+      });
+      return;
+    }
     if (!/"msg"\s*:\s*"process_completed"/.test(prefix)) return;
     const event = prefix.match(/"event_id"\s*:\s*"([^"]+)"/)?.[1];
     if (!event) return;
     release(queued.get(event)?.action);
     queued.delete(event);
   };
-  const observeQueue = async (response) => {
+  const observeQueue = async (response, session) => {
     const reader = response.body?.getReader();
     if (!reader) return;
     const decoder = new TextDecoder();
@@ -73,7 +81,7 @@
         for (let index = 0; index < parts.length; index++) {
           const part = parts[index];
           if (newline && !part && index < parts.length - 1) {
-            endEvent(prefix);
+            endEvent(prefix, session);
             prefix = "";
           } else if (prefix.length < __EVENT_PREFIX_CHARS__) {
             prefix += part.slice(0, __EVENT_PREFIX_CHARS__ - prefix.length);
@@ -147,7 +155,9 @@
   const activate = (next) => {
     if (next && next.owner === state.owner && next.revision < state.revision) return;
     if (next && (next.owner !== state.owner || next.revision !== state.revision)) {
-      abort(); state = {...next};
+      abort();
+      document.querySelectorAll(".graph-task-progress").forEach((card) => { card.hidden = true; });
+      state = {...next};
     } else if (!active && !next) state = {...state, revision: state.revision + 1};
     active = true;
     activation = signal("activate");
@@ -225,7 +235,7 @@
         });
         else release(action);
       }
-      if (queueFeed) void observeQueue(response.clone());
+      if (queueFeed) void observeQueue(response.clone(), url.searchParams.get("session_hash"));
       if (!queueFeed && (!active || ticket !== state.revision)) throw new DOMException("Stale page result", "AbortError");
       // Keep streaming bodies abortable until consumed; completed responses retain no controllers.
       for (const method of ["json", "text", "arrayBuffer", "blob", "formData"]) {
@@ -263,7 +273,8 @@
       }
       super(url, options);
       if (url.origin === location.origin && url.pathname.endsWith("/queue/data")) {
-        this.addEventListener("message", (event) => endEvent(event.data.slice(0, __EVENT_PREFIX_CHARS__)));
+        this.addEventListener("message", (event) =>
+          endEvent(event.data.slice(0, __EVENT_PREFIX_CHARS__), url.searchParams.get("session_hash")));
       }
       if (scoped) {
         streams.add(this);

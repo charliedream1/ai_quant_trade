@@ -7,8 +7,9 @@ mode interprets original text to propose explicit business relationships.
 
 The application executes `quant-stock-relations`: resolve the selected listing,
 recall authorized local passages with SAG2 BM25, read supplied originals, then
-iterate bounded planning, source acquisition, extraction and review. Planning
-uses traditional ReAct JSON actions (`search`, `read`, `finish`). All model text
+iterate bounded source discovery, extraction and review. Each layer searches
+reviewed company neighbors and asks the model to choose a discovered original
+with a ReAct `read` or `finish` action. All model text
 is parsed with `json_repair`; schema and grounding checks follow parsing. No
 function-calling or provider structured-output interface is required.
 
@@ -45,6 +46,12 @@ context so a human can check attribution, intent, control versus minority
 ownership and any continuing-validity assumptions.
 
 ## Provenance, lifecycle and reuse
+
+Company depth follows reviewed business or capital relationships. Industry,
+theme, product, region, and event evidence can appear at any reached company.
+Shared membership exposes a bounded set of peers with its own citations. Each
+step in a path has its own direction and evidence. Repeated reviewed claims
+retain their original excerpts and source dates.
 
 Original text is bounded and hashed before use. Search snippets remain discovery
 metadata, never evidence. Redirects and public reads use the existing destination

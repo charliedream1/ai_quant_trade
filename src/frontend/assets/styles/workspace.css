@@ -28,7 +28,7 @@
 .has-tooltip:hover::after, .has-tooltip:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
 html[data-theme="dark"] .has-tooltip::after { color: var(--shell-ink); background: #1b3146; border-color: #3d5b75; }
 #quant-workspace-shell { height: 100dvh; min-height: 0; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
-.gradio-container:has(#quant-workspace-shell) footer { display: none !important; }
+.gradio-container:has(#quant-workspace-shell) main.app > footer:not(.investment-risk) { display: none !important; }
 #quant-workspace-shell .workspace-topbar { min-height: 64px; padding: 8px 16px; }
 #quant-workspace-shell .workspace-body { grid-template-columns: 244px minmax(0, 1fr) !important; grid-template-rows: minmax(0, 1fr) !important; overflow: hidden; }
 #quant-workspace-shell .workspace-sidebar { min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; padding: 14px 10px; }

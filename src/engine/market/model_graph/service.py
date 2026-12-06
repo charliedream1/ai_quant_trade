@@ -63,10 +63,14 @@ class GraphResearchService:
             "library_name",
             "document_ids",
             "session_id",
+            "language",
         }
         if not isinstance(payload, dict) or set(payload) - allowed:
             raise ValueError("Unknown graph request fields")
         request = dict(payload)
+        request["language"] = request.get("language") or "zh"
+        if request["language"] not in {"zh", "en"}:
+            raise ValueError("Unsupported graph language")
         request["market"] = normalize_market(request.get("market") or current_market())
         if request["market"] not in {"CN", "HK"}:
             raise ValueError("Model relationship research currently supports CN/HK target identities")
@@ -91,8 +95,8 @@ class GraphResearchService:
         request["lookback_days"] = int(request.get("lookback_days") or config()["limits"]["lookback_days"])
         if not 1 <= request["lookback_days"] <= config()["limits"]["max_lookback_days"]:
             raise ValueError("Graph lookback is outside the configured range")
-        request["depth"] = int(request.get("depth") or 1)
-        if not 1 <= request["depth"] <= config()["limits"]["rounds"]:
+        request["depth"] = int(request.get("depth") or config()["limits"]["default_depth"])
+        if not 1 <= request["depth"] <= config()["limits"]["max_depth"]:
             raise ValueError("Graph depth exceeds configured expansion budget")
         urls = request.get("urls") or []
         if not isinstance(urls, list) or any(not isinstance(url, str) for url in urls):
@@ -158,8 +162,17 @@ class GraphResearchService:
         try:
             row.update(status="running", started_at=utc_now_iso())
             self.store.save(row)
-            self.store.event(identifier, "sources_started", {})
             generation = self.generator(row["request"], self.store.directory(identifier), cancelled)
+            prepare = getattr(generation, "prepare", None)
+            unavailable = False
+            if prepare:
+                self.store.event(identifier, "provider_check", {})
+                try:
+                    prepare()
+                except (OSError, ValueError) as exc:
+                    row["error_message"] = redact_text(str(exc))[:500]
+                    unavailable = True
+            self.store.event(identifier, "sources_started", {})
             bind_log = getattr(generation, "bind_cli_log", None)
             if bind_log:
                 bind_log(lambda event: self.store.event(identifier, "cli", event))
@@ -172,7 +185,7 @@ class GraphResearchService:
                 lambda kind, data: self.store.event(identifier, kind, data),
                 isolate_sources=bool(row.get("page_owned")),
             )
-            row["status"] = workflow.run()
+            row["status"] = workflow.run(provider_unavailable=unavailable)
         except Exception as exc:
             row["status"] = (
                 "cancelled" if cancelled() else "partial" if workflow and workflow.graph.get("edges") else "failed"
@@ -214,6 +227,8 @@ class GraphResearchService:
                 sources_first_seen_now=True,
                 calls=generation.calls if generation else [],
                 model_calls_attempted=calls,
+                stop_reason=(workflow.stop_reason if workflow else "")
+                or ("later_stage_failed" if row.get("error") else ""),
             )
             (self.store.directory(identifier) / "graph.json").write_text(
                 json.dumps(graph, ensure_ascii=False, allow_nan=False), encoding="utf-8"

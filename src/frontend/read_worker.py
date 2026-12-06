@@ -55,8 +55,14 @@ def invoke(request, on_panel=None):
             if name == "graph_local":
                 corpus.load_local()
                 result = corpus.sources
+            elif name == "graph_reference":
+                result = corpus.load_reference()
+            elif name == "graph_dimensions":
+                result = corpus.load_dimensions()
             elif name == "graph_read":
                 result = corpus.read(args[1])
+            elif name == "graph_search_dimensions":
+                result = corpus.search_dimensions(args[1])
             else:
                 result = corpus.search(args[1])
         elif name not in policy()["read_methods"]:

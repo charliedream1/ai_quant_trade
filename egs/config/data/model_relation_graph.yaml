@@ -8,11 +8,14 @@ search:
   chunk_bytes: 65536
 skill: quant-stock-relations
 providers: [qoder, workbuddy]
-node_types: [company, stock, industry, concept, index, event]
+node_types: [company, stock, institution, industry, concept, index, fund, event, product, material, region]
 limits:
   active_runs: 2
-  rounds: 3
-  calls: 6
+  max_depth: 3
+  default_depth: 2
+  calls: 11
+  frontier_width: 3
+  reads_per_layer: 2
   validation_retries: 1
   seconds: 600
   model_seconds: 120
@@ -32,15 +35,67 @@ limits:
   shutdown_seconds: 5
   shutdown_poll_seconds: 0.05
 relations:
-  supplier: {label: Supplier to customer, direction: supplier_to_customer}
-  ownership: {label: Owner or investor to investee, direction: owner_to_investee}
-  subsidiary: {label: Parent to subsidiary, direction: parent_to_subsidiary}
-  competitor: {label: Competitor, direction: undirected}
-  partnership: {label: Business partnership, direction: undirected}
-  event_exposure: {label: Event to affected company, direction: event_to_company}
-  industry: {label: Industry membership, direction: group_to_company}
-  concept: {label: Theme association, direction: group_to_company}
-  index: {label: Index membership, direction: group_to_company}
+  supplier: {label: Supplier to customer, zh: 供货关系, direction: supplier_to_customer, branch: company, expand: true}
+  ownership: {label: Owner or investor to investee, zh: 持股或投资, direction: owner_to_investee, branch: capital, expand: true}
+  control: {label: Controlling shareholder, zh: 控股股东, direction: owner_to_investee, branch: capital, expand: true}
+  disclosed_control: {label: Disclosed control, zh: 披露控制关系, direction: controller_to_company, branch: capital, expand: true}
+  reported_shareholder: {label: Reported shareholder, zh: 披露股东, direction: owner_to_investee, branch: capital}
+  subsidiary: {label: Parent to subsidiary, zh: 母子公司, direction: parent_to_subsidiary, branch: capital, expand: true}
+  competitor: {label: Competitor, zh: 竞争关系, direction: undirected, branch: company, expand: true}
+  partnership: {label: Business partnership, zh: 业务合作, direction: undirected, branch: company, expand: true}
+  event_exposure: {label: Event to affected company, zh: 事件涉及, direction: event_to_company, branch: event, source_types: [event]}
+  issuer_filing: {label: Issuer announcement, zh: 公司公告, direction: filing_to_company, branch: event, source_types: [event], dated: true}
+  news_mention: {label: News mentions, zh: 新闻提及, direction: article_to_company, branch: event, source_types: [event], dated: true}
+  industry: {label: Industry membership, zh: 行业归属, direction: group_to_company, branch: market, source_types: [industry]}
+  concept: {label: Theme association, zh: 概念归属, direction: group_to_company, branch: market, source_types: [concept]}
+  index: {label: Index membership, zh: 指数成分, direction: group_to_company, branch: market, source_types: [index]}
+  fund_holding: {label: ETF holding, zh: ETF 持仓, direction: fund_to_holding, branch: market, source_types: [fund], dated: true}
+  product: {label: Company makes or sells product, zh: 主营产品, direction: company_to_product, branch: operations, target_types: [product]}
+  material: {label: Company uses material, zh: 关键原材料, direction: company_to_material, branch: operations, target_types: [material]}
+  operates_in: {label: Company operates in region, zh: 经营地区, direction: company_to_region, branch: operations, target_types: [region]}
+  acquisition: {label: Acquirer to acquired company, zh: 并购关系, direction: acquirer_to_target, branch: capital, expand: true}
+expansion:
+  entity_types: [company, stock, institution]
+  membership_types: [industry, concept, index]
+  peers_per_board: 2
+  profile_fields: [公司全称, 所属行业, 公司简介, 业务描述, 经营范围]
+  searches:
+    company: '"{company}" 年报 客户 供应商 合作 合同'
+    market: '"{company}" 指数 成分 ETF 持仓 报告'
+    event: '"{company}" 公告 重大事项 新闻'
+    operations: '"{company}" 年报 主营产品 地区 原材料 营收'
+    capital: '"{company}" 公告 控股股东 参股 收购 投资'
+  branches: [[全部, all], [公司, company], [板块, market], [新闻与事件, event], [产品与经营, operations], [资本与控制, capital]]
+reference_sources:
+  boards_url: https://emweb.securities.eastmoney.com/PC_HSF10/CoreConception/Index?code={qualified}&type=web
+  shareholder_url: https://emweb.securities.eastmoney.com/PC_HSF10/ShareholderResearch/Index?code={qualified}&type=web
+  shareholder_endpoint: https://emweb.securities.eastmoney.com/PC_HSF10/ShareholderResearch/PageAjax
+  operations_endpoint: https://emweb.securities.eastmoney.com/PC_HSF10/BusinessAnalysis/PageAjax
+  operations_url: https://emweb.securities.eastmoney.com/PC_HSF10/BusinessAnalysis/Index?code={qualified}&type=web
+  filings_endpoint: https://np-anotice-stock.eastmoney.com/api/security/ann
+  filing_url: https://data.eastmoney.com/notices/detail/{code}/{article}.html
+  controls_pattern: '控股股东(?:为|是)\s*([^，,。；;\n]{2,80})(?=[，,。；;\n]|$)'
+  portfolio_name: '交易型开放式|(?<![A-Za-z0-9])ETF(?![A-Za-z0-9])'
+  feeder_name: '联接|连接|feeder'
+  operations_types: {'2': product, '3': region}
+  reference_rows: 3
+  filings_page_size: 12
+  disclosure_query_limit: 5
+  discovery_per_branch: 2
+  discovery_workers: 4
+official_disclosures:
+  host: static.cninfo.com.cn
+  path: '/finalpage/(?P<date>\d{4}-\d{2}-\d{2})/\d+\.pdf'
+  max_bytes: 33554432
+  fetch_seconds: 90
+  max_pages: 260
+  max_claims_per_document: 10
+  excerpt_chars: 540
+  company_name: '[\u4e00-\u9fffA-Za-z0-9（）()·\s]{2,80}?(?:股份有限公司|有限责任公司|有限公司|合同会社)'
+  header: '^(?P<issuer>{company})\s*(?P<year>20\d{{2}})\s*年度财务报表附注'
+  parent: '本公司母公司为\s*(?P<parent>{company})\s*[。.]'
+  controller: '(?P<controlled>{parent})实际控制方为\s*(?P<controller>{company})\s*[。.]'
+  controlled: '本公司(?:仍)?对\s*(?P<controlled>{company})\s*实施控制[。.]'
 prompts:
   system: >-
     You perform company relationship research from supplied evidence.
@@ -50,24 +105,35 @@ prompts:
   planner: |
     Skill: {skill}
     Target: {target}. As-of: {as_of}. Evidence: {sources}
+    Research layer and eligible companies: {focus}
     Graph: {graph}
     Return one ordinary JSON ReAct action:
-    {{"action":"search","query":"public originals about a specific missing relation"}}
-    or {{"action":"read","url":"https://original-source","published_at":"YYYY-MM-DD"}}
+    {{"action":"read","url":"https://original-source"}}
+    or {{"action":"read","urls":["https://original-source"]}} for distinct relevant originals within the read budget
     or {{"action":"finish"}}.
-    Search candidates are not facts. Read actual text before citing it.
+    Search candidates are not facts. Read actual text before citing it. Prefer dated
+    company or exchange disclosures, original reporting, and direct business evidence.
   extract: |
     Skill: {skill}
     Target: {target}. As-of: {as_of}. Allowed relations: {relations}.
     Frozen sources: {sources}
     Previous graph: {graph}
+    Research layer and eligible companies: {focus}
     Return ordinary JSON:
     {{"nodes":[{{"id":"entity ID","name":"name","type":"company","symbol":""}}],
     "edges":[{{"source":"node ID","target":"node ID","relation_type":"supplier",
     "classification":"stated","description":"specific business claim",
     "evidence":[{{"source_id":"E1","quote_id":"E1:1"}}],
     "valid_from":"","valid_to":"","contradiction":""}}]}}.
-    Use the exact target ID for the selected company. Other companies can be unresolved names.
+    Use the exact target ID for the selected company and reuse saved entity IDs.
+    Write claim descriptions and review reasons in {language}. Preserve original source text and entity names.
+    Return new supported claims and their nodes. Use eligible companies as anchors
+    for new business branches. Capture supported markets, products, capital links,
+    and events for reachable companies. Use the same descriptive event identity
+    for all accounts of that event. Include market reference labels as membership,
+    and use ETF holdings only with a verifiable date. Use precise business meanings.
+    Optional reported details may include stake, revenue exposure, or transaction
+    status in the description, using the wording and period supported by the quote.
     Do not invent tradable tickers. classification is stated, inference or candidate.
     Co-mention is not a business fact. Supply evidence for the actual link and direction.
     Select supplied quote_id values. The platform copies the frozen quote span; omit freehand quote text.
@@ -79,6 +145,7 @@ prompts:
     Target: {target}. As-of: {as_of}. Allowed relations: {relations}.
     Sources: {sources}
     Invalid extraction and validation reason: {graph}
+    Write descriptions in {language}. Preserve original text and entity names.
     Return the corrected ordinary JSON nodes/edges object using the extraction schema.
     Select only supplied source_id/quote_id pairs and omit freehand quote text.
     The platform copies exact source spans including punctuation and PDF artifacts.
@@ -88,16 +155,36 @@ prompts:
     Review claims against originals. Target: {target}. As-of: {as_of}.
     Sources: {sources}
     Proposed graph: {graph}
+    Write review reasons in {language}. Preserve original text and entity names.
     Return ordinary JSON {{"decisions":[{{"edge_id":"existing edge ID",
     "decision":"accept","reason":"why this quote supports the link and direction"}}]}}.
     Use accept, infer or reject. Mere co-mention, wrong identity/direction,
     unsupported details and vague relatedness must be rejected or inferred.
+    Check operating geography against business disclosures. Check membership or
+    holdings as of the source date. Treat planned events as planned.
     Agreement is not independent confirmation. Never create additional edges.
 ui:
+  depth_choices: [[一层 · 快速, 1], [两层 · 标准, 2], [三层 · 深入, 3]]
+  evidence_labels:
+    stated: [原文支持, Source-stated]
+    inference: [模型推断, Inference]
+    candidate: [待核实, Candidate]
+    expired: [已过期, Expired]
+  stop_reasons:
+    call_budget: [已用完本次研究的模型调用额度。, The model-call budget was reached.]
+    no_new_sources: [下一层没有找到可读取的新原文。, No additional original material was available for the next layer.]
+    no_reviewed_frontier: [现有证据只支持图中已显示的公司层数。, The reviewed evidence supports the company layers shown.]
+    later_stage_failed: [后续研究未完成，图中保留已复核的关系。, A later stage could not finish. The reviewed relationships are available.]
+    provider_unavailable: [CLI 未就绪，当前展示上市公司公开资料。, The CLI is unavailable. Listing records are shown.]
   edge_label_limit: 12
+  dense_marker_size: 15
+  dense_row_height: 34
+  dense_margin: 180
+  network_first_ring: 2
+  network_padding: 1.35
   edge_label_chars: 28
   node_label_chars: 20
-  small_graph_arc_degrees: 120
+  edge_target_size: 16
   edge_font_size: 11
   label_background: '#ffffff'
   arrow_start_fraction: 0.5
@@ -110,7 +197,11 @@ ui:
     subsidiary: '#b45309'
     partnership: '#047857'
     competitor: '#be123c'
-    default: '#475569'
+  branch_colors: {company: '#316f9e', market: '#1e7e75', event: '#a95b18', operations: '#885333', capital: '#7946a8'}
+  node_colors: {stock: '#b63f4a', company: '#316f9e', institution: '#7946a8', industry: '#1e7e75', concept: '#1e7e75', index: '#126f83', fund: '#126f83', event: '#a95b18', product: '#885333', material: '#885333', region: '#885333'}
+  node_labels: {stock: [标的公司, Selected company], company: [公司, Company], institution: [机构, Institution], industry: [行业, Industry], concept: [概念, Theme], index: [指数, Index], fund: [ETF, ETF], event: [事件, Event], product: [产品, Product], material: [原材料, Material], region: [地区, Region]}
+  statuses: {queued: [等待运行, Queued], running: [运行中, Running], completed: [已完成, Completed], partial: [部分完成, Partial], cancelled: [已取消, Cancelled], failed: [失败, Failed], interrupted: [已中断, Interrupted]}
+  branch_labels: {company: [关联公司, Companies], market: [行业与板块, Industries and markets], event: [新闻与公告, News and filings], operations: [产品与经营, Products and operations], capital: [资本与控制, Capital and control]}
   modes: [[Data and rules, rules], [CLI + Skill research, model]]
   help: Explicit generation starts research. Viewing, filtering and export reuse the saved graph. Stated claims and model inferences are labelled separately.
 workbuddy:

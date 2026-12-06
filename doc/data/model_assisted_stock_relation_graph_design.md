@@ -191,6 +191,93 @@ does not silently reuse a current-source cache. The full export includes labelle
 inferences even when the default connected view hides them. Usage and measured
 acceptance are maintained in the public relationship graph guides.
 
+## Proposed multi-layer research and simplified controls
+
+The current Skill form places provider checks, raw task identifiers, source inputs,
+manual refresh actions, and raw results beside the main action. Its default depth
+is one. The same depth controls both the number of research rounds and the maximum
+distance from the selected company. A search followed by an original read can
+take two planner calls, and extraction and review take two more. The six-call
+budget can leave a third round with sources and insufficient capacity to review
+their relationships. A later review rebuilds the graph from its own output, so
+accepted links may disappear between rounds.
+
+Show the selected company, a depth choice, and Generate in the primary panel.
+Offer two layers by default, one for a quick direct view, and three for deeper
+research. Display the selected CLI and model in a short status line. Show Stop
+during active work and expose provider failures next to the generation action.
+Put provider and model selection, supported reasoning controls, date range, and
+explicit source inputs under Advanced settings. Load history on demand and group
+downloads beside the result. Keep technical event details in the run log.
+
+Start with direct relationships supported by original material. Search the most
+relevant reviewed company neighbors for the next layer, prioritizing verified
+identity, specific business relationships, and date-valid original disclosures.
+Bound expansion per layer by source count, branches, model calls, and elapsed time.
+Reserve capacity for review before scheduling more discovery. Merge reviewed
+claims by entity and relationship with source references and validity dates,
+retaining earlier reviewed claims if a later round stops or finds a gap. Recompute
+reachable layers under the current evidence filter. Display the requested and
+achieved depths and explain incomplete expansion in the result.
+
+Show the selected company and its direct and indirect connections in visibly
+ordered layers. Show each layer's entity count and allow users to focus on a
+branch. Selecting a node or connection reveals its path, relationship direction,
+and exact source excerpts. Default visibility follows source-stated paths, with
+inferences available through an explicit filter. A path reports its constituent
+relationships with their individual citations.
+
+### Relationship coverage
+
+| Branch | Relationships and evidence |
+| --- | --- |
+| Companies and business | Named customers, suppliers, partners, competitors, and parent or subsidiary relationships. Use dated issuer filings, contracts, or original reporting. |
+| Industries and markets | Industry and theme membership, verified index constituents, and ETF exposure where dated holdings are available. Reuse the reference data with its classification scheme, matching date, and source. |
+| News, filings, and events | Material contracts, earnings announcements, acquisitions, capacity changes, policy decisions, and regulatory events. Group duplicate coverage under the named event and preserve each original publication date and link. |
+| Products and operations | Main products, supply-chain stages, key raw materials, and disclosed operating regions. Use issuer segment and product disclosures. Show dated quantitative exposures only when disclosed. |
+| Capital and control | Controlling or significant shareholders, investment, ownership links, and material transactions. Label the direction and show disclosed stakes and report dates where available. |
+
+For A-share listings, separate reference adapters collect public company
+profiles, membership, ownership and fund holdings, operating segments, and
+issuer filings. The graph stores each record with its provenance and report
+period or publication date. Separate search requests look for evidence by
+relationship branch when the CLI is available. If the CLI fails preflight, the
+result can display available listing records with a zero model-call count.
+Switching languages renders the chart, evidence labels, and HTML export in the
+selected language. Quoted evidence and proper names retain their source text.
+
+A dated financial-notes PDF can document several direct company links across
+different pages. The CNINFO reader extracts explicit parent and control
+statements from that format and keeps each excerpt with its reporting period
+and publication date. The current listing profile supplies the registered name
+for exact matching against the selected company. Only paths that connect back
+to the selected company contribute to achieved depth. A run can show the
+disclosure path and its zero model-call count when CLI preflight fails.
+
+Use a radial layout when the selected view has branches. Use recorded layers
+as radii and keep related paths close in angle. For a single path, use a row
+with layer labels so users can inspect each link in order. Either layout uses
+the saved nodes, directed connections, and source references.
+
+Use reviewed company, business, and ownership relationships to choose the next
+companies to research. Attach supported board, product, region, and event nodes
+to the companies reached at each depth. Display shared board membership as a
+membership path on demand. Evaluate shared event exposure from the event's
+original sources for each named company. Prioritize original disclosures and
+business-specific evidence. Keep geographic revenue, ownership percentages, and
+dates with the relationship or company so that the chart remains readable.
+The completed view opens with the main paths and offers focus controls for
+companies, sectors, and events. Each view uses the same saved result.
+
+The acceptance fixture should contain a reviewed three-link chain, an ambiguous
+issuer, an unsupported shortcut, and an invalidated bridge. Add concurrent sector,
+product, and event branches with duplicate news coverage and a dated ownership
+link. Verify depth limits, stable reviewed edges, inference filtering, bounded
+partial outcomes, and linked citations. In Chromium, verify the compact controls,
+layer and evidence navigation, cancellation, and history reopening. Use public
+original disclosures to assess a real run with a ready CLI and record achieved
+depth, relationship coverage, latency, and model-call count.
+
 ## Repository references
 
 - src/engine/market/relation_graph.py

@@ -1,5 +1,7 @@
 """Explain indicators from the same dated bars shown in the chart."""
 
+from math import isfinite
+
 import pandas as pd
 
 from src.engine.economics.config import economics_config
@@ -7,9 +9,12 @@ from src.engine.economics.config import economics_config
 
 def indicator_rows(bars, benchmark=()):
     cfg = economics_config()["technical_indicators"]
-    ordered = sorted((row for row in bars if row.get("close") is not None), key=lambda row: row["date"])
+    candidates = [{**row, "close": pd.to_numeric(row.get("close"), errors="coerce")} for row in bars if row.get("date")]
+    ordered = sorted(
+        (row for row in candidates if isfinite(row["close"]) and row["close"] > 0), key=lambda row: row["date"]
+    )
     if not ordered:
-        return []
+        return [{"指标": "技术指标", "数值": None, "解读": "当前未取得有效 K 线，暂无法计算。"}]
     close = pd.Series([float(row["close"]) for row in ordered])
     rows = []
 
@@ -18,7 +23,7 @@ def indicator_rows(bars, benchmark=()):
 
     for window in cfg["moving_averages"]:
         mean = close.tail(window).mean() if len(close) >= window else None
-        reading = "样本不足"
+        reading = f"需要 {window} 根 K 线，已有 {len(close)} 根。"
         if mean is not None:
             reading = "收盘价高于均线，趋势偏强" if close.iloc[-1] > mean else "收盘价未高于均线，趋势偏弱或持平"
         add(f"MA{window}", mean, reading)
@@ -41,9 +46,9 @@ def indicator_rows(bars, benchmark=()):
             if value <= cfg["rsi_low"]
             else "处于常用阈值之间"
         )
-        add(f"RSI{length}", value, reading)
+        add(f"RSI{length}", value, f"{reading}（参考区间 {cfg['rsi_low']}–{cfg['rsi_high']}）")
     else:
-        add(f"RSI{length}", None, "样本不足")
+        add(f"RSI{length}", None, f"需要 {length + 1} 根 K 线，已有 {len(close)} 根。")
 
     fast, slow, signal = cfg["macd_spans"]
     if len(close) >= slow + signal:
@@ -51,7 +56,7 @@ def indicator_rows(bars, benchmark=()):
         value = (diff - diff.ewm(span=signal, adjust=False).mean()).iloc[-1]
         add("MACD", value, "快线在信号线上方，动量偏强" if value > 0 else "快线未高于信号线，动量偏弱或持平")
     else:
-        add("MACD", None, "样本不足")
+        add("MACD", None, f"需要 {slow + signal} 根 K 线，已有 {len(close)} 根。")
 
     window = cfg["volume_window"]
     volume = pd.to_numeric(pd.Series([row.get("volume") for row in ordered]), errors="coerce")

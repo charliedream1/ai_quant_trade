@@ -5,6 +5,8 @@ WorkBuddy-enabled page analysis defaults to `hy4flash-free` when the provider ca
 Select **Page analysis** in the left sidebar of a supported research view to
 open its report drawer. Opening the drawer loads the model catalog for the
 selected CLI. Generation starts when you click **Generate HTML report**.
+
+The run details display timestamped CLI feedback as it arrives. Provider progress and public response text are available during generation. Reopen a saved run to inspect its recorded events.
 Market Analysis embeds its report tools within the application. Stock Analysis opens its report tools in a browser tab. Select the CLI, model, inclusive date range and output subdirectory, then select a report preset. Reasoning and permission choices reflect the selected backend's capabilities. WorkBuddy uses read-only report mode and the model's default reasoning effort. The page displays provider-reported tokens and costs when received and links to official account usage pages. Reports record data coverage and revision limits.
 
 The directory field accepts a subfolder of the server's report root. Configure an absolute root with `ALL_IN_ONE_RESEARCH_OUTPUT_ROOT`. Windows checks fixed data drives from the last drive letter. Linux defaults to the configured application data directory. Report HTML and CLI scratch files use the selected root. If an IDE launch cannot find Codex, set `ALL_IN_ONE_CODEX_CLI` to its full executable path in the server environment.

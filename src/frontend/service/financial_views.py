@@ -80,40 +80,63 @@ def color_financial_peers(frame, symbols):
 
 
 def financial_sections(snapshot):
+    """Return the complete section set for existing report and test callers."""
+    cfg = economics_config()["ui"]["financial_sections"]
+    rows = [financial_section(snapshot, index)[0] for index in range(len(cfg))]
+    history, note = financial_section(snapshot, len(cfg))
+    return [*rows, history, note]
+
+
+def financial_section(snapshot, index):
     cfg = economics_config()
     columns = ["指标", "报告期", "数值", "单位", "与上年同期差值", "状态"]
+    if snapshot and snapshot.get("balance_error"):
+        return pd.DataFrame(columns=columns), "资产负债表暂不可用 · " + str(snapshot["balance_error"])
     if not snapshot or snapshot.get("kind") != "fundamentals":
-        return [pd.DataFrame(columns=columns) for _ in cfg["ui"]["financial_sections"]] + [pd.DataFrame(), ""]
+        return pd.DataFrame(columns=columns), "选择证券后点击读取数据。"
+    sections = cfg["ui"]["financial_sections"]
+    balance_index = list(sections).index("Balance sheet")
+    partial = snapshot.get("partial_balance")
+    if partial and index != balance_index:
+        return pd.DataFrame(columns=columns), "资产负债表已就绪，正在等待其他财务来源。"
     selected = snapshot["selected"]
     prior = _prior_period(selected, snapshot["periods"])
     definitions = {**cfg["fields"], **cfg["derived"]}
-    frames = []
-    for keys in cfg["ui"]["financial_sections"].values():
-        frames.append(
-            home_styled_frame(
-                pd.DataFrame(
-                    [
-                        {
-                            "指标": definitions[key]["label"],
-                            "报告期": selected["report_period"],
-                            "数值": selected["metrics"].get(key),
-                            "单位": definitions[key]["unit"],
-                            "与上年同期差值": _difference(selected["metrics"].get(key), prior["metrics"].get(key))
-                            if prior
-                            else None,
-                            "状态": selected["statuses"].get(
-                                key, "available" if selected["metrics"].get(key) is not None else "missing"
-                            ),
-                        }
-                        for key in keys
-                    ],
-                    columns=columns,
-                ),
-                extra_signed_columns=("与上年同期差值",),
-                scale_group="指标",
-            )
+    if 0 <= index < len(sections):
+        keys = list(sections.values())[index]
+        frame = home_styled_frame(
+            pd.DataFrame(
+                [
+                    {
+                        "指标": definitions[key]["label"],
+                        "报告期": selected["report_period"],
+                        "数值": selected["metrics"].get(key),
+                        "单位": definitions[key]["unit"],
+                        "与上年同期差值": _difference(selected["metrics"].get(key), prior["metrics"].get(key))
+                        if prior
+                        else None,
+                        "状态": selected["statuses"].get(
+                            key, "available" if selected["metrics"].get(key) is not None else "missing"
+                        ),
+                    }
+                    for key in keys
+                ],
+                columns=columns,
+            ),
+            extra_signed_columns=("与上年同期差值",),
+            scale_group="指标",
         )
-    history = pd.DataFrame([{"报告期": row["report_period"], **row["metrics"]} for row in snapshot["periods"]])
+    else:
+        frame = pd.DataFrame([{"报告期": row["report_period"], **row["metrics"]} for row in snapshot["periods"]])
+    if index == balance_index:
+        source = snapshot.get("sources", {}).get("balance")
+        if not source or "balance" in selected.get("missing_statements", []):
+            return frame, "该报告期没有可用的资产负债表。"
+        prefix = f"资产负债表 · {selected['report_period']} · {source.get('source') or '来源未知'}"
+        if partial:
+            return frame, prefix + " · 其他财务来源仍在加载。"
+    else:
+        prefix = ""
     valuation = snapshot.get("valuation", {})
     note = (
         "有符号色阶表示同一指标相比上年同期的变化，零值和缺失值不着色。"
@@ -123,4 +146,4 @@ def financial_sections(snapshot):
         + str(valuation.get("updated_at") or "unavailable")
         + "。"
     )
-    return [*frames, history, note]
+    return frame, f"{prefix} · {note}" if prefix else note

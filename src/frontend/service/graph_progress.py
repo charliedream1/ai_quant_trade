@@ -3,10 +3,12 @@
 from datetime import datetime, timezone
 from html import escape
 
+from src.engine.market.model_graph.config import config
+
 RUNNING = {"queued", "running"}
 READY = {"completed", "partial"}
 RULE_IDLE = "点击「查询关系」开始构建图谱。"
-MODEL_IDLE = "Select a CLI and click Generate Skill graph to begin."
+MODEL_IDLE = ""
 RULE_STAGES = {
     "Resolving security": (10, "正在识别标的"),
     "Reading relationship sources": (20, "正在读取关系来源"),
@@ -16,7 +18,9 @@ RULE_STAGES = {
     "Ownership and peer membership branches completed": (85, "股权与同业关系已核对"),
 }
 MODEL_STAGES = {
+    "provider_check": (8, "Checking CLI readiness", "正在检查 CLI 状态"),
     "sources_started": (15, "Reading evidence", "正在读取证据"),
+    "dimension_sources": (20, "Loading company and exchange records", "正在读取公司与交易所资料"),
     "source_read": (25, "Checking original sources", "正在核对原始来源"),
     "search_candidates": (35, "Reviewing discovered sources", "正在检查检索结果"),
     "planner": (40, "Planning research", "正在制定研究计划"),
@@ -28,17 +32,27 @@ MODEL_STAGES = {
 }
 
 
+def status_label(status, language):
+    labels = config()["ui"]["statuses"]
+    return labels.get(status, labels["failed"])[0 if language == "zh" else 1]
+
+
 def graph_status(row, events=(), *, model=False, rendering=False, stopping=False):
     status = row["status"]
     stage = row.get("stage") or ("Starting graph worker" if status in RUNNING else "")
     percent, zh = RULE_STAGES.get(stage, (5, "正在启动图谱任务"))
+    layer_text = ""
     if model:
+        layer, total = 1, max(1, row.get("request", {}).get("depth", 1))
         for event in events:
             kind = event["kind"]
             key = event["data"].get("stage") if kind == "model_call" else kind
+            if kind == "research_layer":
+                layer, total = event["data"]["layer"], event["data"]["total"]
             if key in MODEL_STAGES:
                 step, stage, zh = MODEL_STAGES[key]
-                percent = max(percent, step)
+                percent = max(percent, (90 * (layer - 1) + step) // total)
+        layer_text = f'<span lang="zh">第 {layer}/{total} 层</span><span lang="en">Layer {layer}/{total}</span>'
     if rendering:
         percent, stage, zh = 95, "Rendering graph", "正在绘制图谱"
     if stopping:
@@ -52,6 +66,15 @@ def graph_status(row, events=(), *, model=False, rendering=False, stopping=False
     if reason:
         details.append(escape(str(reason)))
     if not (rendering or status in RUNNING):
+        if model:
+            safe_reason = escape(str(reason)) if reason else ""
+            suffix = " · 100%" if status in READY else ""
+            return (
+                f'<p role="status" class="graph-localized no-i18n"><span lang="zh">{status_label(status, "zh")} · {seconds} 秒</span>'
+                f'<span lang="en">{status_label(status, "en")} · {seconds} s</span>{suffix}'
+                + (f"<small> · {safe_reason}</small>" if safe_reason else "")
+                + "</p>"
+            )
         if status in READY:
             details.append("100%")
         return f"<p role='status'>{' · '.join(filter(None, details))}</p>"
@@ -65,6 +88,7 @@ def graph_status(row, events=(), *, model=False, rendering=False, stopping=False
     return (
         f'<div class="graph-task-progress" role="status"><strong>{percent}%</strong>'
         f'<span lang="zh">{escape(zh)}</span><span lang="en">{escape(stage)}</span>'
+        f"{layer_text}"
         f'<progress value="{percent}" max="100" aria-label="Graph progress"></progress>'
-        f"<small>{seconds} s</small>{cancel}</div>"
+        f'<small><span lang="zh">{seconds} 秒</span><span lang="en">{seconds} s</span></small>{cancel}</div>'
     )

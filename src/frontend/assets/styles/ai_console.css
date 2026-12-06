@@ -2,7 +2,7 @@
 html.ai-console-active,
 html.ai-console-active body { height: 100%; overflow: hidden !important; }
 html.ai-console-active .gradio-container { min-height: 0 !important; padding-bottom: 0 !important; }
-html.ai-console-active footer { display: none !important; }
+html.ai-console-active main.app > footer:not(.investment-risk) { display: none !important; }
 html.ai-console-active #ai-floating-button,
 html.ai-console-active #ai-floating-panel { display: none !important; }
 #main-navigation #ai-console-shell {

@@ -1,7 +1,11 @@
 const bindStockSearch = ({market, active, commit, currentSymbol, delay, limit}) => {
   const field = () => document.querySelector("#fundamentals-symbol textarea, #fundamentals-symbol input");
   const list = () => document.getElementById("stock-suggestions");
-  let timer, controller, rows = [], selected = -1;
+  const status = () => document.getElementById("stock-search-status");
+  let timer, controller, rows = [], selected = -1, focusValue;
+  const announce = (text) => {
+    if (status()) status().textContent = window.aiquantTranslate?.(text) || text;
+  };
 
   const close = () => {
     clearTimeout(timer);
@@ -16,6 +20,7 @@ const bindStockSearch = ({market, active, commit, currentSymbol, delay, limit}) 
     }
     field()?.setAttribute("aria-expanded", "false");
     field()?.removeAttribute("aria-activedescendant");
+    announce("");
   };
   const choose = (row) => {
     close();
@@ -43,6 +48,7 @@ const bindStockSearch = ({market, active, commit, currentSymbol, delay, limit}) 
     });
     results.replaceChildren(...options);
     results.hidden = !options.length;
+    announce(options.length ? "" : "未找到匹配的证券");
     field()?.setAttribute("aria-expanded", String(Boolean(options.length)));
   };
   const schedule = () => {
@@ -53,6 +59,7 @@ const bindStockSearch = ({market, active, commit, currentSymbol, delay, limit}) 
     input.setAttribute("aria-autocomplete", "list");
     input.setAttribute("aria-controls", results.id);
     const scope = market();
+    announce("正在查找证券…");
     timer = setTimeout(async () => {
       const request = new AbortController();
       controller = request;
@@ -60,13 +67,16 @@ const bindStockSearch = ({market, active, commit, currentSymbol, delay, limit}) 
       url.search = new URLSearchParams({query, market: scope, limit});
       try {
         const response = await fetch(url, {signal: request.signal});
-        if (!response.ok) return;
+        if (!response.ok) throw new Error("Stock lookup failed");
         const payload = await response.json();
         if (controller !== request || !active() || scope !== market() || input.value.trim() !== query) return;
         rows = Array.isArray(payload.data) ? payload.data : [];
         show(results);
       } catch (error) {
-        if (controller === request) close();
+        if (controller === request) {
+          close();
+          announce("证券搜索暂不可用，请重试。");
+        }
       }
     }, delay);
   };
@@ -74,6 +84,11 @@ const bindStockSearch = ({market, active, commit, currentSymbol, delay, limit}) 
     if (event.isTrusted && !event.isComposing && event.target === field()) schedule();
   });
   document.addEventListener("compositionend", (event) => { if (event.target === field()) schedule(); });
+  document.addEventListener("focusin", (event) => {
+    if (event.target !== field() || !active()) return;
+    focusValue = event.target.value.trim();
+    schedule();
+  });
   document.addEventListener("keydown", (event) => {
     if (event.target !== field() || event.isComposing || !active()) return;
     if (event.key === "Escape") {
@@ -100,6 +115,7 @@ const bindStockSearch = ({market, active, commit, currentSymbol, delay, limit}) 
     const value = event.target.value.trim();
     const row = exact(value);
     close();
+    if (value === focusValue || value === currentSymbol()) return;
     if (row || validCode(value)) commit(row?.symbol || value);
     else if (currentSymbol()) commit(currentSymbol());
   });

@@ -8,13 +8,14 @@ from hashlib import sha256
 from src.core.network_policy import validate_url
 
 from .config import config
+from .topology import layered_view
 
 
 def normalized(text):
     return re.sub(r"\s+", " ", str(text)).strip()
 
 
-def validate_graph(value, corpus, request):
+def validate_graph(value, corpus, request, previous=None, *, source_kind="cli-skill-research"):
     limits = config()["limits"]
     if not isinstance(value.get("nodes"), list) or not isinstance(value.get("edges"), list):
         raise ValueError("Graph response requires nodes and edges arrays")
@@ -22,30 +23,48 @@ def validate_graph(value, corpus, request):
         raise ValueError("Graph response exceeds size budget")
     target = request["symbol"]
     nodes = {target: {"id": target, "name": request.get("company_name") or target, "type": "stock", "is_center": True}}
+    nodes.update({row["id"]: row for row in (previous or {}).get("nodes", [])})
+    aliases = {node_key(row["type"], row["name"]): key for key, row in nodes.items()}
+    incoming: dict[str, str] = {}
     for row in value["nodes"]:
         if not isinstance(row, dict) or not isinstance(row.get("id"), str) or not isinstance(row.get("name"), str):
             raise ValueError("Invalid graph entity")
         identifier = row["id"].strip()
         if not identifier or len(identifier) > limits["input_chars"] or len(row["name"]) > limits["input_chars"]:
             raise ValueError("Graph entity exceeds input budget")
-        if identifier in nodes and identifier != target:
+        if identifier in incoming:
             raise ValueError("Duplicate graph entity")
         if identifier == target:
+            incoming[identifier] = target
             continue
         kind = row.get("type", "company")
         if kind not in config()["node_types"]:
             raise ValueError("Unsupported graph entity type")
-        nodes[identifier] = {
-            "id": identifier,
-            "name": row["name"],
-            "type": "company" if kind == "stock" else kind,
-            "symbol": "",
-            "identity_status": "unresolved_name",
-        }
+        name = normalized(row["name"])
+        key = node_key(kind, name)
+        if not name or (identifier in nodes and key != node_key(nodes[identifier]["type"], nodes[identifier]["name"])):
+            raise ValueError("Graph entity ID was reused for a different identity")
+        canonical = aliases.setdefault(key, identifier)
+        incoming[identifier] = canonical
+        if canonical not in nodes:
+            nodes[canonical] = {
+                "id": canonical,
+                "name": name,
+                "type": "company" if kind == "stock" else kind,
+                "symbol": "",
+                "identity_status": "unresolved_name",
+            }
     originals = {row["id"]: row for row in corpus.sources}
-    edges, seen = [], set()
+    edges = list((previous or {}).get("edges", []))
+    seen = {row["edge_id"] for row in edges}
     for row in value["edges"]:
-        source, target_id, relation = row.get("source"), row.get("target"), row.get("relation_type")
+        if not isinstance(row, dict) or any(
+            not isinstance(row.get(key), str) for key in ("source", "target", "relation_type")
+        ):
+            raise ValueError("Invalid graph relation endpoints or type")
+        source = incoming.get(row["source"], row["source"])
+        target_id = incoming.get(row["target"], row["target"])
+        relation = row["relation_type"]
         if (
             source not in nodes
             or target_id not in nodes
@@ -53,6 +72,12 @@ def validate_graph(value, corpus, request):
             or relation not in config()["relations"]
         ):
             raise ValueError("Invalid graph relation endpoints or type")
+        relation_policy = config()["relations"][relation]
+        company_types = config()["expansion"]["entity_types"]
+        if nodes[source]["type"] not in relation_policy.get("source_types", company_types) or nodes[target_id][
+            "type"
+        ] not in relation_policy.get("target_types", company_types):
+            raise ValueError("Relation direction disagrees with the source and target entity types")
         classification = row.get("classification")
         if classification not in {"stated", "inference", "candidate"}:
             raise ValueError("Invalid relation classification")
@@ -61,6 +86,8 @@ def validate_graph(value, corpus, request):
             raise ValueError("Every relation requires original evidence")
         validated = []
         for reference in references:
+            if not isinstance(reference, dict):
+                raise ValueError("Invalid relation citation")
             original = originals.get(reference.get("source_id"))
             span_id = reference.get("quote_id")
             span = original.get("quote_spans", {}).get(span_id) if original and span_id else None
@@ -84,6 +111,7 @@ def validate_graph(value, corpus, request):
                     "title": original["title"],
                     "url": original["url"],
                     "published_at": original["published_at"],
+                    "report_period": original.get("report_period"),
                     "first_seen_at": original["first_seen_at"],
                     "coverage": original["coverage"],
                     "sha256": original["sha256"],
@@ -96,29 +124,33 @@ def validate_graph(value, corpus, request):
             raise ValueError("Relation validity interval is reversed")
         if row.get("valid_from") and row["valid_from"] > request["as_of"]:
             raise ValueError("Relation begins after requested date")
+        if relation_policy.get("dated") and not any(row["published_at"] or row["report_period"] for row in validated):
+            classification = "candidate"
+        endpoints = (str(source), str(target_id))
+        if relation_policy["direction"] == "undirected" and endpoints[0] > endpoints[1]:
+            endpoints = (endpoints[1], endpoints[0])
         key = (
-            source,
-            target_id,
+            *endpoints,
             relation,
-            row.get("description"),
+            normalized(row.get("description", "")).casefold(),
             row.get("valid_from"),
             row.get("valid_to"),
-            tuple((ref["source_id"], ref["quote"]) for ref in validated),
+            tuple(sorted((str(ref["source_id"]), str(ref["quote"])) for ref in validated)),
         )
-        if key in seen:
+        edge_id = sha256(repr(key).encode()).hexdigest()[:24]
+        if edge_id in seen:
             continue
-        seen.add(key)
+        seen.add(edge_id)
         description = str(row.get("description") or "").strip()
         if not description or len(description) > limits["input_chars"]:
             raise ValueError("Relation requires a bounded description")
-        edge_id = sha256(repr(key).encode()).hexdigest()[:24]
         edges.append(
             {
                 "edge_id": edge_id,
                 "source": source,
                 "target": target_id,
                 "relation_type": relation,
-                "relation_label": config()["relations"][relation]["label"] + " [" + classification + "]",
+                "relation_label": relation_policy["label"] + " [" + classification + "]",
                 "classification": classification,
                 "description": description,
                 "evidence_items": validated,
@@ -129,32 +161,21 @@ def validate_graph(value, corpus, request):
                 "contradiction": str(row.get("contradiction") or ""),
                 "weight": 1,
                 "weight_kind": "display only; not a probability",
-                "data_source": "cli-skill-research",
+                "data_source": source_kind,
             }
         )
-    adjacency: dict[str, set[str]] = {identifier: set() for identifier in nodes}
-    for edge in edges:
-        adjacency[edge["source"]].add(edge["target"])
-        adjacency[edge["target"]].add(edge["source"])
-    distances, queue = {target: 0}, deque([target])
-    while queue:
-        current = queue.popleft()
-        for neighbor in adjacency[current]:
-            if neighbor not in distances and distances[current] < request["depth"]:
-                distances[neighbor] = distances[current] + 1
-                queue.append(neighbor)
-    edges = [row for row in edges if row["source"] in distances and row["target"] in distances]
-    return {
-        "nodes": [
-            {**row, "layer": distances[identifier]} for identifier, row in nodes.items() if identifier in distances
-        ],
-        "edges": edges,
-        "mode": "model",
-        "as_of": request["as_of"],
-    }
+    if len(nodes) > limits["nodes"] or len(edges) > limits["edges"]:
+        raise ValueError("Merged graph exceeds size budget")
+    return layered_view(
+        {"nodes": list(nodes.values()), "edges": edges, "mode": "model", "as_of": request["as_of"]}, request["depth"]
+    )
 
 
-def apply_review(graph, review):
+def node_key(kind, name):
+    return ("company" if kind == "stock" else kind, normalized(name).casefold())
+
+
+def apply_review(graph, review, retained=()):
     decisions = review.get("decisions")
     if not isinstance(decisions, list):
         raise ValueError("Reviewer must return decisions")
@@ -182,24 +203,49 @@ def apply_review(graph, review):
                 "review_scope": "same corpus; not independent confirmation",
             }
         )
-    return connected_view({**graph, "edges": selected})
+    return connected_view({**graph, "edges": merge_reviewed([*retained, *selected])})
+
+
+def merge_reviewed(edges):
+    claims: dict[tuple, dict] = {}
+    for edge in edges:
+        endpoints = (edge["source"], edge["target"])
+        if config()["relations"][edge["relation_type"]]["direction"] == "undirected":
+            endpoints = tuple(sorted(endpoints))
+        key = (
+            *endpoints,
+            edge["relation_type"],
+            edge["classification"],
+            normalized(edge["description"]).casefold(),
+            edge["valid_from"],
+            edge["valid_to"],
+            edge["contradiction"],
+        )
+        claim = claims.setdefault(key, dict(edge))
+        originals = {
+            (row["source_id"], row["quote"]): row for row in [*claim["evidence_items"], *edge["evidence_items"]]
+        }
+        claim["evidence_items"] = list(originals.values())
+    return list(claims.values())
 
 
 def connected_view(graph):
     """Filtering a bridge must also remove components disconnected from the target."""
+    if "requested_depth" in graph:
+        return layered_view(graph, graph["requested_depth"])
     center = graph["nodes"][0]["id"]
     adjacency: dict[str, set[str]] = {node["id"]: set() for node in graph["nodes"]}
     for edge in graph["edges"]:
         adjacency[edge["source"]].add(edge["target"])
         adjacency[edge["target"]].add(edge["source"])
-    reached, frontier = {center}, [center]
+    reached, frontier = {center: 0}, deque([center])
     while frontier:
-        current = frontier.pop()
-        for neighbor in adjacency[current] - reached:
-            reached.add(neighbor)
+        current = frontier.popleft()
+        for neighbor in adjacency[current] - reached.keys():
+            reached[neighbor] = reached[current] + 1
             frontier.append(neighbor)
     return {
         **graph,
         "edges": [edge for edge in graph["edges"] if edge["source"] in reached and edge["target"] in reached],
-        "nodes": [node for node in graph["nodes"] if node["id"] in reached],
+        "nodes": [{**node, "layer": reached[node["id"]]} for node in graph["nodes"] if node["id"] in reached],
     }

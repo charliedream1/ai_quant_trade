@@ -170,7 +170,9 @@ def generate_text(
         response = ProviderClient().complete(
             prompt,
             selection=payload,
-            emit=emit,
+            emit=lambda kind, text, data: (
+                emit(kind, text) if kind in {"process", "turn", "message", "warning", "error"} else None
+            ),
             cancelled=payload.get("_cancelled"),
             expected_provider=payload.get("_provider_snapshot"),
             timeout_seconds=config["defaults"]["read_timeout"],

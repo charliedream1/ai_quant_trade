@@ -8,32 +8,29 @@ It can discover entities beyond the existing rule graph.
 
 ## Generate and inspect a graph
 
-1. Open **Market → Relationships**, select the market, then select
-   **CLI + Skill research**. CN and HK target identities are supported.
-2. Enter the stock code and select an available graph CLI backend and model.
-   **Check CLI availability** checks local configuration, not model quality or
-   account credit. Actual generation verifies the native event stream.
-3. Set the as-of date, source lookback and maximum research rounds. Add public
-   issuer/exchange original URLs, or choose an authorized knowledge library and
-   optional document IDs/attachment session. Blank document selection uses SAG2
-   BM25 to recall relevant local passages.
-4. Click **Generate Skill graph**. The run ID, progress and terminal state are
-   persisted. **Cancel graph research** stops owned CLI processes; an HTTP source
-   read may first need to reach its bounded network timeout.
-5. Click **Open saved graph** after completion. Expand a relationship to read the
-   exact quote, review explanation, original link and frozen source context.
-   Directed business links have arrows. Inferences use dashed lines.
-6. **Refresh graph history** reopens previous run IDs. **Export this saved graph**
-   exports that run's full immutable JSON, including labelled candidates. Viewing,
-   filtering and export never regenerate a graph or call a model.
+1. Open **Stock analysis → Relationships**, select the market and company, and
+   choose **CLI + Skill research**. The workflow supports CN and HK listings.
+2. Choose one, two, or three company layers. The default is two. Open
+   **Advanced settings** to select the CLI, model, date window, and explicit public
+   or authorized library sources. Blank document selection uses SAG2 BM25.
+3. Click **Generate Skill graph**. The current layer, stage, elapsed time, CLI log,
+   and stop action are visible during research. The result shows how many company
+   layers the sources supported.
+4. Focus the result on companies, markets, events, operations, or capital. Click a
+   node or connection to inspect its path, direction, date, and original excerpts.
+   Branches spread around the selected company. A view with a single path
+   places its nodes in a row by layer. On narrow screens, swipe horizontally
+   across the graph.
+5. Open **History** to view a saved run. Export the complete immutable JSON or a
+   readable HTML report for the current relationship view.
 
 The default view shows source-stated, non-expired links connected to the target.
 The inference/expired-candidate checkbox reveals the complete retained result.
 If hiding a bridge disconnects a component, that component is hidden too. Export
 retains all labelled evidence, so it can contain more edges than the default view.
-The research panel retains English labels and original evidence text in both
-site languages. Automatic substring translation is disabled there to preserve
-exact quotations and avoid confusing actions with trading-price labels.
+The legend, hover text, evidence controls, and HTML exports follow the workspace
+language. Company names, product names, filing titles, and quoted evidence use
+their source text. Switching the interface language redraws the saved graph.
 
 ## CLI configuration
 
@@ -77,11 +74,25 @@ under the existing content-capture policy.
 
 ## Evidence and budgets
 
-Defaults live in `egs/config/data/model_relation_graph.yaml`: at most two active
-runs, three research rounds, six total model calls, 600 seconds per run and 120
-seconds per CLI call. Twenty originals, 140,000 total source characters, 60 nodes
-and 100 edges bound each graph. A failed extraction may use one corrective call
-inside the same total budget; exact citation validation is never relaxed.
+A-share research reads public listing records for company identity and control,
+board and index membership, dated holdings, business segments, and issuer
+filings. Matching company news carries its publication date. Each branch shows
+its available relationships. If the CLI fails preflight, available listing
+records remain visible and the model call count is zero. Hong Kong research
+uses the company profile, authorized documents, and discovered originals.
+
+To examine a three-company-hop path, choose **Three layers** and supply a dated
+CNINFO annual financial-notes PDF under **Advanced settings**. Explicit parent
+and control statements can contribute to the graph with their reporting period,
+publication date, and original excerpt. These statements remain available when
+the CLI fails preflight. Selecting the third-layer company opens the evidence
+for each step.
+
+`egs/config/data/model_relation_graph.yaml` allows two concurrent runs, up to
+three company layers, eleven model calls, 600 seconds per run and 120 seconds
+per CLI call. Each layer can follow up to three reviewed companies and read up
+to two discovered originals. Twenty originals, 140,000 source characters, 60
+nodes and 100 edges bound each graph. Corrective calls share the run budget.
 
 Public discovery uses bounded DuckDuckGo HTML search. A result link/snippet is
 only a candidate until the platform reads an original through its public-network

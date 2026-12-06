@@ -11,7 +11,9 @@ import yaml
 
 from src.engine.market.model_graph.evidence import EvidenceCorpus
 from src.engine.market.model_graph.service import GraphResearchService
+from src.engine.market.model_graph.topology import branch_view, paths
 from src.engine.market.model_graph.validation import apply_review, validate_graph
+from src.engine.market.model_graph.workflow import ResearchWorkflow
 
 
 @pytest.fixture
@@ -161,3 +163,118 @@ def test_private_document_cannot_enter_another_session(client, values):
     )
     with pytest.raises(ValueError, match="outside"):
         corpus.load_local()
+
+
+def run_layered_fixture(values, monkeypatch, depth, cutoff=False):
+    from types import SimpleNamespace
+
+    from src.engine.market.model_graph import workflow as workflow_module
+
+    monkeypatch.setattr(workflow_module, "get_settings", lambda: SimpleNamespace(data_mode="mock"))
+    selection = {**request(values), "depth": depth, "urls": []}
+    corpus = original(values)
+    reviewed = []
+    searches = []
+    evidence = {
+        "Beta": "Gamma purchased Beta. Beta uses copper in production. Both Beta and Delta belong to the Materials board.",
+        "Gamma": "Gamma supplies Delta. The production expansion announcement identifies Delta as the operator.",
+    }
+
+    def search(query):
+        issuer = query.split('"')[1]
+        searches.append(issuer)
+        return [{"url": f"https://example.com/{issuer}", "evidence": False}] if issuer in evidence else []
+
+    def read(url):
+        issuer = url.rsplit("/", 1)[1]
+        if cutoff and issuer == "Gamma":
+            raise ValueError("Unavailable original")
+        return corpus.add(issuer, evidence[issuer], url=url, published_at=date.today().isoformat())
+
+    monkeypatch.setattr(corpus, "search", search)
+    monkeypatch.setattr(corpus, "read", read)
+
+    def edge(source, target, kind, original, quote):
+        return {
+            "source": source,
+            "target": target,
+            "relation_type": kind,
+            "classification": "stated",
+            "description": quote,
+            "evidence": [{"source_id": original, "quote": quote}],
+        }
+
+    class LayeredFixture:
+        def complete(self, prompt):
+            if "Return one ordinary JSON ReAct action:" in prompt:
+                return {"action": "read", "urls": [f"https://example.com/{searches[-1]}"]}
+            if "Proposed graph: " in prompt:
+                proposed = json.loads(prompt.split("Proposed graph: ", 1)[1].split("\n", 1)[0])
+                reviewed.extend(row["edge_id"] for row in proposed["edges"])
+                return {
+                    "decisions": [
+                        {"edge_id": row["edge_id"], "decision": "accept", "reason": "Fixture original"}
+                        for row in proposed["edges"]
+                    ]
+                }
+            if len(corpus.sources) == 1:
+                return copy.deepcopy(values)
+            if len(corpus.sources) == 2:
+                return {
+                    "nodes": [
+                        {"id": "gamma", "name": "Gamma"},
+                        {"id": "delta", "name": "Delta"},
+                        {"id": "copper", "name": "Copper", "type": "material"},
+                        {"id": "board", "name": "Materials", "type": "industry"},
+                    ],
+                    "edges": [
+                        edge("gamma", "beta", "acquisition", "E2", "Gamma purchased Beta."),
+                        edge("beta", "copper", "material", "E2", "Beta uses copper in production."),
+                        edge("board", "beta", "industry", "E2", "Both Beta and Delta belong to the Materials board."),
+                        edge("board", "delta", "industry", "E2", "Both Beta and Delta belong to the Materials board."),
+                    ],
+                }
+            return {
+                "nodes": [
+                    {"id": "delta", "name": "Delta"},
+                    {"id": "expansion", "name": "Production expansion", "type": "event"},
+                ],
+                "edges": [
+                    edge("gamma", "delta", "supplier", "E3", "Gamma supplies Delta."),
+                    edge(
+                        "expansion",
+                        "delta",
+                        "event_exposure",
+                        "E3",
+                        "The production expansion announcement identifies Delta as the operator.",
+                    ),
+                ],
+            }
+
+    workflow = ResearchWorkflow(selection, "Fixture Skill", corpus, LayeredFixture(), lambda: False, lambda *_: None)
+    status = workflow.run()
+    return workflow, status, searches, reviewed
+
+
+@pytest.mark.parametrize("depth, cutoff", [(1, False), (2, False), (3, False), (3, True)])
+def test_expansion_follows_reviewed_companies_and_keeps_earlier_branches(values, monkeypatch, depth, cutoff):
+    workflow, status, searches, reviewed = run_layered_fixture(values, monkeypatch, depth, cutoff)
+    actual = min(depth, 2) if cutoff else depth
+    assert status == ("partial" if cutoff else "completed")
+    graph = workflow.graph
+    assert graph["requested_depth"] == depth and graph["achieved_depth"] == actual
+    assert workflow.calls <= 2 + 3 * (depth - 1)
+    assert searches == ["Beta", "Gamma"][: depth - 1]
+    assert len(reviewed) == len(set(reviewed))
+    assert graph["edges"][0]["evidence_items"][0]["source_id"] == "E1"
+    if actual >= 2:
+        assert len(paths(graph)["gamma"]) == 2
+        assert {row["id"] for row in branch_view(graph, "market")["nodes"]} >= {values["target"], "beta", "board"}
+    if actual == 3:
+        assert len(paths(graph)["delta"]) == 3
+        events = branch_view(graph, "event")
+        assert [row["source_id"] for row in events["edges"][-1]["evidence_items"]] == ["E3"]
+    elif actual == 2:
+        assert next(row for row in graph["nodes"] if row["id"] == "delta")["context_only"]
+    else:
+        assert all(row["id"] != "delta" for row in graph["nodes"])

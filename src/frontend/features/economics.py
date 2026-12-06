@@ -4,7 +4,7 @@ import gradio as gr
 
 from src.data import current_market
 from src.engine.economics.config import economics_config
-from src.frontend.service.financial_views import financial_disclosures, financial_sections
+from src.frontend.service.financial_views import financial_disclosures, financial_section
 
 from ..common.callbacks import safe
 from ..common.components import plot, table
@@ -54,7 +54,7 @@ def render_economics(service, kind, shared_symbol=None, *, show_report=True):
             elem_id="financial-analysis-sections",
         )
         statement = table("财务明细", 360, elem_id="financial-statement-details", elem_classes=["home-semantic-table"])
-        finance_note = gr.Markdown()
+        finance_note = gr.Markdown("选择证券后点击读取数据。", elem_id="financial-statement-status")
         with gr.Accordion("财报披露记录", open=False):
             disclosure_status = gr.Markdown("读取财务数据后显示披露记录。")
             disclosures = table("报告期、公告日期与来源", 280, elem_id="financial-disclosures", compact=True)
@@ -76,8 +76,7 @@ def render_economics(service, kind, shared_symbol=None, *, show_report=True):
         )
 
         def show_statement(data, index):
-            *sections, note = financial_sections(data)
-            return sections[int(index or 0)], note
+            return financial_section(data, int(index or 0))
 
         for event in (raw.change, section.input):
             event(

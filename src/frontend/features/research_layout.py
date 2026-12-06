@@ -1,9 +1,11 @@
 """Stable research panels and tabs shared by embedded and standalone pages."""
 
+from contextlib import contextmanager
 from html import escape
 
 import gradio as gr
 
+from ..common.data_sources import risk_footer
 from ..common.navigation import navigation_config
 
 
@@ -26,5 +28,9 @@ def research_panels(view: str):
     )
 
 
+@contextmanager
 def research_panel(name: str):
-    return gr.Tab(name, id=name, elem_id=f"research-panel-{name}", render_children=False)
+    with gr.Tab(name, id=name, elem_id=f"research-panel-{name}", render_children=False) as panel:
+        yield panel
+        if name != "ai-analysis":
+            gr.HTML(risk_footer())

@@ -73,7 +73,11 @@ class RuleGraphJobs:
                     existing = self.store.get(lease_row["task_key"])
                 except ValueError:
                     continue
-                if existing.get("fingerprint") == fingerprint and existing["status"] in {"queued", "running"}:
+                if (
+                    existing.get("fingerprint") == fingerprint
+                    and existing["status"] in {"queued", "running"}
+                    and not self.store.cancelled(existing["run_id"])
+                ):
                     own_run("rule_graph", existing["run_id"], partial(self.store.cancel, existing["run_id"]))
                     return existing
             key = uuid4().hex

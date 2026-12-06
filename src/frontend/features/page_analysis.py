@@ -91,7 +91,7 @@ def render_page_analysis(blocks, module, service):
         preview = gr.HTML(elem_id="page-skill-preview", elem_classes=["no-i18n"])
         with gr.Accordion(ui["options"], open=False):
             task = gr.Dropdown([], label=ui["task"], interactive=True, elem_id="page-skill-task")
-        with gr.Accordion(ui["progress_tools"], open=False):
+        with gr.Accordion(ui["progress_tools"], open=True):
             scope = gr.JSON(label=ui["scope"])
             progress = gr.Textbox(label=ui["progress"], lines=5, max_lines=12, elem_id="page-skill-progress")
         events = gr.File(visible=False)

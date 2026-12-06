@@ -26,8 +26,11 @@ def public_url(url: str) -> None:
         raise BusinessError(ErrorCode.INVALID_PARAM, "网页下载仅允许公共网络地址")
 
 
-def download_document(url: str, *, check=None, deadline: float | None = None) -> tuple[str, bytes, str]:
+def download_document(
+    url: str, *, check=None, deadline: float | None = None, max_bytes: int | None = None
+) -> tuple[str, bytes, str]:
     policy = knowledge_config()
+    byte_limit = policy["max_upload_bytes"] if max_bytes is None else max_bytes
     current = str(url).strip()
     with network_session(public_only=True) as session:
         for _ in range(policy["download"]["max_redirects"] + 1):
@@ -50,7 +53,7 @@ def download_document(url: str, *, check=None, deadline: float | None = None) ->
                     if deadline is not None and monotonic() >= deadline:
                         raise TimeoutError("Document download deadline exceeded")
                     content.extend(block)
-                    if len(content) > policy["max_upload_bytes"]:
+                    if len(content) > byte_limit:
                         raise BusinessError(ErrorCode.INVALID_PARAM, "下载文档超过大小上限")
                 name = Path(unquote(urlsplit(current).path)).name or "webpage.html"
                 mime = response.headers.get("Content-Type", "").split(";")[0].lower()

@@ -1,10 +1,55 @@
 """Accounting periods and source semantics are checked independently of models."""
 
 import copy
+from threading import Event
 
 import pytest
+from playwright.sync_api import expect, sync_playwright
 
+from src.core.page_work import context
+from src.data.economics import EconomicDataSource
 from src.engine.economics.calculations import financial_periods, growth, numeric, statement_index
+from src.frontend import page_reads
+from src.frontend.service_dispatch import CallbackServices
+
+
+def test_balance_sheet_is_visible_before_other_financial_sources(cli_command, observations, monkeypatch):
+    release = Event()
+    original_read = page_reads.read
+
+    def fetch(_, name, *, symbol="", refresh=False):
+        if name != "balance":
+            assert release.wait(30)
+        return observations[name]
+
+    def read_local(name, args, kwargs):
+        if name == "economic_load":
+            with context(None):
+                return CallbackServices().economic_load(*args, **kwargs)
+        return original_read(name, args, kwargs)
+
+    monkeypatch.setattr(EconomicDataSource, "fetch", fetch)
+    monkeypatch.setattr(page_reads, "read", read_local)
+    with sync_playwright() as playwright, playwright.chromium.launch() as browser:
+        page = browser.new_page()
+        page.add_init_script("localStorage.setItem('all-in-one-ui-lang','zh')")
+        try:
+            page.goto(
+                cli_command.base_url + "/app/?module=market&view=stock&tab=financials&symbol=600519",
+                wait_until="domcontentloaded",
+            )
+            frame = page.frame_locator("iframe.workspace-frame.active")
+            load = frame.locator("#fundamentals-load")
+            expect(load).to_be_visible(timeout=90000)
+            frame.locator("#financial-analysis-sections").get_by_text("资产负债表", exact=True).click()
+            load.click()
+            expect(frame.locator("#financial-statement-status")).to_contain_text("其他财务来源仍在加载", timeout=15000)
+            expect(frame.locator("#financial-statement-details")).to_contain_text("总资产")
+            assert not release.is_set()
+            release.set()
+            expect(frame.locator("#fundamentals-status")).to_contain_text("快照", timeout=20000)
+        finally:
+            release.set()
 
 
 def test_quarter_conversion_ttm_and_yoy(observations):

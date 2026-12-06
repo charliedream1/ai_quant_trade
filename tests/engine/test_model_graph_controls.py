@@ -13,7 +13,9 @@ import yaml
 from src.agent.skill_runner.catalog import preview
 from src.agent.skill_runner.service import LocalSkillService
 from src.engine.market.model_graph.config import config
+from src.engine.market.model_graph.disclosures import control_claims, publication_date
 from src.engine.market.model_graph.generation import GraphGeneration
+from src.engine.market.model_graph.reference import listing_records
 from src.engine.market.model_graph.service import GraphResearchService
 from src.engine.market.model_graph.transport import text_only_process
 from src.engine.market.model_graph.validation import connected_view, validate_graph
@@ -96,10 +98,37 @@ def test_research_visual_preserves_labels_and_does_not_invent_price_metrics(valu
     graph = validate_graph(values, original(values), request(values))
     figure = model_relation_figure(graph, values["target"])
     lines = [trace for trace in figure.data if trace.mode == "lines"]
-    assert lines[0].name == graph["edges"][0]["relation_label"]
+    assert lines[0].name == "Supplier to customer · Source-stated"
+    localized = model_relation_figure(graph, values["target"], "zh")
+    assert localized.data[0].name == "供货关系 · 原文支持"
     assert "权重" not in str(lines[0].hovertext)
     assert all("涨跌" not in (trace.hovertemplate or "") for trace in figure.data)
     assert any(annotation.showarrow for annotation in figure.layout.annotations)
+
+
+def test_research_visual_spreads_branches_and_keeps_single_chains_layered(values, monkeypatch):
+    from src.engine.market.model_graph.topology import branch_view
+    from src.frontend.service.model_relation_visuals import model_relation_figure
+    from tests.engine.test_model_relation_graph import run_layered_fixture
+
+    workflow, status, _, _ = run_layered_fixture(values, monkeypatch, 3)
+    assert status == "completed"
+    graph = workflow.graph
+    overview = model_relation_figure(graph, values["target"], "zh")
+    assert overview.layout.xaxis.visible is False
+    positions = {
+        record[0]: (x, y)
+        for trace in overview.data
+        if trace.mode == "markers+text"
+        for x, y, record in zip(trace.x, trace.y, trace.customdata, strict=True)
+    }
+    assert positions[values["target"]] == (0, 0)
+    assert len(set(positions.values())) == len(graph["nodes"])
+    assert any(y > 0 for _, y in positions.values()) and any(y < 0 for _, y in positions.values())
+    chain = branch_view(graph, "event")
+    figure = model_relation_figure(chain, values["target"], "zh")
+    assert figure.layout.xaxis.visible is True
+    assert all(y == 0 for trace in figure.data if trace.mode == "markers+text" for y in trace.y)
 
 
 def test_historical_undated_source_is_candidate_and_bad_interval_fails(values):
@@ -209,14 +238,10 @@ def test_react_discovery_is_not_evidence_until_original_read(client, monkeypatch
 
     class PlanningGeneration(FixtureGeneration):
         def complete(self, prompt):
-            if len(self.calls) < 2:
+            if not self.calls:
                 self.calls.append({"model": "explicit-planning-fixture"})
-                return (
-                    {"action": "search", "query": "Original source"}
-                    if len(self.calls) == 1
-                    else {"action": "read", "url": "https://example.org/original"}
-                )
-            if len(self.calls) == 2:
+                return {"action": "read", "url": "https://example.org/original"}
+            if len(self.calls) == 1:
                 self.calls.append({"model": "explicit-planning-fixture"})
                 return copy.deepcopy(values)
             return super().complete(prompt)
@@ -230,6 +255,58 @@ def test_react_discovery_is_not_evidence_until_original_read(client, monkeypatch
     monkeypatch.setattr(EvidenceCorpus, "search", search)
     monkeypatch.setattr(EvidenceCorpus, "read", lambda corpus, url: corpus.add("Original", values["text"], url=url))
     service = GraphResearchService()
-    run = service.start({"symbol": values["target"], "market": "CN"})
+    run = service.start({"symbol": values["target"], "market": "CN", "depth": 1})
     assert wait(service, run["run_id"])["status"] == "completed"
-    assert len(service.store.result(run["run_id"])["calls"]) == 4
+    assert len(service.store.result(run["run_id"])["calls"]) == 3
+
+
+def test_listing_dimensions_require_source_specific_relationships():
+    selection = {"symbol": "600519", "company_name": "Alpha", "market": "CN", "as_of": "2026-10-31"}
+    source_data = {
+        "profile": ({"公司简介": "目前控股股东为示例集团。"}, "https://example.org/profile"),
+        "capital": {
+            "jjcg": [
+                {"HOLDER_NAME": "示例ETF", "REPORT_DATE": "2026-09-30", "FUND_CODE": "510000"},
+                {"HOLDER_NAME": "示例ETF联接", "REPORT_DATE": "2026-09-30", "FUND_CODE": "000000"},
+                {"HOLDER_NAME": "未披露ETF", "REPORT_DATE": "2026-11-30", "FUND_CODE": "510001"},
+            ]
+        },
+        "operations": {
+            "zygcfx": [
+                {"MAINOP_TYPE": "2", "REPORT_DATE": "2026-09-30", "ITEM_NAME": "公开产品", "MBI_RATIO": 0.5},
+                {"MAINOP_TYPE": "3", "REPORT_DATE": "2026-09-30", "ITEM_NAME": "国内"},
+            ]
+        },
+        "filings": [{"art_code": "AN20261031001", "title": "定期公告", "notice_date": "2026-10-31"}],
+        "news": [{"title": "Another issuer", "url": "https://example.org/news", "published_at": "2026-10-30"}],
+    }
+    records = listing_records(selection, source_data)
+    assert {row["edge"]["relation_type"] for row in records} == {
+        "control",
+        "fund_holding",
+        "product",
+        "operates_in",
+        "issuer_filing",
+    }
+    holding = next(row for row in records if row["edge"]["relation_type"] == "fund_holding")
+    assert holding["title"] == "示例ETF" and holding["report_period"] == "2026-09-30"
+    assert holding["published_at"] is None
+
+
+def test_issuer_notes_establish_named_direct_links_without_promoting_mentions():
+    pages = [
+        "样本乙方股份有限公司 2025 年度财务报表附注\n"
+        "本公司母公司为样本甲投资有限公司。样本甲投资有限公司实际控制方为\n样本母集团股份有限公司。"
+        "样本外集团股份有限公司实际控制方为无关股东股份有限公司。",
+        "样本乙方股份有限公司 2025 年度财务报表附注\n"
+        "本期取得股权后，本公司仍对样本丙科技有限公司实施控制。本公司与其他公司存在采购往来。",
+    ]
+    issuer, period, claims = control_claims(pages)
+    assert issuer == "样本乙方股份有限公司" and period == "2025-12-31"
+    assert [(item["source"], item["target"]) for item in claims] == [
+        ("样本甲投资有限公司", issuer),
+        ("样本母集团股份有限公司", "样本甲投资有限公司"),
+        (issuer, "样本丙科技有限公司"),
+    ]
+    assert publication_date("https://static.cninfo.com.cn/finalpage/2026-04-24/1225000000.PDF") == "2026-04-24"
+    assert publication_date("https://example.org/finalpage/2026-04-24/1225000000.PDF") is None

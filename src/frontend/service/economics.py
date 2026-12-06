@@ -11,7 +11,7 @@ from plotly.subplots import make_subplots
 
 from src.agent.model_catalog import list_models
 from src.core.exceptions import BusinessError, ErrorCode
-from src.core.panel_updates import panel_ready
+from src.core.panel_updates import OBSERVATION_READY, panel_ready
 from src.core.redaction import redact_text
 from src.data import current_market
 from src.engine.economics.config import economics_config, macro_indicator_guide
@@ -156,17 +156,26 @@ class EconomicUIMixin:
                 except ValueError as exc:
                     raise BusinessError(ErrorCode.INVALID_PARAM, "Use a calendar-quarter endpoint YYYY-MM-DD") from exc
         service = EconomicAnalysis()
-        snapshot = (
-            service.macro(series, refresh=refresh, market=current_market())
-            if kind == "macro"
-            else service.fundamentals(
-                symbol,
-                period=period,
-                peers=[p.strip() for p in peers.split(",") if p.strip()],
-                refresh=refresh,
-                market=current_market(),
+
+        def publish(section, value):
+            if section == "financial.balance":
+                panel_ready(3, value)
+
+        token = OBSERVATION_READY.set(publish)
+        try:
+            snapshot = (
+                service.macro(series, refresh=refresh, market=current_market())
+                if kind == "macro"
+                else service.fundamentals(
+                    symbol,
+                    period=period,
+                    peers=[p.strip() for p in (peers or "").split(",") if p.strip()],
+                    refresh=refresh,
+                    market=current_market(),
+                )
             )
-        )
+        finally:
+            OBSERVATION_READY.reset(token)
         status = "快照 `" + snapshot["snapshot_id"] + "` · " + snapshot["scope"]
         if snapshot["gaps"]:
             status += "\n\n" + "；".join(snapshot["gaps"])

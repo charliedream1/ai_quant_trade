@@ -1,25 +1,24 @@
 """Explicit Skill graph actions; read/filter/export never regenerate a result."""
 
-from datetime import date
 from html import escape
 from uuid import uuid4
 
 import gradio as gr
 
 from src.agent.cli_catalog import catalog_config
-from src.agent.composer_config import cli_choices
+from src.agent.composer_config import cli_choices, composer_config
+from src.core.exceptions import BusinessError
 from src.core.page_work import CURRENT_PAGE
 from src.data import current_market
+from src.engine.insights.execution import public_feedback
 from src.engine.market.model_graph.config import config
-from src.engine.market.model_graph.generation import availability
 from src.engine.market.model_graph.service import GraphResearchService
+from src.engine.market.model_graph.topology import branch_edges, branch_view, paths
 from src.frontend.common.callbacks import safe
 from src.frontend.common.composer_catalog import bind_cli_catalog
-from src.frontend.service.graph_progress import MODEL_IDLE, READY, RUNNING, graph_status
+from src.frontend.service.graph_progress import MODEL_IDLE, READY, RUNNING, graph_status, status_label
 from src.frontend.service.model_relation_visuals import model_relation_figure
 from src.frontend.service.stock_research import matches_security
-
-describe_status = graph_status
 
 CLI_PHASES = {
     "started": ("已启动", "Started"),
@@ -54,35 +53,117 @@ def cli_log_markup(entries):
     return '<ol class="graph-cli-log no-i18n" aria-live="polite">' + "".join(lines[-40:]) + "</ol>"
 
 
-def render_result(identifier, include_inferences):
+def render_result(identifier, include_inferences, branch, language="zh"):
     if not identifier:
         return MODEL_IDLE, {}, None, ""
     service = GraphResearchService()
     row = service.detail(identifier)
     if row["status"] not in {"completed", "partial"}:
-        return f"{identifier}: {row['status']}", {}, None, ""
+        return graph_status(row, model=True), {}, None, ""
     graph = service.result(identifier, include_inferences)
-    figure = model_relation_figure(graph, row["request"]["symbol"])
+    depth = graph.get("requested_depth", row["request"]["depth"])
+    actual = graph.get("achieved_depth", max(node.get("layer", 0) for node in graph["nodes"]))
+    counts: dict[int, int] = {}
+    for node in graph["nodes"]:
+        layer = node.get("layer", 0)
+        counts[layer] = counts.get(layer, 0) + 1
+    layers = " · ".join(
+        f"第 {layer} 层 {count} 个" if language == "zh" else f"L{layer} {count}"
+        for layer, count in sorted(counts.items())
+    )
+    reasons = config()["ui"]["stop_reasons"]
+    zh, en = (
+        reasons.get(graph.get("stop_reason"), ("", "")) if actual < depth or row["status"] == "partial" else ("", "")
+    )
+    coverage = branch_edges(graph)
+    labels = config()["ui"]["branch_labels"]
+    locale = 0 if language == "zh" else 1
+    counts_text = "".join(
+        f"<li><strong>{escape(label[locale])}</strong> <span>{len(coverage.get(key, []))}</span></li>"
+        for key, label in labels.items()
+    )
+    model_calls = graph.get("model_calls_attempted", len(graph.get("calls", [])))
+    summary = (
+        f'<div class="model-graph-summary no-i18n"><strong>{escape(row["request"]["symbol"])}</strong>'
+        f" · {escape(row['request']['market'])} · {escape(row['request']['as_of'])}<br>"
+        f"{bilingual(f'公司关系 {actual}/{depth} 层', f'Company relationships {actual}/{depth} layers')} · {layers}"
+        f"{f'<p>{bilingual(zh, en)}</p>' if zh else ''}"
+        f"<p>{bilingual(f'模型调用 {model_calls} 次', f'Model calls {model_calls}')}</p>"
+        f'<ul class="model-graph-coverage">{counts_text}</ul></div>'
+    )
+    graph = branch_view(graph, branch or "all")
+    figure = model_relation_figure(graph, row["request"]["symbol"], language)
     return (
-        f"{row['request']['symbol']} · {row['request']['market']} · {row['request']['as_of']} · "
-        f"{identifier}: {row['status']} · {len(graph['edges'])} visible edges",
+        summary,
         graph,
         figure,
-        evidence_markup(graph),
+        evidence_markup(graph, language=language),
     )
 
 
-def evidence_markup(graph):
+def bilingual(zh, en):
+    return f'<span lang="zh">{escape(zh)}</span><span lang="en">{escape(en)}</span>'
+
+
+def path_markup(graph, nodes, language):
+    parts = []
+    for key, edges in paths(graph).items():
+        if not edges:
+            continue
+        node = nodes[key]
+        layer = f"第 {node['layer']} 层" if language == "zh" else f"L{node['layer']}"
+        parts.append(
+            f'<details data-graph-path="{escape(key)}"><summary>{layer} · {escape(node["name"])}</summary><ol>'
+        )
+        for edge in edges:
+            title = f"{nodes[edge['source']]['name']} → {nodes[edge['target']]['name']}"
+            parts.append(
+                f'<li><button type="button" data-graph-open-edge="{edge["edge_id"]}">{escape(title)}</button></li>'
+            )
+        parts.append("</ol></details>")
+    return "".join(parts)
+
+
+def evidence_markup(graph, interactive=True, language="zh"):
     parts = []
     sources = {row["id"]: row for row in graph.get("evidence", [])}
+    nodes = {row["id"]: row for row in graph["nodes"]}
     for edge in graph.get("edges", []):
-        header = escape(f"{edge['source']} → {edge['target']} · {edge['relation_type']} · {edge['classification']}")
-        parts.append("<details><summary>" + header + "</summary><p>" + escape(edge["description"]) + "</p>")
+        relation = config()["relations"][edge["relation_type"]]
+        connector = " ↔ " if relation["direction"] == "undirected" else " → "
+        header = escape(nodes[edge["source"]]["name"] + connector + nodes[edge["target"]]["name"])
+        labels = config()["ui"]["evidence_labels"]
+        zh, en = labels["expired" if edge["expired"] else edge["classification"]]
+        label = (
+            bilingual(f"{relation['zh']} · {zh}", f"{relation['label']} · {en}")
+            if interactive
+            else escape(f"{relation['zh']} · {zh}" if language == "zh" else f"{relation['label']} · {en}")
+        )
+        parts.append(f'<details data-graph-evidence="{escape(edge["edge_id"])}"><summary>{header} · {label}</summary>')
+        parts.append(f"<p>{escape(edge['description'])}</p>")
         parts.append("<p>" + escape(edge.get("review_reason", "")) + "</p>")
-        parts.append("<p>" + escape(edge.get("temporal_status", "")) + "</p>")
+        if edge.get("data_source") == "listing_record":
+            parts.append("<p>" + ("上市公司公开资料" if language == "zh" else "Public listing record") + "</p>")
+        elif edge.get("data_source") == "issuer_disclosure":
+            parts.append(
+                "<p>"
+                + ("财报原文中的明确关系" if language == "zh" else "Explicit relationship in issuer notes")
+                + "</p>"
+            )
         for original in edge["evidence_items"]:
             parts.append("<blockquote>" + escape(original["quote"]) + "</blockquote>")
-            parts.append("<p>" + escape(str(original["published_at"] or "Undated original; observed now")) + "</p>")
+            if original.get("report_period"):
+                stamp = ("报告期 " if language == "zh" else "Report period ") + original["report_period"]
+            elif original["published_at"]:
+                stamp = ("发布日期 " if language == "zh" else "Published ") + original["published_at"]
+            else:
+                stamp = ("采集日期 " if language == "zh" else "Observed ") + str(original.get("first_seen_at") or "")[
+                    :10
+                ]
+            parts.append("<p>" + escape(stamp) + "</p>")
+            if original.get("report_period") and original.get("published_at"):
+                publication = "发布日期 " if language == "zh" else "Published "
+                parts.append(f"<p>{publication}{escape(original['published_at'])}</p>")
             if original["url"]:
                 parts.append(
                     '<a target="_blank" rel="noopener noreferrer" href="'
@@ -96,81 +177,129 @@ def evidence_markup(graph):
             source = sources.get(original["source_id"])
             if source:
                 parts.append(
-                    "<details><summary>Frozen original context</summary><pre>"
+                    (
+                        "<details><summary>原文上下文</summary><pre>"
+                        if language == "zh"
+                        else "<details><summary>Frozen original context</summary><pre>"
+                    )
                     + escape(source["text"])
                     + "</pre></details>"
                 )
         parts.append("</details>")
-    return "".join(parts) or "<p>No supported edges in the current filter.</p>"
+    if not parts:
+        return (
+            "<p>这个维度暂无可核实的关系。</p>"
+            if language == "zh"
+            else "<p>No supported relationships in this branch.</p>"
+        )
+    navigation = f'<div class="model-graph-paths">{path_markup(graph, nodes, language)}</div>' if interactive else ""
+    return navigation + "".join(parts)
 
 
 def render_model_graph_panel(symbol=None):
     service = GraphResearchService()
+    policy = config()
+    default_backend = policy["default_backend"]
+    default_model = catalog_config()["workbuddy_free_model"] if default_backend == "workbuddy" else ""
+    backends = {key: label for label, key in cli_choices(policy["providers"])}
+
+    def selection_summary(provider, name):
+        label = backends.get(provider, provider)
+        return f"{label} · {name}" if name else label
+
     with gr.Group(elem_id="model-relation-panel") as panel:
         with gr.Column():
-            gr.Markdown("点击生成后开始 CLI 研究。查看、筛选和导出使用已保存结果，图谱标明事实与推断。")
             with gr.Row():
                 if symbol is None:
                     symbol = gr.Textbox(label="图谱标的", value="")
-                backend = gr.Dropdown(
-                    cli_choices(config()["providers"]), value=config()["default_backend"], label="图谱 CLI"
+                depth = gr.Radio(
+                    policy["ui"]["depth_choices"],
+                    value=policy["limits"]["default_depth"],
+                    label="公司关系层数",
+                    elem_id="model-graph-depth",
+                    interactive=True,
                 )
-                initial_model = catalog_config()["workbuddy_free_model"]
-                model = gr.Dropdown(
-                    [(initial_model, initial_model)],
-                    value=initial_model,
-                    allow_custom_value=True,
-                    label="CLI 模型（留空使用默认值）",
-                    elem_id="model-graph-cli-model",
-                )
-                reload_models = gr.Button("刷新模型", scale=0)
-                effort = gr.Dropdown(["", "low", "medium", "high", "xhigh"], value="", label="思考强度")
-            catalog_note = gr.Markdown()
-            bind_cli_catalog(backend, model, reload_models, catalog_note, config()["default_backend"])
-            with gr.Row():
-                as_of = gr.Textbox(value=date.today().isoformat(), label="图谱截至日期")
-                lookback = gr.Number(value=config()["limits"]["lookback_days"], precision=0, label="来源回看天数")
-                depth = gr.Slider(1, config()["limits"]["rounds"], value=1, step=1, label="最大研究轮次")
-            urls = gr.Textbox(label="公开原文链接（每行一条）", lines=3)
-            with gr.Accordion("授权知识库证据", open=False):
-                library = gr.Textbox(label="知识库（可选）")
-                document_ids = gr.Textbox(label="文档 ID（逗号分隔，可选）")
-                session = gr.Textbox(label="附件会话（可选）")
-            with gr.Row():
                 generate = gr.Button("用 Skill 生成图谱", variant="primary", elem_id="model-graph-generate")
-                cancel = gr.Button("停止图谱研究", elem_id="model-graph-cancel")
-                refresh = gr.Button("刷新图谱进度")
-                check = gr.Button("检查 CLI 可用性")
+                cancel = gr.Button("停止图谱研究", elem_id="model-graph-cancel", elem_classes=["route-control"])
+            provider_summary = gr.Markdown(selection_summary(default_backend, default_model))
             status = gr.HTML(MODEL_IDLE, elem_id="model-graph-status")
-            providers = gr.JSON(label="CLI 可用状态")
-            identifier = gr.Textbox(label="图谱运行 ID", elem_id="model-graph-run-id")
+            with gr.Accordion("高级设置", open=False) as advanced:
+                with gr.Row():
+                    backend = gr.Dropdown(cli_choices(policy["providers"]), value=default_backend, label="图谱 CLI")
+                    model = gr.Dropdown(
+                        [default_model] if default_model else [],
+                        value=default_model or None,
+                        allow_custom_value=True,
+                        label="CLI 模型（留空使用默认值）",
+                        elem_id="model-graph-cli-model",
+                    )
+                    reload_models = gr.Button("刷新模型", scale=0)
+                    effort = gr.Dropdown(choices=[], value=None, label="思考强度", visible=False)
+                catalog_note = gr.Markdown()
+                with gr.Row():
+                    as_of = gr.Textbox(label="图谱截至日期", placeholder="YYYY-MM-DD")
+                    lookback = gr.Number(value=policy["limits"]["lookback_days"], precision=0, label="来源回看天数")
+                urls = gr.Textbox(label="公开原文链接（每行一条）", lines=2)
+                with gr.Accordion("授权知识库证据", open=False):
+                    library = gr.Textbox(label="知识库（可选）")
+                    document_ids = gr.Textbox(label="文档 ID（逗号分隔，可选）")
+                    session = gr.Textbox(label="附件会话（可选）")
+            bind_cli_catalog(backend, model, reload_models, catalog_note, default_backend, load_event=advanced.expand)
+            efforts = composer_config()["backends"]
+
+            def effort_options(provider):
+                choices = [value for value in efforts[provider]["efforts"] if value] if provider != "workbuddy" else []
+                return gr.update(choices=choices, value=None, visible=bool(choices))
+
+            backend.change(effort_options, inputs=backend, outputs=effort, queue=False)
+            backend.change(selection_summary, [backend, model], provider_summary, queue=False)
+            model.change(selection_summary, [backend, model], provider_summary, queue=False)
+            identifier = gr.Textbox(label="图谱运行 ID", elem_id="model-graph-run-id", elem_classes=["route-control"])
+            language = gr.Textbox(value="zh", elem_id="model-graph-language", elem_classes=["route-control"])
             opened_identifier = gr.State("")
             polling = gr.Timer(value=1, active=False)
             ready = gr.Textbox(value="", interactive=False, elem_classes=["route-control"])
-            history = gr.Dropdown([], label="历史图谱", interactive=True)
-            history_refresh = gr.Button("刷新图谱历史")
-            include = gr.Checkbox(label="显示模型推断及过期候选", value=False, elem_id="model-graph-include")
-            with gr.Accordion("图谱研究事件", open=False):
-                events = gr.JSON(label="图谱研究进度")
-            with gr.Accordion("CLI 运行日志", open=True):
+            with gr.Accordion("历史图谱", open=False, elem_id="model-graph-history-panel") as history_panel:
+                history = gr.Dropdown([], label="历史图谱", interactive=True, elem_id="model-graph-history")
+            with gr.Row(elem_id="model-graph-filters"):
+                branch = gr.Radio(
+                    policy["expansion"]["branches"],
+                    value="all",
+                    label="关系视图",
+                    elem_id="model-graph-branch",
+                    interactive=True,
+                )
+                include = gr.Checkbox(
+                    label="显示模型推断及过期候选", value=False, elem_id="model-graph-include", interactive=True
+                )
+            gr.HTML(
+                bilingual("左右滑动查看完整图谱", "Swipe horizontally to explore the graph"),
+                elem_id="model-graph-scroll-hint",
+                elem_classes=["no-i18n"],
+            )
+            with gr.Column(elem_id="model-graph-viewport", min_width=0):
+                plot = gr.Plot(elem_id="model-graph-plot", elem_classes=["no-i18n"], show_label=False)
+            with gr.Accordion("关系路径与证据", open=True, elem_id="model-graph-evidence-panel"):
+                evidence = gr.HTML(elem_id="model-graph-evidence", elem_classes=["no-i18n"])
+            with gr.Accordion("CLI 运行日志", open=True, elem_id="model-graph-log-panel"):
                 cli_log = gr.HTML(elem_id="model-graph-cli-log")
-            view = gr.Button("打开已保存图谱", elem_id="model-graph-open")
-            plot = gr.Plot(label="个股关系图谱与证据", elem_id="model-graph-plot")
-            evidence = gr.HTML(elem_id="model-graph-evidence", elem_classes=["no-i18n"])
-            result = gr.JSON(label="已保存图谱结果", elem_classes=["no-i18n"])
-            export = gr.Button("导出当前图谱", elem_id="model-graph-export")
-            artifact = gr.File(label="下载图谱 JSON")
-            html_export = gr.Button("保存关系图谱 HTML", elem_id="model-graph-html-export")
-            html_preview = gr.HTML(elem_id="model-graph-html-preview")
-            html_file = gr.File(label="关系图谱 HTML")
+                events = gr.State([])
+            result = gr.State({})
+            with gr.Accordion("导出图谱", open=False, elem_id="model-graph-downloads"):
+                with gr.Row():
+                    export = gr.Button("导出当前图谱", elem_id="model-graph-export")
+                    html_export = gr.Button("保存关系图谱 HTML", elem_id="model-graph-html-export")
+                artifact = gr.File(label="下载图谱 JSON")
+                html_preview = gr.HTML(elem_id="model-graph-html-preview")
+                html_file = gr.File(label="关系图谱 HTML")
 
-            def start(target, provider, name, reasoning, end, days, rounds, public_urls, lib, ids, attachment):
+            def start(target, provider, name, reasoning, end, days, rounds, public_urls, lib, ids, attachment, locale):
                 request = {
                     "symbol": target,
                     "market": current_market(),
                     "backend": provider,
                     "model_name": name,
-                    "reasoning_effort": reasoning,
+                    "reasoning_effort": reasoning or "",
                     "as_of": end,
                     "lookback_days": int(days),
                     "depth": int(rounds),
@@ -178,6 +307,7 @@ def render_model_graph_panel(symbol=None):
                     "library_name": lib,
                     "document_ids": [int(item.strip()) for item in ids.split(",") if item.strip()],
                     "session_id": attachment,
+                    "language": locale,
                 }
                 row = service.start(request)
                 return (
@@ -192,9 +322,42 @@ def render_model_graph_panel(symbol=None):
                     row["run_id"],
                 )
 
+            def submit(*args):
+                try:
+                    return start(*args)
+                except (ValueError, BusinessError, OSError) as exc:
+                    return (
+                        "",
+                        f'<p role="alert">{escape(public_feedback(str(exc)))}</p>',
+                        gr.update(active=False),
+                        "",
+                        None,
+                        "",
+                        {},
+                        "",
+                        "",
+                    )
+
             generate.click(
-                safe(start, cancel_outputs=9),
-                inputs=[symbol, backend, model, effort, as_of, lookback, depth, urls, library, document_ids, session],
+                lambda: '<p role="status">正在提交图谱任务…</p>',
+                outputs=status,
+                queue=False,
+            ).then(
+                safe(submit, cancel_outputs=9),
+                inputs=[
+                    symbol,
+                    backend,
+                    model,
+                    effort,
+                    as_of,
+                    lookback,
+                    depth,
+                    urls,
+                    library,
+                    document_ids,
+                    session,
+                    language,
+                ],
                 outputs=[identifier, status, polling, ready, plot, evidence, result, cli_log, opened_identifier],
                 queue=False,
                 show_progress="hidden",
@@ -233,7 +396,6 @@ def render_model_graph_panel(symbol=None):
                 queue=False,
                 show_progress="hidden",
             )
-            check.click(safe(availability), outputs=providers)
 
             def cancel_run(key):
                 if not key:
@@ -242,18 +404,12 @@ def render_model_graph_panel(symbol=None):
                 return graph_status(row, model=True, stopping=row["status"] in RUNNING)
 
             cancel.click(safe(cancel_run), inputs=identifier, outputs=status, queue=False, show_progress="hidden")
-            refresh.click(
-                safe(poll, cancel_outputs=5),
-                inputs=identifier,
-                outputs=[status, events, polling, ready, cli_log],
-                queue=False,
-            )
-            history_refresh.click(
+            history_panel.expand(
                 safe(
-                    lambda target: gr.update(
+                    lambda target, locale: gr.update(
                         choices=[
                             (
-                                f"{row['request']['symbol']} · {row['status']} · "
+                                f"{row['request']['symbol']} · {status_label(row['status'], locale)} · "
                                 f"{row['request']['as_of']} · {row['created_at']}",
                                 row["run_id"],
                             )
@@ -262,7 +418,7 @@ def render_model_graph_panel(symbol=None):
                         ]
                     )
                 ),
-                inputs=symbol,
+                inputs=[symbol, language],
                 outputs=history,
             )
             view_outputs = [status, result, plot, evidence]
@@ -282,29 +438,63 @@ def render_model_graph_panel(symbol=None):
                     return tuple(gr.skip() for _ in stale_outputs)
                 return MODEL_IDLE, {}, None, "", "", [], gr.update(active=False), "", None, "", None
 
-            history.change(lambda key: key, inputs=history, outputs=identifier, queue=False)
             identifier.change(clear_open_graph, [identifier, opened_identifier], stale_outputs, queue=False)
 
-            def open_saved_graph(key, include_inferences):
+            def open_saved_graph(key, include_inferences, selected_branch, locale):
                 entries = service.store.events(key) if key else []
-                return (*render_result(key, include_inferences), cli_log_markup(entries), entries, key)
+                return (
+                    *render_result(key, include_inferences, selected_branch, locale),
+                    cli_log_markup(entries),
+                    entries,
+                    key,
+                    key or "",
+                    gr.update(active=False),
+                    None,
+                    "",
+                    None,
+                )
 
-            view.click(
-                safe(open_saved_graph, cancel_outputs=7),
-                [identifier, include],
-                [*view_outputs, cli_log, events, opened_identifier],
+            history.input(
+                safe(open_saved_graph, cancel_outputs=12),
+                [history, include, branch, language],
+                [
+                    *view_outputs,
+                    cli_log,
+                    events,
+                    opened_identifier,
+                    identifier,
+                    polling,
+                    artifact,
+                    html_preview,
+                    html_file,
+                ],
+                queue=False,
             )
-            include.change(safe(render_result, cancel_outputs=4), [identifier, include], view_outputs)
+            for control in (include, branch):
+                control.input(
+                    safe(render_result, cancel_outputs=4),
+                    [identifier, include, branch, language],
+                    view_outputs,
+                    queue=False,
+                )
 
-            def render_ready(completed, key, include_inferences):
+            def relocalize(key, include_inferences, selected_branch, locale):
+                if not key or service.detail(key)["status"] not in READY:
+                    return (gr.skip(),) * 4
+                return render_result(key, include_inferences, selected_branch, locale)
+
+            language.change(
+                safe(relocalize, cancel_outputs=4), [identifier, include, branch, language], view_outputs, queue=False
+            )
+
+            def render_ready(completed, key, include_inferences, selected_branch, locale):
                 if not completed or completed != key:
                     return gr.skip(), gr.skip(), gr.skip(), gr.skip()
-                status_text, *outputs = render_result(key, include_inferences)
-                return status_text + " · 100%", *outputs
+                return render_result(key, include_inferences, selected_branch, locale)
 
             ready.change(
                 safe(render_ready, cancel_outputs=4),
-                inputs=[ready, identifier, include],
+                inputs=[ready, identifier, include, branch, language],
                 outputs=view_outputs,
                 queue=False,
                 show_progress="hidden",
@@ -316,26 +506,36 @@ def render_model_graph_panel(symbol=None):
 
             export.click(safe(export_saved), inputs=identifier, outputs=artifact)
 
-            def save_html(key, with_inferences):
+            def save_html(key, with_inferences, selected_branch, locale):
                 row = service.detail(key)
-                graph = service.result(key, with_inferences)
-                title = escape(f"{row['request']['symbol']} · {row['request']['as_of']} · Relationship report")
+                graph = branch_view(service.result(key, with_inferences), selected_branch)
+                locale = "en" if locale == "en" else "zh"
+                label = "关系图谱报告" if locale == "zh" else "Relationship report"
+                title = escape(f"{row['request']['symbol']} · {row['request']['as_of']} · {label}")
                 document = (
-                    '<!doctype html><html lang="en"><meta charset="utf-8">'
+                    f'<!doctype html><html lang="{locale}"><meta charset="utf-8">'
                     '<meta name="viewport" content="width=device-width,initial-scale=1">'
-                    f"<title>{title}</title><main><h1>{title}</h1>{evidence_markup(graph)}</main></html>"
+                    f"<title>{title}</title><main><h1>{title}</h1>{evidence_markup(graph, interactive=False, language=locale)}</main></html>"
                 )
-                filename = "report-with-inferences.html" if with_inferences else "report.html"
+                mode = "-with-inferences" if with_inferences else ""
+                suffix = (
+                    f"-{selected_branch}"
+                    if selected_branch in dict(policy["expansion"]["branches"]).values() and selected_branch != "all"
+                    else ""
+                )
+                filename = f"report{suffix}{mode}{'-en' if locale == 'en' else ''}.html"
                 path = service.store.directory(key) / filename
                 temporary = path.with_name(f"{uuid4().hex}.pending")
                 temporary.write_text(document, encoding="utf-8")
                 temporary.replace(path)
                 return (
-                    f'<iframe sandbox title="Relationship report" srcdoc="{escape(document)}" style="width:100%;height:440px;border:0"></iframe>',
+                    f'<iframe sandbox title="{label}" srcdoc="{escape(document)}" style="width:100%;height:440px;border:0"></iframe>',
                     str(path),
                 )
 
-            html_export.click(safe(save_html), inputs=[identifier, include], outputs=[html_preview, html_file])
+            html_export.click(
+                safe(save_html), inputs=[identifier, include, branch, language], outputs=[html_preview, html_file]
+            )
             symbol.change(
                 lambda: (
                     "",

@@ -5,6 +5,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import gradio as gr
+import pandas as pd
 
 from src.core.config import get_settings
 from src.core.diagnostics_config import diagnostics_config
@@ -29,7 +30,8 @@ from .research_layout import research_panel, research_panels, research_tabs
 def render_stock_analysis(service: DomainHandler, default_relation_types: list[str], stock_symbol: gr.Textbox) -> None:
     search_url = escape(get_settings().api_prefix + "/securities/search", quote=True)
     gr.HTML(
-        f'<div id="stock-suggestions" data-url="{search_url}" role="listbox" hidden></div>',
+        f'<div id="stock-suggestions" data-url="{search_url}" role="listbox" aria-label="证券候选" hidden></div>'
+        '<p id="stock-search-status" role="status"></p>',
         elem_id="stock-suggestions-block",
     )
     with gr.Column(elem_id="stock-analysis-security"):
@@ -144,7 +146,12 @@ def render_stock_analysis(service: DomainHandler, default_relation_types: list[s
                     label="综合评分",
                     elem_classes=["chart-panel"],
                 )
-                stock_finance = _table("技术指标解读", 320, elem_id="stock-indicator-readings")
+                stock_finance = _table(
+                    "技术指标解读",
+                    320,
+                    elem_id="stock-indicator-readings",
+                    value=pd.DataFrame([{"指标": "分析技术指标", "数值": None, "解读": "查询后显示技术指标解读。"}]),
+                )
             with gr.Accordion("自选管理", open=False):
                 stock_watch_group = gr.Number(label="自选分组 ID", precision=0)
                 stock_add_watch = gr.Button("加入自选")

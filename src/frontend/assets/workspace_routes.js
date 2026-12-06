@@ -507,7 +507,9 @@
       window.open(target.href, "_blank", "noopener");
     } else openReport();
   });
-  window.addEventListener("aiquant:language-changed", setReportLanguage);
+  const setGraphLanguage = () => setReportField("model-graph-language", document.documentElement.dataset.uiLang || "zh");
+  window.addEventListener("aiquant:language-changed", () => { setReportLanguage(); setGraphLanguage(); });
+  document.addEventListener("aiquant:research-page-shown", setGraphLanguage);
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") closeReport();
   });

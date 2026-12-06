@@ -1048,7 +1048,7 @@ button.secondary {
   flex: 1 1 520px !important;
 }
 input, textarea { font-variant-numeric: tabular-nums; }
-footer { display: none !important; }
+main.app > footer:not(.investment-risk) { display: none !important; }
 .ai-dashboard-entry,
 .ai-workbench-overview {
   margin: 12px 0 14px;

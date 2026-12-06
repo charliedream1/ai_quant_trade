@@ -3,6 +3,43 @@
   if (window.__aiQuantRuntimeStarted) return;
   window.__aiQuantRuntimeStarted = true;
   __AI_CONSOLE_RUNTIME__
+
+  const showGraphEvidence = (attribute, key) => {
+    const evidence = document.getElementById("model-graph-evidence");
+    const target = [...(evidence?.querySelectorAll(`[${attribute}]`) || [])]
+      .find((row) => row.getAttribute(attribute) === key);
+    if (!target) return;
+    target.open = true;
+    target.scrollIntoView({block: "nearest"});
+  };
+  const boundGraphs = new WeakSet();
+  document.addEventListener("touchstart", (event) => {
+    if (event.touches.length !== 1) return;
+    const viewport = event.target.closest?.("#model-graph-viewport");
+    if (viewport && viewport.scrollWidth > viewport.clientWidth && event.target.closest(".draglayer")) {
+      // Let the browser scroll the narrow viewport before Plotly claims the drag.
+      event.stopPropagation();
+    }
+  }, {capture: true, passive: true});
+  document.addEventListener("pointerdown", (event) => {
+    const plot = event.target.closest?.("#model-graph-plot .js-plotly-plot");
+    if (!plot?.on || boundGraphs.has(plot)) return;
+    boundGraphs.add(plot);
+    plot.on("plotly_click", ({points}) => {
+      for (const point of points) {
+        const data = point.customdata ?? point.data?.customdata?.[point.pointNumber];
+        if (!Array.isArray(data)) continue;
+        if (data.length === 2 && data[0] === "edge") showGraphEvidence("data-graph-evidence", data[1]);
+        else showGraphEvidence("data-graph-path", data[0]);
+        break;
+      }
+    });
+  }, true);
+  document.addEventListener("click", (event) => {
+    const key = event.target.closest?.("[data-graph-open-edge]")?.dataset.graphOpenEdge;
+    if (key) showGraphEvidence("data-graph-evidence", key);
+  });
+
   const THEME_STORAGE_KEY = "all-in-one-ui-theme";
   const CONFIGURED_THEME = "__UI_THEME__";
   const WORKSPACE_ROUTING = __WORKSPACE_ROUTING__;

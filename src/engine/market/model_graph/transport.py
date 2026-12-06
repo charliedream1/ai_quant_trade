@@ -76,7 +76,6 @@ def text_only_process(command, environment, directory, prompt, limits, cancelled
                     break
                 if isinstance(event, Exception):
                     raise event
-                observe(event)
                 check_research_event({"raw": event})
                 if event.get("type") == "system" and event.get("subtype") == "init":
                     # WorkBuddy's native schema reports tools/MCP; optional Skill/plugin
@@ -87,6 +86,7 @@ def text_only_process(command, environment, directory, prompt, limits, cancelled
                     initialized = True
                 elif event.get("type") in {"assistant", "result", "stream_event"} and not initialized:
                     raise ValueError("Graph CLI generated output before verified initialization")
+                observe(event)
                 if event.get("type") == "result":
                     final = event
             if not initialized or not final:

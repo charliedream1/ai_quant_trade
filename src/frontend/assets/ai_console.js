@@ -20,7 +20,9 @@
       shell.classList.toggle("console-sidebar-collapsed", saved === "1" || (saved === null && innerWidth <= 760));
     }
     const top = Math.max(0, shell.getBoundingClientRect().top);
-    const height = `${Math.max(0, innerHeight - top - 8)}px`;
+    const footer = document.getElementById("module-risk-footer");
+    const footerHeight = footer?.getBoundingClientRect().height || 0;
+    const height = `${Math.max(0, innerHeight - top - footerHeight - 16)}px`;
     if (shell.style.getPropertyValue("--ai-console-height") !== height) shell.style.setProperty("--ai-console-height", height);
     shell.classList.toggle("chat-active", visible(document.getElementById("ai-console-chat-page")));
     const sidebar = document.getElementById("ai-console-sidebar-toggle");

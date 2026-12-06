@@ -1,9 +1,11 @@
 """Shared research snapshots for REST, CLI, Gradio and optional model reports."""
 
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextvars import copy_context
 from datetime import date, datetime
 from typing import Any
 
+from src.core.panel_updates import observation_ready
 from src.core.timeutil import utc_now_iso
 from src.core.work_progress import progress
 from src.data import DataSourceManager, SecurityMasterService, current_market
@@ -25,7 +27,7 @@ class EconomicAnalysis:
         if str(market or current_market()).upper() != "CN":
             raise ValueError(self.config["messages"]["unsupported"])
 
-    def _fetch(self, names: list[str], symbol: str = "", refresh: bool = False):
+    def _fetch(self, names: list[str], symbol: str = "", refresh: bool = False, on_result=None):
         progress("Fetching financial statements" if symbol else "Fetching macroeconomic observations")
 
         def one(name):
@@ -34,10 +36,19 @@ class EconomicAnalysis:
             except Exception as exc:
                 return name, None, f"{name}: {type(exc).__name__}"
 
+        results = {}
         with ThreadPoolExecutor(max_workers=self.config["defaults"]["workers"]) as pool:
-            results = list(pool.map(one, names))
+            futures = [pool.submit(copy_context().run, one, name) for name in names]
+            for future in as_completed(futures):
+                name, value, error = future.result()
+                results[name] = (value, error)
+                if on_result:
+                    on_result(name, value, error)
         progress("Validating source observations")
-        return {name: value for name, value, _ in results if value}, [error for _, _, error in results if error]
+        return (
+            {name: results[name][0] for name in names if results[name][0]},
+            [results[name][1] for name in names if results[name][1]],
+        )
 
     def macro(self, series: list[str] | None = None, *, refresh=False, market=None) -> dict:
         self._market(market)
@@ -101,7 +112,7 @@ class EconomicAnalysis:
         peers = list(dict.fromkeys(peers or []))
         if len(peers) > self.config["defaults"]["max_peers"]:
             raise ValueError("Peer sample exceeds the configured budget")
-        primary = self._company(symbol, refresh)
+        primary = self._company(symbol, refresh, period=period, report_balance=True)
         periods = primary["periods"]
         selected = next((row for row in reversed(periods) if not period or row["report_period"] == period), None)
         if not selected:
@@ -162,9 +173,43 @@ class EconomicAnalysis:
             raise ValueError(self.config["messages"]["invalid_symbol"])
         return parsed
 
-    def _company(self, requested: str, refresh: bool) -> dict:
+    def _company(self, requested: str, refresh: bool, *, period="", report_balance=False) -> dict:
         parsed = self._symbol(requested)
-        sources, gaps = self._fetch(list(self.config["statements"]), f"{parsed.code}.{parsed.market}", refresh)
+
+        def publish_balance(name, value, error):
+            if name != "balance":
+                return
+            if error:
+                observation_ready("financial.balance", {"balance_error": error})
+                return
+            industry = str(value["rows"][0].get("INDUSTRY_NAME") or "")
+            financial = any(term in industry for term in self.config["financial_industries"])
+            try:
+                periods = financial_periods({"balance": value}, parsed.code, financial)
+            except (ValueError, TypeError, KeyError) as exc:
+                observation_ready("financial.balance", {"balance_error": type(exc).__name__})
+                return
+            selected = next((row for row in reversed(periods) if not period or row["report_period"] == period), None)
+            if selected is None:
+                observation_ready("financial.balance", {"balance_error": "Requested period unavailable"})
+                return
+            observation_ready(
+                "financial.balance",
+                {
+                    "kind": "fundamentals",
+                    "selected": selected,
+                    "periods": periods,
+                    "sources": {"balance": {key: item for key, item in value.items() if key != "rows"}},
+                    "partial_balance": True,
+                },
+            )
+
+        sources, gaps = self._fetch(
+            list(self.config["statements"]),
+            f"{parsed.code}.{parsed.market}",
+            refresh,
+            on_result=publish_balance if report_balance else None,
+        )
         if not sources:
             raise ValueError(self.config["messages"]["empty"])
         raw = next(iter(sources.values()))["rows"][0]

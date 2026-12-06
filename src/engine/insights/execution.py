@@ -1,11 +1,13 @@
 """Execute one persisted Skill report, with actual stage and backend events."""
 
 import json
+import re
 from time import monotonic
 from typing import Any
 
 from loguru import logger
 
+from src.core.redaction import redact_text
 from src.core.timeutil import utc_now_iso
 
 from .backend import generate_text, validate_backend
@@ -14,6 +16,13 @@ from .evidence import EvidenceCollector
 from .rendering import render_report
 from .research import run_research
 from .store import InsightStore
+
+CLI_FEEDBACK = {"process", "turn", "message", "warning", "error"}
+LOCAL_PATH = re.compile(r"""(?i)(?:\b[A-Z]:[\\/]|\\\\|/(?:home|Users|tmp|var|mnt|workspace)/)[^\r\n"'<>|]+""")
+
+
+def public_feedback(value: str) -> str:
+    return LOCAL_PATH.sub("[local path]", redact_text(value))
 
 
 def execute(
@@ -27,6 +36,11 @@ def execute(
             raise ValueError("洞察研究已取消")
         if monotonic() - started > config["defaults"]["deadline_seconds"]:
             raise TimeoutError(config["messages"]["timeout"])
+        if kind in CLI_FEEDBACK and run["request"].get("backend") != "api":
+            if text:
+                limit = config["defaults"]["event_data_excerpt_chars"]
+                store.append(run["run_id"], "cli", public_feedback(text)[:limit], {"phase": kind})
+            return
         store.append(run["run_id"], kind, text, data)
 
     def save_json(name: str, value: Any) -> None:
@@ -75,14 +89,15 @@ def execute(
         emit("artifact", config["messages"]["saved"], {"file": "report.html"})
     except Exception as exc:
         stopped = bool(cancelled and cancelled())
-        run.update(status="cancelled" if stopped else "failed", error="" if stopped else str(exc))
+        error = public_feedback(str(exc))
+        run.update(status="cancelled" if stopped else "failed", error="" if stopped else error)
         store.append(
             run["run_id"],
             "cancellation" if stopped else "error",
-            "Analysis cancelled; owned work stopped" if stopped else str(exc),
+            "Analysis cancelled; owned work stopped" if stopped else error,
         )
         if not stopped:
-            logger.warning("insight report failed | run={} error={}", run["run_id"], exc)
+            logger.warning("insight report failed | run={} error={}", run["run_id"], error)
     finally:
         run.update(finished_at=utc_now_iso(), duration_ms=round((monotonic() - started) * 1000))
         store.save(run)

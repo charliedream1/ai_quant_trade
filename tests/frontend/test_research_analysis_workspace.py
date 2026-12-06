@@ -46,13 +46,15 @@ def test_report_from_market_button_has_dated_evidence_and_private_artifact(cli_c
 
     calls = []
 
-    def generate(prompt, payload, config, _emit):
+    def generate(prompt, payload, config, emit):
         calls.append(payload["page_task"])
         assert "2026-11-12" in prompt
         assert "_workspace_owner" not in prompt
         assert payload["model_name"] == "verified-model"
         assert payload["reasoning_effort"] == "high"
         assert payload["access_mode"] == "workspace-write"
+        emit("process", "CLI verifier is running")
+        emit("message", "CLI response started · token=fixture-token-should-be-redacted")
         generated.set()
         assert resume.wait(10)
         return json.dumps(
@@ -107,6 +109,9 @@ def test_report_from_market_button_has_dated_evidence_and_private_artifact(cli_c
         run_id = outcome.value.json()["run_id"]
         assert generated.wait(10)
         expect(analysis.locator("#cancel")).to_be_visible()
+        expect(analysis.locator("#events")).to_contain_text("CLI verifier is running")
+        expect(analysis.locator("#events")).to_contain_text("token=<configured>")
+        expect(analysis.locator("#events")).not_to_contain_text("fixture-token-should-be-redacted")
         expect(analysis.locator("#tasks button:disabled")).to_have_count(4)
         analysis.locator("#tasks button").first.dispatch_event("click")
         assert len(calls) == 1

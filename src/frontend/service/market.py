@@ -621,8 +621,9 @@ class MarketServiceMixin(StockResearchMixin, MarketQuotesMixin):
 
         def present(kind, value):
             if kind == "stock.bars":
-                panel_ready(3, kline_figure(value, symbol_value))
                 panel_ready(2, to_frame(indicator_rows(value), ["指标", "数值", "解读"]))
+                if value:
+                    panel_ready(3, kline_figure(value, symbol_value))
             elif kind == "stock.news":
                 panel_ready(4, to_frame(value, NEWS_COLUMNS))
             elif kind == "stock.reports":

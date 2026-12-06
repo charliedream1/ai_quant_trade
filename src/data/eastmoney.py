@@ -1108,7 +1108,13 @@ class EastmoneyDataSource:
                 pending[executor.submit(load_benchmark)] = "benchmark_bars"
             for future in as_completed(pending):
                 name = pending[future]
-                results[name] = future.result()
+                try:
+                    results[name] = future.result()
+                except (BusinessError, ValueError, OSError, RuntimeError):
+                    if name == "bars":
+                        observation_ready("stock.bars", [])
+                        raise
+                    results[name] = "" if name == "industry" else []
                 observation_ready("stock." + name, results[name])
         kline = results["bars"]
         industry = results["industry"]
