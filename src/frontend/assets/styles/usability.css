@@ -207,8 +207,12 @@ button[aria-busy="true"]::after {
 .graph-task-progress[hidden] { display: none; }
 .graph-task-progress progress { grid-column: 1 / -1; width: 100%; accent-color: var(--brand); }
 .graph-task-progress button { grid-column: 3; }
-.graph-task-progress [lang="en"], html[data-ui-lang="en"] .graph-task-progress [lang="zh"] { display: none; }
-html[data-ui-lang="en"] .graph-task-progress [lang="en"] { display: inline; }
+.graph-task-progress [lang="en"], .graph-task-progress:lang(en) [lang="zh"] { display: none; }
+.graph-task-progress:lang(en) [lang="en"] { display: inline; }
+.graph-cli-log { max-height: 12rem; overflow: auto; padding: 4px 18px; font-size: .83rem; color: var(--muted); }
+.graph-cli-log li { margin-block: .22rem; }
+.graph-cli-log [lang="en"], .graph-cli-log:lang(en) [lang="zh"] { display: none; }
+.graph-cli-log:lang(en) [lang="en"] { display: inline; }
 .investment-risk { display: block; margin: 12px 0 4px; font-size: .8rem; color: var(--body-text-color-subdued, currentColor); }
 .investment-risk [lang="en"], html[data-ui-lang="en"] .investment-risk [lang="zh"] { display: none; }
 html[data-ui-lang="en"] .investment-risk [lang="en"] { display: inline; }

@@ -136,6 +136,9 @@ class PaperAccountService:
         with self.repo.db.transaction(immediate=True):
             if execution_key and (prior := self._order_for_key(account_id, execution_key)):
                 return prior
+            current = self.get(account_id)
+            if (current["market"], current["execution_costs"]) != (account["market"], account["execution_costs"]):
+                raise BusinessError(ErrorCode.PAPER_ORDER_REJECTED, "账户市场或成交参数已更新，请重新提交")
             order = self.repo.insert(
                 "paper_orders",
                 {

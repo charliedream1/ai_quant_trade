@@ -454,8 +454,11 @@ def _render_resources(service, resource_pool_id):
 
 def _render_pool_transfer(service, resource_pool_id, resource_pool_table, resource_pool_items):
     gr.Markdown("导入和导出使用页面顶部所选资源池及当前市场。")
-    resource_pool_status = gr.Markdown()
-    export_button = gr.Button("导出当前资源池 Excel")
+    with gr.Row():
+        gr.DownloadButton("下载Excel模板", value=service.resource_template("xlsx"), elem_id="resource-excel-template")
+        gr.DownloadButton("下载CSV模板", value=service.resource_template("csv"))
+        export_button = gr.Button("导出当前资源池 Excel")
+    resource_pool_status = gr.Markdown(elem_id="resource-import-status")
     export_file = gr.File(label="资源池工作簿", interactive=False)
     export_button.click(_safe(service.resource_pool_export), inputs=resource_pool_id, outputs=export_file)
     with gr.Row():
@@ -466,11 +469,9 @@ def _render_pool_transfer(service, resource_pool_id, resource_pool_table, resour
             file_types=[".csv", ".xlsx"],
             scale=3,
         )
-        resource_pool_validate = gr.Button("校验并预览", variant="primary")
-        resource_pool_import = gr.Button("确认导入")
+        resource_pool_validate = gr.Button("校验并预览", variant="primary", elem_id="resource-import-validate")
+        resource_pool_import = gr.Button("确认导入", interactive=False)
     with gr.Row():
-        gr.DownloadButton("下载CSV模板", value=service.resource_template("csv"))
-        gr.DownloadButton("下载Excel模板", value=service.resource_template("xlsx"))
         resource_import_mode = gr.Dropdown(
             [("更新已有标的", "merge"), ("跳过已有标的", "skip")], value="merge", label="冲突处理"
         )
@@ -481,9 +482,9 @@ def _render_pool_transfer(service, resource_pool_id, resource_pool_table, resour
     resource_import_state = gr.State({})
     with gr.Accordion("导入预览与逐行错误", open=True):
         resource_import_preview = _table("新增、更新与跳过预览")
-        resource_import_errors = _table("错误行与修正建议")
+        resource_import_errors = _table("错误行与修正建议", elem_id="resource-import-errors")
         resource_import_error_file = gr.File(label="下载错误报告", interactive=False)
-    resource_pool_validate.click(
+    preview_event = resource_pool_validate.click(
         _safe(service.resource_import_preview),
         inputs=[resource_pool_id, resource_pool_file, resource_import_mode],
         outputs=[
@@ -494,6 +495,33 @@ def _render_pool_transfer(service, resource_pool_id, resource_pool_table, resour
             resource_import_state,
         ],
     )
+
+    def allow_import(report, partial):
+        can_import = bool(report.get("rows")) and not any(row["row"] == 0 for row in report.get("errors", []))
+        return gr.update(interactive=can_import and (report.get("valid") or partial))
+
+    preview_event.then(
+        allow_import, [resource_import_state, resource_import_partial], resource_pool_import, queue=False
+    )
+    resource_import_partial.change(
+        allow_import,
+        [resource_import_state, resource_import_partial],
+        resource_pool_import,
+        queue=False,
+    )
+    for event in (resource_pool_file.change, resource_pool_id.change, resource_import_mode.change):
+        event(
+            lambda: ({}, gr.update(interactive=False), "请校验并预览当前文件。", pd.DataFrame(), pd.DataFrame(), None),
+            outputs=[
+                resource_import_state,
+                resource_pool_import,
+                resource_pool_status,
+                resource_import_preview,
+                resource_import_errors,
+                resource_import_error_file,
+            ],
+            queue=False,
+        )
     resource_pool_import.click(
         _safe(service.resource_import_commit),
         inputs=[
@@ -855,7 +883,9 @@ def render_market(service: DomainHandler, default_relation_types: list[str]) -> 
                     with research_panel("news"):
                         _render_news(service)
                     with research_panel("ai-analysis"):
-                        gr.HTML('<iframe id="market-ai-frame" title="市场 AI 分析" loading="lazy"></iframe>')
+                        gr.HTML(
+                            '<iframe id="market-ai-frame" title="市场 AI 分析" loading="lazy" allowfullscreen></iframe>'
+                        )
             with gr.Column(elem_id="market-watchlist-view", elem_classes=["research-page"]):
                 resource_pool_id = gr.Dropdown(
                     label="资源池", elem_id="market-resource-pool", choices=[], interactive=True

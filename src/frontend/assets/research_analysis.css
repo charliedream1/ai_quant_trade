@@ -1,43 +1,62 @@
 :root {
   color-scheme: light;
   font-family: "Inter", "Segoe UI Variable", "Microsoft YaHei", sans-serif;
-  --page: #edf7ff;
+  --page: #f3f6fa;
   --panel: #fff;
-  --text: #111a20;
-  --muted: #60727b;
-  --border: #d4e7f7;
-  --accent: #2563eb;
+  --text: #182333;
+  --muted: #58657a;
+  --border: #dce3ed;
+  --accent: #364c9b;
+  --field: #f8fafc;
+  --panel-shadow: 0 1px 2px #1823330d, 0 12px 28px #30416012;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --page: #0b1724;
-  --panel: #142536;
+  --page: #101827;
+  --panel: #192539;
   --text: #e6eef7;
   --muted: #9fb2c5;
-  --border: #30485f;
-  --accent: #60a5fa;
+  --border: #314058;
+  --accent: #b4befb;
+  --field: #151f31;
+  --panel-shadow: 0 1px 2px #0003, 0 12px 28px #0002;
 }
-body { margin: 0; background: var(--page); color: var(--text); }
+body { margin: 0; background: var(--page); color: var(--text); line-height: 1.55; }
 main { width: min(1120px, calc(100% - 32px)); margin: 30px auto 48px; }
-h1 { font-size: clamp(1.4rem, 2.7vw, 2rem); margin: 12px 0 4px; }
+h1 { font-size: clamp(1.45rem, 2.5vw, 2rem); margin: 10px 0 2px; letter-spacing: -.025em; }
 h2 { font-size: 1.05rem; margin: 12px 0; }
+.masthead { padding: 18px 0 6px; }
+#return { font-size: .83rem; text-decoration-thickness: from-font; text-underline-offset: .2em; }
+#context { margin: 2px 0; font-size: .82rem; }
 a { color: var(--accent); }
-.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; margin: 12px 0; padding: clamp(12px, 2vw, 20px); }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; margin: 14px 0; padding: clamp(14px, 2vw, 22px); box-shadow: var(--panel-shadow); }
 .fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; }
 .output { grid-column: span 2; }
 label { display: grid; align-content: start; gap: 6px; font-size: .9rem; }
 input, select, button { border: 1px solid var(--border); border-radius: 6px; min-height: 40px; padding: 6px 10px; background: var(--panel); color: var(--text); font: inherit; min-width: 0; box-sizing: border-box; }
+input, select { background: var(--field); }
+button:not(:disabled):hover { border-color: var(--accent); }
 button, summary { cursor: pointer; }
 button:disabled { cursor: default; opacity: .55; }
 button[data-task] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 button[data-preferred] { color: var(--panel); background: var(--accent); }
+#tasks { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 8px; }
+#tasks button { min-height: 44px; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #task-readiness, #capability { color: var(--muted); font-size: .875rem; }
 .inline { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .inline:first-of-type { margin-top: 12px; }
 small, #catalog, #context { color: var(--muted); overflow-wrap: anywhere; }
 #events { max-height: 190px; overflow: auto; line-height: 1.6; overflow-wrap: anywhere; }
-#report { width: 100%; height: min(75vh, 840px); border: 1px solid var(--border); background: #fff; }
+#report-viewer { --report-scale: 1; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); }
+.viewer-toolbar { display: flex; justify-content: end; gap: 7px; flex-wrap: wrap; padding: 8px; border-bottom: 1px solid var(--border); }
+.viewer-toolbar button { min-height: 32px; font-size: .83rem; }
+.report-viewport { overflow: auto; background: var(--field); }
+#report { display: block; width: max(100%, calc(100% / var(--report-scale))); height: calc(min(75vh, 840px) / var(--report-scale)); zoom: var(--report-scale); border: 0; background: #fff; }
+#report-viewer:fullscreen, #report-viewer.viewer-expanded { display: flex; flex-direction: column; border-radius: 0; }
+#report-viewer.viewer-expanded { position: fixed; inset: 0; z-index: 20; }
+#report-viewer:fullscreen .report-viewport, #report-viewer.viewer-expanded .report-viewport { flex: 1; }
+#report-viewer:fullscreen #report, #report-viewer.viewer-expanded #report { height: calc((100dvh - 50px) / var(--report-scale)); }
 #history button { margin: 10px 10px 0 0; }
 #manual-field { margin-top: 10px; width: min(300px, 100%); }
 [hidden] { display: none !important; }

@@ -15,6 +15,7 @@ from src.data.hong_kong_calendar import sessions as hk_sessions
 from src.engine.market.resource_pool import ResourcePoolService
 
 from .account import PaperAccountService
+from .execution import account_costs
 
 
 @lru_cache(maxsize=1)
@@ -127,6 +128,7 @@ class PaperMonitoring:
             "pool_id": None,
             "universe_symbols": [],
             "automated": False,
+            "cadence": "close" if kind == "portfolio" else "daily",
             "parameters": {},
             **saved,
             "enabled": bool(job and job["enabled"]),
@@ -136,6 +138,17 @@ class PaperMonitoring:
             if job and job["enabled"]
             else None,
         }
+
+    def market_editable(self, kind, account):
+        if kind == "portfolio":
+            return not (account.get("last_as_of") or account.get("state", {}).get("monitor_request"))
+        identifier = account["id"]
+        return not any(
+            self.repo.db.scalar(f"SELECT 1 FROM {table} WHERE account_id=? LIMIT 1", (identifier,))
+            for table in ("paper_orders", "paper_positions")
+        ) and not self.repo.db.scalar(
+            "SELECT 1 FROM paper_account_cycles WHERE account_kind='paper' AND account_id=? LIMIT 1", (identifier,)
+        )
 
     def pool_symbols(self, pool_id, market):
         if not pool_id:
@@ -164,13 +177,14 @@ class PaperMonitoring:
         }
         selected["market"] = str(selected["market"]).upper()
         market = selected["market"]
-        if market not in policy()["markets"] or (kind == "paper" and market != account["market"]):
+        if market not in policy()["markets"]:
             raise ValueError("Choose a market compatible with the account")
-        if kind == "portfolio" and account.get("state", {}).get("monitor_request", {}).get("market") not in (
-            None,
-            market,
-        ):
-            raise ValueError("A portfolio account with an execution history keeps its original market")
+        market_changed = market != current["market"]
+        if market_changed:
+            if not self.market_editable(kind, account):
+                raise ValueError("账户已有交易记录。请为另一个市场新建账户。")
+            selected["universe_symbols"] = []
+        costs = self._resolved_cost_change(kind, account, market, market_changed, values)
         selected["interval"] = int(selected["interval"])
         if selected["interval"] not in policy()["interval_minutes"]:
             raise ValueError("Unsupported monitoring interval")
@@ -187,6 +201,8 @@ class PaperMonitoring:
         if selected["automated"] and not 0 < len(symbols) <= policy()["max_symbols"]:
             raise ValueError("Select a non-empty resource pool within the supported size limit")
         selected.update(self._strategy_configuration(kind, account, selected))
+        if selected.get("cadence") != "quote":
+            selected["interval"] = policy()["default_minutes"]
         enabled = values.get("enabled", current["enabled"])
         if type(enabled) is not bool or type(selected["automated"]) is not bool:
             raise ValueError("Monitoring and automation settings must be true or false")
@@ -194,6 +210,8 @@ class PaperMonitoring:
         target = {"managed_paper_account": True, "account_kind": kind, "account_id": account_id}
         now = utc_now_iso()
         with self.repo.db.transaction(immediate=True):
+            if market_changed and not self.market_editable(kind, self.account(kind, account_id)):
+                raise ValueError("账户已有交易记录。请为另一个市场新建账户。")
             saved_row = self.repo.db.query_one(
                 "SELECT job_id FROM paper_account_settings WHERE account_kind=? AND account_id=?", (kind, account_id)
             )
@@ -226,14 +244,41 @@ class PaperMonitoring:
                 (kind, account_id, json.dumps(selected, ensure_ascii=False, allow_nan=False), job_id, now),
             )
             if kind == "paper":
-                self.repo.update(
-                    "paper_accounts", account_id, {"strategy_id": selected["strategy_id"], "updated_at": now}
-                )
+                adjustment = {"strategy_id": selected["strategy_id"], "updated_at": now}
+                if costs:
+                    adjustment.update(market=market, currency=costs["currency"], execution_costs=json.dumps(costs))
+                self.repo.update("paper_accounts", account_id, adjustment)
+                if market_changed:
+                    self.paper._snapshot(account_id, revalue=False)
             elif account["state"].get("monitor_enabled"):
                 from src.strategy.composition.accounts import PipelineAccounts
 
                 PipelineAccounts().monitor(account_id, False)
         return self.settings(kind, account_id)
+
+    @staticmethod
+    def _resolved_cost_change(kind, account, market, changed, values):
+        if kind != "paper" or not changed and "execution_costs" not in values:
+            return None
+        before = json_loads(account.get("execution_costs"), {})
+        overrides = values.get("execution_costs") or {}
+        keys = {
+            "profile",
+            "buy_commission_rate",
+            "sell_commission_rate",
+            "minimum_commission",
+            "slippage_mode",
+            "slippage_rate",
+            "slippage_ticks",
+        }
+        if not isinstance(overrides, dict) or set(overrides) - keys:
+            raise ValueError("Unsupported account execution-cost field")
+        if not changed:
+            overrides = {
+                **{key: before[key] for key in before.get("explicit_fields", []) if key in before},
+                **overrides,
+            }
+        return account_costs(market, overrides)
 
     def _strategy_configuration(self, kind, account, selected):
         if kind == "portfolio":
@@ -244,12 +289,17 @@ class PaperMonitoring:
             version = store.version(account["version_id"], True)
             if selected["market"] not in config()["defaults"]["instruments"]:
                 raise ValueError("The portfolio engine does not support this market")
-            return {"strategy_id": version["strategy_id"], "version_id": version["id"], "parameters": {}}
+            return {
+                "strategy_id": version["strategy_id"],
+                "version_id": version["id"],
+                "parameters": {},
+                "cadence": "close",
+            }
         strategy_id = int(selected["strategy_id"]) if selected["strategy_id"] else None
         if not strategy_id:
             if selected["automated"]:
                 raise ValueError("Select a strategy before enabling simulated execution")
-            return {"strategy_id": None, "parameters": {}}
+            return {"strategy_id": None, "parameters": {}, "cadence": "quote"}
         from src.strategy.execution_policy import execution_kind, source_digest
         from src.strategy.parameters import StrategyParameters
 
@@ -257,12 +307,11 @@ class PaperMonitoring:
         resolved = parameters.resolve(strategy_id, selected["parameters"])
         path = parameters.store.storage.resolve(resolved["strategy"]["file_path"])
         validation = parameters.store.validator.validate_source(resolved["source"])
+        capabilities = set(validation["capabilities"])
+        cadence = "daily" if "bar" in capabilities else "quote" if "tick" in capabilities else "manual"
         if selected["automated"]:
-            if (
-                parameters.store.get(strategy_id, include_code=False)["status"] != "可用"
-                or "bar" not in validation["capabilities"]
-            ):
-                raise ValueError("Select an enabled strategy with daily bar support")
+            if parameters.store.get(strategy_id, include_code=False)["status"] != "可用" or cadence == "manual":
+                raise ValueError("Select an enabled strategy with a daily or quote trigger")
             if "pipeline_version" in resolved["resolved_params"]:
                 raise ValueError("Select a portfolio account for published graph strategies")
             execution_kind(path)
@@ -271,4 +320,5 @@ class PaperMonitoring:
             "strategy_version": resolved["strategy"]["version"],
             "strategy_digest": source_digest(path),
             "parameters": resolved["resolved_params"],
+            "cadence": cadence,
         }

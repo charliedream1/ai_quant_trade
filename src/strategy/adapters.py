@@ -68,6 +68,8 @@ class FunctionStrategyAdapter:
         return normalize_signals(_call_strategy(self.callback, event, context), event.symbol)
 
     def on_tick(self, event: MarketEvent, context: StrategyContext) -> list[StrategySignal]:
+        if "tick" in self.capabilities:
+            return normalize_signals(_call_strategy(self.callback, event, context), event.symbol)
         return []
 
     def on_stop(self, context: StrategyContext) -> None:

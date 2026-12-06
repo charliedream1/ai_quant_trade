@@ -959,8 +959,8 @@ def parse_stock_symbols(value: Any) -> list[str]:
     return parse_security_symbols(value)
 
 
-def resolve_stock_symbol(value: Any, field_name: str = "股票代码/名称") -> str:
-    symbol = (parse_stock_symbols(value) or [""])[0]
+def resolve_stock_symbol(value: Any, field_name: str = "股票代码/名称", *, market: str | None = None) -> str:
+    symbol = (parse_security_symbols(value, market=market) or [""])[0]
     if not symbol:
         raise ValueError(f"请输入有效的{field_name}")
     return symbol

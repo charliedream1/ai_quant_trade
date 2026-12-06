@@ -81,9 +81,12 @@ def test_model_graph_switch_history_preview_and_export(client, cli_command, monk
             expect(frame.locator("#model-graph-generate")).to_be_visible()
             for record in records:
                 run = record["run"]
+                service.store.event(run["run_id"], "cli", {"phase": "started", "backend": "qoder", "call": 1})
+                service.store.event(run["run_id"], "cli", {"phase": "finished", "backend": "qoder", "call": 1})
                 original = (service.store.directory(run["run_id"]) / "graph.json").read_bytes()
                 frame.locator("#model-graph-run-id").locator("input,textarea").first.fill(run["run_id"])
                 frame.locator("#model-graph-open").click()
+                expect(frame.locator("#model-graph-cli-log")).to_contain_text("已返回结果")
                 expected = record["graph"]["edges"][0]["description"]
                 evidence = frame.locator("#model-graph-evidence")
                 expect(evidence).to_contain_text(expected, timeout=30000)
@@ -108,13 +111,24 @@ def test_model_graph_switch_history_preview_and_export(client, cli_command, monk
                 html_path = service.store.directory(run["run_id"]) / "report.html"
                 assert expected in html_path.read_text(encoding="utf-8")
             page.locator("#app-language-toggle").click()
+            expect(frame.locator("#model-graph-generate")).to_have_text("Generate Skill graph")
+            log = frame.locator("#model-graph-cli-log .graph-cli-log")
+            expect(log.locator("[lang=en]").last).to_be_visible()
             expect(evidence).to_contain_text(expected)
             page.locator("#app-language-toggle").click()
+            expect(frame.locator("#model-graph-generate")).to_have_text("用 Skill 生成图谱")
+            expect(log.locator("[lang=zh]").last).to_be_visible()
             expect(evidence).to_contain_text(expected)
             page.set_viewport_size({"width": 420, "height": 900})
             frame.locator("#model-graph-plot").scroll_into_view_if_needed()
             expect(frame.locator("#model-graph-plot .js-plotly-plot")).to_be_visible()
             page.screenshot(path=str(output / "model-graph-mobile.png"))
+            id_input = frame.locator("#model-graph-run-id").locator("input,textarea").first
+            id_input.press("ControlOrMeta+A")
+            id_input.press("Backspace")
+            expect(id_input).to_have_value("")
+            expect(frame.locator("#model-graph-cli-log .graph-cli-log")).to_have_count(0)
+            expect(frame.locator("#model-graph-html-preview iframe")).to_have_count(0)
             mode.locator('label:has(input[value="rules"])').click()
             expect(frame.get_by_role("button", name="查询关系", exact=True)).to_be_visible()
         except Exception:
@@ -150,11 +164,10 @@ def test_browser_starts_and_cancels_research(client, cli_command, monkeypatch, t
             expect(mode).to_be_visible(timeout=90000)
             mode.locator('label:has(input[value="model"])').click()
             frame.locator("#fundamentals-symbol textarea").fill(values["target"])
-            frame.get_by_text("Authorized knowledge evidence", exact=True).click()
-            frame.get_by_label("Knowledge library (optional)", exact=True).fill(values["library"])
-            frame.get_by_label("Selected document IDs (comma separated, optional)", exact=True).fill(
-                str(first["request"]["document_ids"][0])
-            )
+            expect(frame.locator("#model-graph-generate")).to_have_text("用 Skill 生成图谱")
+            frame.get_by_text("授权知识库证据", exact=True).click()
+            frame.get_by_label("知识库（可选）", exact=True).fill(values["library"])
+            frame.get_by_label("文档 ID（逗号分隔，可选）", exact=True).fill(str(first["request"]["document_ids"][0]))
             frame.locator("#model-graph-generate").click()
             key = frame.locator("#model-graph-run-id").locator("textarea,input").first
             expect(key).not_to_have_value("", timeout=30000)

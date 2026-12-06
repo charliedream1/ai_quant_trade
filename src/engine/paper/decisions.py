@@ -29,11 +29,17 @@ def run_monitor(kind, account_id, *, now=None):
             return {"skipped": True, "reason": "Portfolio accounts use completed daily bars", "account_id": account_id}
         return _portfolio_cycle(jobs, account_id, state, local.date())
     result: dict[str, Any] = {"account_id": account_id, "matched_count": 0}
-    if open_for_trading:
+    if open_for_trading and (state["cadence"] == "quote" or jobs.paper.orders(account_id, status="待撮合")["total"]):
         result["matched_count"] = jobs.paper.match_orders(account_id, revalue=False)["matched_count"]
     if state["automated"] and open_for_trading:
-        result.update(_paper_cycle(jobs, account_id, state, local.date()))
-    result["overview"] = jobs.paper.snapshot(account_id)
+        decision = local.date()
+        if state["cadence"] == "quote":
+            decision = local.replace(
+                minute=local.minute // state["interval"] * state["interval"], second=0, microsecond=0
+            )
+        result.update(_paper_cycle(jobs, account_id, state, decision))
+    if state["cadence"] == "quote" or close_batch or result.get("orders") or result["matched_count"]:
+        result["overview"] = jobs.paper.snapshot(account_id)
     return result
 
 
@@ -67,10 +73,11 @@ def _save_cycle(jobs, kind, account_id, stamp, status, frozen):
 def _paper_cycle(jobs, account_id, settings, day):
     status, frozen = _cycle(jobs, "paper", account_id, day, settings)
     if status == "completed":
-        return {"decision": "Already executed for this session"}
+        return {"decision": "Already executed for this trigger"}
     # Save the exact signal list before sending orders so retries use the same inputs and identities.
     if "signals" not in frozen:
-        frozen["signals"] = _daily_signals(jobs, account_id, frozen, day)
+        signal_reader = _quote_signals if frozen.get("cadence") == "quote" else _daily_signals
+        frozen["signals"] = signal_reader(jobs, account_id, frozen, day)
         _save_cycle(jobs, "paper", account_id, day.isoformat(), "pending", frozen)
     orders, rejected = _apply_signals(jobs, account_id, frozen["signals"], day)
     frozen.update(orders=orders, rejected=rejected)
@@ -78,13 +85,53 @@ def _paper_cycle(jobs, account_id, settings, day):
     return {"decision": "Completed", "orders": orders, "rejected": rejected}
 
 
-def _daily_signals(jobs, account_id, frozen, day):
-    market = frozen["market"]
+def _strategy_adapter(jobs, frozen):
     row = jobs.repo.get("strategies", frozen["strategy_id"])
     loader = StrategyLoader()
     source = loader.storage.resolve(row["file_path"])
     if row["status"] != "可用" or source_digest(source) != frozen["strategy_digest"]:
         raise ValueError("The configured strategy changed. Review and save the configuration again")
+    return loader.load_from_file(row["file_path"], params=frozen["parameters"]).adapter
+
+
+def _paper_context(jobs, account_id, frozen):
+    return StrategyContext(
+        params=frozen["parameters"],
+        symbols=frozen["symbols"],
+        mode="paper",
+        account=jobs.paper.overview(account_id),
+    )
+
+
+def _quote_signals(jobs, account_id, frozen, moment):
+    context = _paper_context(jobs, account_id, frozen)
+    data = DataSourceManager(market=frozen["market"])
+    adapter = _strategy_adapter(jobs, frozen)
+    signals: list[dict[str, Any]] = []
+    try:
+        adapter.on_start(context)
+        for symbol in context.symbols:
+            quote = data.stock_quote(symbol)
+            if quote.get("is_stale") or not quote.get("latest_price"):
+                continue
+            event = MarketEvent.from_mapping(
+                {
+                    **quote,
+                    "symbol": symbol,
+                    "close": quote["latest_price"],
+                    "timestamp": quote.get("provider_timestamp") or moment.isoformat(),
+                }
+            )
+            signals.extend(
+                signal.to_dict() for signal in adapter.on_tick(event, context) if signal.symbol in context.symbols
+            )
+    finally:
+        adapter.on_stop(context)
+    return signals
+
+
+def _daily_signals(jobs, account_id, frozen, day):
+    market = frozen["market"]
     data = DataSourceManager(market=market)
     last = day - timedelta(days=1)
     first = last - timedelta(days=policy()["warmup_calendar_days"])
@@ -92,13 +139,8 @@ def _daily_signals(jobs, account_id, frozen, day):
     histories = {
         symbol: load_history(data, symbol, first.isoformat(), last.isoformat(), "qfq")["kline"] for symbol in symbols
     }
-    context = StrategyContext(
-        params=frozen["parameters"],
-        symbols=symbols,
-        mode="paper",
-        account=jobs.paper.overview(account_id),
-    )
-    adapter = loader.load_from_file(row["file_path"], params=context.params).adapter
+    context = _paper_context(jobs, account_id, frozen)
+    adapter = _strategy_adapter(jobs, frozen)
     signals: list[dict[str, Any]] = []
     try:
         adapter.on_start(context)

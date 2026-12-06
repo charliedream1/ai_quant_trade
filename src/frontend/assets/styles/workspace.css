@@ -58,7 +58,7 @@ html[data-theme="dark"] .has-tooltip::after { color: var(--shell-ink); backgroun
 .gradio-container #quant-workspace-shell .workspace-external-links .app-header-link * { color: inherit !important; -webkit-text-fill-color: currentColor !important; }
 #quant-workspace-shell .workspace-nav-copy small { display: block; font-size: 11px !important; }
 #quant-workspace-shell .workspace-subnav { display: none; margin: 0 0 4px 43px; padding: 3px 0 3px 8px; border-left: 1px solid var(--shell-line); }
-#quant-workspace-shell .workspace-nav-group.active .workspace-subnav { display: grid; }
+#quant-workspace-shell .workspace-nav-group.expanded .workspace-subnav { display: grid; }
 #quant-workspace-shell .workspace-subnav-button { min-height: 36px; font-size: 14px !important; }
 #quant-workspace-shell .workspace-nav-icon { width: 34px; height: 34px; border-radius: 10px; color: var(--nav-accent) !important; background: color-mix(in srgb, var(--nav-accent) 12%, transparent); }
 #quant-workspace-shell .workspace-nav-icon svg,

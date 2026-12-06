@@ -54,7 +54,7 @@ if (embedded) {
     active = Boolean(data.active);
     viewRevision++;
     clearTimeout(pollTimer);
-    if (active && settings && runId && get("report").hidden) showRun(runId);
+    if (active && settings && runId && get("report-viewer").hidden) showRun(runId);
   });
 }
 
@@ -198,7 +198,7 @@ async function loadCatalog(refresh = false, fallback = false) {
 
 function clearReport() {
   get("download").hidden = true;
-  get("report").hidden = true;
+  get("report-viewer").hidden = true;
   get("report").removeAttribute("srcdoc");
   if (reportUrl) URL.revokeObjectURL(reportUrl);
   reportUrl = null;
@@ -245,7 +245,7 @@ async function showRun(identifier) {
       const html = await request(path + "/html", {}, true);
       if (revision !== viewRevision || !active) return;
       get("report").srcdoc = html;
-      get("report").hidden = false;
+      get("report-viewer").hidden = false;
       reportUrl = URL.createObjectURL(new Blob([html], {type: "text/html;charset=utf-8"}));
       get("download").href = reportUrl;
       get("download").hidden = false;
@@ -286,6 +286,42 @@ async function loadHistory() {
 get("backend").addEventListener("change", () => loadCatalog());
 get("refresh").addEventListener("click", () => loadCatalog(true));
 get("model").addEventListener("change", applyModel);
+const viewer = get("report-viewer");
+const zoomRange = {minimum: 60, maximum: 160, step: 10, normal: 100};
+let zoom = zoomRange.normal;
+function setZoom(value) {
+  zoom = Math.min(zoomRange.maximum, Math.max(zoomRange.minimum, value));
+  viewer.style.setProperty("--report-scale", String(zoom / zoomRange.normal));
+  get("zoom-reset").textContent = zoom + "%";
+  get("zoom-in").disabled = zoom === zoomRange.maximum;
+  get("zoom-out").disabled = zoom === zoomRange.minimum;
+}
+get("zoom-in").addEventListener("click", () => setZoom(zoom + zoomRange.step));
+get("zoom-out").addEventListener("click", () => setZoom(zoom - zoomRange.step));
+get("zoom-reset").addEventListener("click", () => setZoom(zoomRange.normal));
+function fullscreenLabel() {
+  const expanded = document.fullscreenElement === viewer || viewer.classList.contains("viewer-expanded");
+  get("report-fullscreen").textContent = expanded ? tr("退出全屏", "Exit full screen") : tr("全屏", "Full screen");
+  get("report-fullscreen").setAttribute("aria-pressed", String(expanded));
+}
+get("report-fullscreen").addEventListener("click", async () => {
+  if (document.fullscreenElement === viewer) {
+    await document.exitFullscreen();
+  } else if (viewer.classList.contains("viewer-expanded")) {
+    viewer.classList.remove("viewer-expanded");
+  } else {
+    try { await viewer.requestFullscreen(); }
+    catch { viewer.classList.add("viewer-expanded"); }
+  }
+  fullscreenLabel();
+});
+document.addEventListener("fullscreenchange", fullscreenLabel);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    viewer.classList.remove("viewer-expanded");
+    fullscreenLabel();
+  }
+});
 get("manual").addEventListener("input", enableTasks);
 get("cancel").addEventListener("click", async () => {
   if (cancelling || !runningReport) return;

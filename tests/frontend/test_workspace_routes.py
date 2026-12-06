@@ -61,8 +61,12 @@ def test_context_does_not_leak_or_overwrite_cached_user_edits(routing_browser):
     expect(task_popup.value.locator("#route-backtest-task-id input")).to_have_value("99")
     task_popup.value.close()
     page.locator("[data-workspace-module='strategy']").click()
+    expect(page).to_have_url(re.compile("task_id=99"))
+    page.locator("[data-workspace-view='workbench']").click()
+    expect(page).to_have_url(re.compile("module=strategy"))
     assert "task_id" not in page.url
     page.locator("[data-workspace-module='simulation']").click()
+    page.locator("[data-workspace-view-module='simulation'][data-workspace-view='backtest']").click()
     expect(field).to_have_value("99")
     page.locator("[data-workspace-module='strategy']").click()
     page.locator("[data-workspace-view='management']").click()
@@ -86,6 +90,7 @@ def test_cancelled_context_cannot_apply_to_a_late_mount(routing_browser):
     )
     expect(page).to_have_url(re.compile("task_id=71"))
     page.locator("[data-workspace-module='strategy']").click()
+    page.locator("[data-workspace-view='workbench']").click()
     child.evaluate("""() => {
       const element=document.createElement('div');element.id='route-backtest-task-id';
       element.innerHTML='<input value="user-draft">';document.body.append(element);

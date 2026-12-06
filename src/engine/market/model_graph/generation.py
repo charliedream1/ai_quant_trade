@@ -3,6 +3,7 @@
 import json
 import math
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 from time import perf_counter
 from typing import Any
@@ -53,11 +54,27 @@ class GraphGeneration:
     def __init__(self, selection, directory, cancelled):
         self.selection, self.directory, self.cancelled = selection, directory, cancelled
         self.calls = []
+        self._cli_event: Callable[[dict], None] | None = None
+
+    def bind_cli_log(self, record):
+        self._cli_event = record
+
+    def _log_cli(self, phase):
+        callback = self._cli_event
+        if callback:
+            callback({"phase": phase, "backend": self.selection["backend"], "call": len(self.calls) + 1})
+
+    def _observe_qoder(self, stream):
+        for event in stream:
+            if event.kind in {"process", "error"} or event.raw.get("type") == "system":
+                self._log_cli("failed" if event.kind == "error" else "running")
+            yield event
 
     @traced("llm.relation_graph_cli", "generation")
     def complete(self, prompt):
         if self.cancelled():
             raise InterruptedError("Graph research cancelled")
+        self._log_cli("started")
         if self.selection["backend"] == "workbuddy":
             result = self._workbuddy(prompt)
         elif self.selection["backend"] == "qoder":
@@ -72,7 +89,13 @@ class GraphGeneration:
             )
             try:
                 result = collect_response(
-                    stream, "qoder", provider_config(), None, self.cancelled, config()["limits"]["output_chars"], []
+                    self._observe_qoder(stream),
+                    "qoder",
+                    provider_config(),
+                    None,
+                    self.cancelled,
+                    config()["limits"]["output_chars"],
+                    [],
                 )
                 result["backend"] = "qoder"
                 result["provider_version"] = state.get("version")
@@ -80,6 +103,7 @@ class GraphGeneration:
                 stream.close()
         else:
             raise ValueError("Graph generation requires an available text-only CLI profile")
+        self._log_cli("finished")
         self.calls.append({key: value for key, value in result.items() if key != "text"})
         if self.cancelled():
             raise InterruptedError("Graph research cancelled")
@@ -101,6 +125,7 @@ class GraphGeneration:
             directory=self.directory,
             cancelled=self.cancelled,
             system_prompt=cfg["prompts"]["system"],
+            cli_event=self._log_cli,
         )
 
 
@@ -178,7 +203,7 @@ def check_workbuddy_login(installation, authentication):
 
 
 def complete_workbuddy(
-    prompt, *, model, directory, cancelled, system_prompt, max_output_chars=None, temp_directory=None
+    prompt, *, model, directory, cancelled, system_prompt, max_output_chars=None, temp_directory=None, cli_event=None
 ):
     """Run the shared text-only desktop CLI with a private working profile."""
     cfg = config()["workbuddy"]
@@ -249,6 +274,8 @@ def complete_workbuddy(
 
     def observe(event):
         if event.get("type") == "system" and event.get("subtype") == "init":
+            if cli_event:
+                cli_event("running")
             if event.get("model") != model:
                 raise ValueError("WorkBuddy initialized an unexpected model")
             (directory / "capabilities.json").write_text(

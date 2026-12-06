@@ -22,6 +22,12 @@ Offer separate monitoring and simulated strategy execution controls. Monitoring 
 
 The manual paper account and portfolio workshop account currently use distinct ledgers. The account workspace can list both and dispatch each through its existing execution path. Links and task records identify the account type and identifier together. Existing manual accounts remain usable after migration. Unconfigured accounts can continue manual trading and start with automated strategy execution paused.
 
+An account can change markets before it has orders, holdings, or recorded strategy decisions. The change applies the new market currency and execution defaults. Accounts with trading history use one market for the life of the ledger. The account page links to the shared resource-pool manager and strategy library. It displays the selected strategy's description and detected trigger, and offers explicit registration of bundled strategy examples.
+
+Daily bar strategies evaluate once per trading session. Quote-driven strategies expose a polling interval and receive an eligible quote through the tick interface. The account snapshots the decision and its orders by polling interval for idempotency. Quote rules that remain true can issue another order on the next interval. Portfolio strategy decisions stay on the daily accounting schedule.
+
+Manual accounts can edit buy and sell commission, minimum commission and percentage slippage. These settings apply to future fills. Historic fills retain the policy values used at execution. The fill ledger shows transaction time, symbol, side, quantity, price, and fee across pages.
+
 ## Ledger updates
 
 Use the existing paper execution services for order validation, fees, lot size and settlement. Commit the fill, order status, cash, and position changes together. Give each automated decision a stable execution identity so repeated dispatch, reload, or restart cannot book it twice. Apply the same position and cash checks to manual and automatic orders.

@@ -466,8 +466,10 @@ class SimulationServiceMixin:
         self, account_id: Any, symbol: str, side: str, order_type: str, price: Any, quantity: Any
     ) -> tuple[str, str, pd.DataFrame, pd.DataFrame, go.Figure]:
         value = require_id(account_id, "模拟账户 ID")
+        service = PaperAccountService()
+        market = service.get(value)["market"]
         payload: dict[str, Any] = {
-            "symbol": resolve_stock_symbol(symbol, "股票代码/名称"),
+            "symbol": resolve_stock_symbol(symbol, "股票代码/名称", market=market),
             "side": side or "buy",
             "order_type": order_type or "market",
             "quantity": int(quantity or 0),
@@ -476,7 +478,6 @@ class SimulationServiceMixin:
             raise ValueError("委托数量必须大于 0")
         if price not in (None, "", 0):
             payload["price"] = float(price)
-        service = PaperAccountService()
         order = service.order(value, payload)
         status = str(order.get("status") or "")
         return (

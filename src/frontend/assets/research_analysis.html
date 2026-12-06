@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI 分析</title>
-  <link rel="stylesheet" href="__APP_BASE__/static/research_analysis.css">
+  <link rel="stylesheet" href="__APP_BASE__/static/research_analysis.css?v=__STYLE_REVISION__">
   <script defer src="__APP_BASE__/static/research_analysis.js?v=__SCRIPT_REVISION__"></script>
 </head>
 <body data-api="__APP_BASE____API_PREFIX__/research-analysis" data-app="__APP_BASE__/app/" data-request-timeout="__REQUEST_TIMEOUT__">
@@ -41,7 +41,15 @@
       <p id="status" role="status"></p>
       <p id="reported-usage" hidden></p>
       <ol id="events"></ol>
-      <iframe id="report" title="HTML report" sandbox="allow-scripts" hidden></iframe>
+      <div id="report-viewer" hidden>
+        <div class="viewer-toolbar" role="group" aria-label="Report view">
+          <button id="zoom-out" type="button" data-en="Zoom out">缩小</button>
+          <button id="zoom-reset" type="button" title="Reset zoom">100%</button>
+          <button id="zoom-in" type="button" data-en="Zoom in">放大</button>
+          <button id="report-fullscreen" type="button" data-en="Full screen">全屏</button>
+        </div>
+        <div class="report-viewport"><iframe id="report" title="HTML report" sandbox="allow-scripts"></iframe></div>
+      </div>
     </section>
     <details class="panel">
       <summary data-en="Report history">报告历史</summary>

@@ -143,7 +143,7 @@ body { margin: 0 !important; }
   padding-left: 8px;
   border-left: 2px solid #c8def0;
 }
-.workspace-nav-group.active .workspace-subnav { display: grid; }
+.workspace-nav-group.expanded .workspace-subnav { display: grid; }
 .workspace-subnav-button {
   min-height: 30px;
   padding: 5px 8px;
@@ -191,7 +191,7 @@ body { margin: 0 !important; }
   .workspace-sidebar-toggle { display: none; }
   .workspace-nav { display: flex; width: max-content; }
   .workspace-nav-group { display: flex; }
-  .workspace-nav-group.active .workspace-subnav { display: flex; }
+  .workspace-nav-group.expanded .workspace-subnav { display: flex; }
   .workspace-nav-button { width: auto; min-width: 92px; min-height: 38px; grid-template-columns: 20px auto; padding: 6px 8px; }
   .workspace-nav-copy small { display: none; }
   .workspace-subnav { margin: 0 3px; padding: 3px; border: 0; align-items: center; }
@@ -208,7 +208,7 @@ body { margin: 0 !important; }
   .workspace-sidebar { overflow-x: auto; padding: 7px; border-right: 0; border-bottom: 1px solid var(--shell-line); }
   .workspace-nav { display: flex; width: max-content; }
   .workspace-nav-group { display: flex; }
-  .workspace-nav-group.active .workspace-subnav { display: flex; }
+  .workspace-nav-group.expanded .workspace-subnav { display: flex; }
   .workspace-nav-button { width: auto; min-width: 92px; min-height: 38px; grid-template-columns: 20px auto; padding: 6px 8px; }
   .workspace-nav-copy small { display: none; }
   .workspace-subnav { margin: 0 3px; padding: 3px; border: 0; align-items: center; }
@@ -337,7 +337,7 @@ html[data-theme="dark"] #quant-workspace-shell .workspace-subnav-button.active {
   .workspace-sidebar { overflow-x: auto; padding: 7px; border-right: 0; border-bottom: 1px solid var(--shell-line); }
   .workspace-nav { display: flex; width: max-content; }
   .workspace-nav-group { display: flex; }
-  .workspace-nav-group.active .workspace-subnav { display: flex; }
+  .workspace-nav-group.expanded .workspace-subnav { display: flex; }
   .workspace-nav-button { width: auto; min-width: 92px; min-height: 38px; grid-template-columns: 20px auto; padding: 6px 8px; }
   .workspace-nav-copy small { display: none; }
   .workspace-subnav { margin: 0 3px; padding: 3px; border: 0; align-items: center; }
@@ -355,7 +355,7 @@ html[data-theme="dark"] #quant-workspace-shell .workspace-subnav-button.active {
   .workspace-sidebar { overflow-x: auto; padding: 7px; border-right: 0; border-bottom: 1px solid var(--shell-line); }
   .workspace-nav { display: flex; width: max-content; }
   .workspace-nav-group { display: flex; }
-  .workspace-nav-group.active .workspace-subnav { display: flex; }
+  .workspace-nav-group.expanded .workspace-subnav { display: flex; }
   .workspace-nav-button { width: auto; min-width: 92px; min-height: 38px; grid-template-columns: 20px auto; padding: 6px 8px; }
   .workspace-nav-copy small { display: none; }
   .workspace-subnav { margin: 0 3px; padding: 3px; border: 0; align-items: center; }
@@ -542,6 +542,7 @@ _SHELL_JS_TEMPLATE = r"""
       let frame = frames.get(item.key);
       if (frame) return frame;
       frame = document.createElement("iframe");
+      frame.allowFullscreen = true;
       frame.className = "workspace-frame";
       frame.dataset.moduleKey = item.key;
       frame.title = item.title;
@@ -592,7 +593,10 @@ _SHELL_JS_TEMPLATE = r"""
         activeButton.scrollIntoView({ block: "nearest", inline: "center" });
       }
       shell.querySelectorAll(".workspace-nav-group").forEach((group) => {
-        group.classList.toggle("active", group.dataset.workspaceGroup === item.key);
+        const open = group.dataset.workspaceGroup === item.key;
+        group.classList.toggle("active", open);
+        group.classList.toggle("expanded", open);
+        group.querySelector("button[aria-expanded]")?.setAttribute("aria-expanded", String(open));
       });
       viewButtons.forEach((button) => {
         button.classList.toggle(
@@ -671,7 +675,18 @@ _SHELL_JS_TEMPLATE = r"""
       }
     });
     buttons.forEach((button) => {
-      button.addEventListener("click", () => select(button.dataset.workspaceModule));
+      button.addEventListener("click", () => {
+        const key = button.dataset.workspaceModule;
+        if (!known.get(key)?.views.length) {
+          select(key);
+          return;
+        }
+        const group = button.closest(".workspace-nav-group");
+        const open = !group.classList.contains("expanded");
+        if (open && shell.classList.contains("sidebar-collapsed")) setSidebarCollapsed(false);
+        group.classList.toggle("expanded", open);
+        button.setAttribute("aria-expanded", String(open));
+      });
     });
     viewButtons.forEach((button) => {
       button.addEventListener("click", () => {
@@ -951,8 +966,12 @@ def shell_html(theme_mode: str = "light") -> str:
     )
     navigation_items: list[str] = []
     for module in MODULES:
+        disclosure = (
+            f"aria-expanded='false' aria-controls='workspace-subnav-{escape(module.key)}' " if module.views else ""
+        )
         button = (
             f"<button class='workspace-nav-button has-tooltip' type='button' data-workspace-module='{escape(module.key)}' "
+            f"{disclosure}"
             f"title='{escape(module.description)}' data-tooltip='{escape(module.description)}'>"
             f"<span class='workspace-nav-icon' data-icon='{escape(module.key)}' aria-hidden='true'>{module_icon(module.key)}</span>"
             f"<span class='workspace-nav-copy'><strong>{escape(module.title)}</strong>"
@@ -967,7 +986,7 @@ def shell_html(theme_mode: str = "light") -> str:
         )
         navigation_items.append(
             f"<div class='workspace-nav-group' data-workspace-group='{escape(module.key)}'>"
-            f"{button}<div class='workspace-subnav'>{subnavigation}</div></div>"
+            f"{button}<div class='workspace-subnav' id='workspace-subnav-{escape(module.key)}'>{subnavigation}</div></div>"
         )
     navigation = "".join(navigation_items)
     refresh = _icon_button(

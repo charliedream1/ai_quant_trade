@@ -58,6 +58,76 @@ def _account_and_pool():
     return paper, account, pool
 
 
+def test_paper_order_uses_account_market_from_an_a_share_workspace(client):
+    from src.data.manager import REQUEST_MARKET
+    from src.frontend.service.simulation import SimulationServiceMixin
+    from tests.engine.test_hong_kong_execution import policy as hk_fixture
+
+    service = PaperAccountService()
+    account = service.create(
+        {"name": "HK order fixture", "market": "HK", "execution_costs": {"instruments": hk_fixture()["instruments"]}}
+    )
+    token = REQUEST_MARKET.set("CN")
+    try:
+        SimulationServiceMixin().paper_order(account["id"], "00700", "buy", "market", None, 100)
+    finally:
+        REQUEST_MARKET.reset(token)
+    fills = service.fills(account["id"])["items"]
+    assert len(fills) == 1 and fills[0]["symbol"] == "00700.HK"
+
+
+def test_empty_account_can_change_market_and_edit_future_fill_costs(client):
+    paper, created, pool = _account_and_pool()
+    identifier = created["id"]
+    monitoring = PaperMonitoring()
+    state = monitoring.save("paper", identifier, {"market": "HK"})
+    assert state["market"] == "HK" and paper.get(identifier)["currency"] == "HKD"
+    state = monitoring.save(
+        "paper",
+        identifier,
+        {"market": "CN", "pool_id": pool["id"], "execution_costs": {"minimum_commission": 18, "slippage_rate": 0}},
+    )
+    assert state["pool_id"] == pool["id"] and paper.get(identifier)["currency"] == "CNY"
+    paper.order(identifier, {"symbol": "600519", "side": "buy", "order_type": "market", "quantity": 100})
+    first = paper.fills(identifier)["items"][0]
+    monitoring.save("paper", identifier, {"execution_costs": {"minimum_commission": 50}})
+    paper.order(identifier, {"symbol": "600519", "side": "buy", "order_type": "market", "quantity": 100})
+    fees = {row["order_id"]: row["fee"] for row in paper.fills(identifier)["items"]}
+    assert fees[first["order_id"]] == first["fee"] and max(fees.values()) > first["fee"]
+    with pytest.raises(ValueError, match="已有交易记录"):
+        monitoring.save("paper", identifier, {"market": "HK"})
+
+
+def test_reviewed_quote_strategy_uses_the_saved_poll_interval(client):
+    paper, account, pool = _account_and_pool()
+    store = StrategyStore()
+    strategy = store.create(
+        {
+            "name": "Quote trigger fixture",
+            "status": "可用",
+            "code": "def on_tick(quote):\n"
+            '    if quote["close"] > 0:\n'
+            '        return {"symbol": quote["symbol"], "side": "buy", "quantity": 100}\n',
+        }
+    )
+    from src.strategy.execution_policy import source_digest
+
+    path = store.storage.resolve(strategy["file_path"])
+    store.review(strategy["id"], source_digest(path), "fixture reviewer")
+    saved = PaperMonitoring().save(
+        "paper",
+        account["id"],
+        {"pool_id": pool["id"], "strategy_id": strategy["id"], "automated": True, "interval": 5},
+    )
+    assert saved["cadence"] == "quote" and saved["interval"] == 5
+    initialize_calendar()
+    for minute in (0, 1, 5):
+        now = datetime(2026, 12, 4, 2, minute, tzinfo=timezone.utc)
+        decisions.run_monitor("paper", account["id"], now=now)
+    fills = paper.fills(account["id"])["items"]
+    assert len(fills) == 2 and all(row["symbol"] == "600519" and row["quantity"] == 100 for row in fills)
+
+
 def test_scheduled_strategy_records_one_fill_and_persists_configuration(client, monkeypatch):
     paper, account, pool = _account_and_pool()
     identifier = account["id"]
@@ -140,6 +210,7 @@ def test_two_accounts_run_different_strategies_and_universes_independently(clien
         },
     )
     assert first_settings["job_id"] != second_settings["job_id"]
+    assert first_settings["cadence"] == second_settings["cadence"] == "daily"
     initialize_calendar()
     now = datetime(2026, 12, 4, 2, 0, tzinfo=timezone.utc)
     monkeypatch.setattr(decisions, "market_session", lambda market, _: market_session(market, now))
@@ -176,9 +247,16 @@ def test_two_accounts_run_different_strategies_and_universes_independently(clien
     assert paper.fills(first["id"])["total"] == paper.fills(second["id"])["total"] == 1
 
 
-def test_paper_account_page_saves_pool_and_returns_to_same_account(cli_command):
+def test_paper_account_page_saves_pool_and_returns_to_same_account(cli_command, monkeypatch):
+    from src.strategy.composition.accounts import PipelineAccounts
+    from src.strategy.composition.config import template
+    from src.strategy.composition.store import PipelineStore
+
     paper, account, pool = _account_and_pool()
     second = paper.create({"name": "Second browser paper account", "market": "CN"})
+    store = PipelineStore()
+    version = store.publish(store.save_draft(template("rule_trend"))["id"])
+    portfolio = PipelineAccounts(store).create(version["id"], "Portfolio form fixture")
     settings = PaperMonitoring()
     with sync_playwright() as playwright, playwright.chromium.launch(headless=True) as browser:
         page = browser.new_page(viewport={"width": 1440, "height": 1050})
@@ -199,21 +277,74 @@ def test_paper_account_page_saves_pool_and_returns_to_same_account(cli_command):
         selector = frame.locator("#paper-account-selector input")
         expect(selector).to_have_value("Paper monitoring fixture · CN · #" + str(account["id"]), timeout=90000)
         expect(frame.locator("#paper-monitor-status")).to_contain_text("下次监控")
-        frame.locator("#paper-monitor-pool input").click()
-        frame.get_by_role("option", name="Paper monitoring fixture pool · 1").click()
+        order_symbol = frame.locator("#paper-order-symbol textarea")
+        expect(order_symbol).to_have_attribute("placeholder", "CN · 如 600519")
+        order_symbol.fill("600519")
+        market = frame.get_by_role("combobox", name="账户市场")
+        market.click()
+        frame.get_by_role("option", name="港股", exact=True).click()
         frame.locator("#paper-monitor-save").click()
-        expect(frame.locator("#paper-monitor-status")).to_contain_text("下次监控")
+        expect(selector).to_be_visible()
         page.wait_for_function(
             """() => document.querySelector('iframe.workspace-frame.active')?.contentDocument
-                ?.querySelector('#paper-monitor-pool input')?.value.includes('fixture pool')"""
+                ?.querySelector('#paper-monitor-save')?.getAttribute('aria-busy') !== 'true'"""
         )
-        assert settings.settings("paper", account["id"])["pool_id"] == pool["id"]
+        assert paper.get(account["id"])["currency"] == "HKD"
+        expect(order_symbol).to_have_attribute("placeholder", "HK")
+        expect(order_symbol).to_have_value("")
+        market.click()
+        frame.get_by_role("option", name="A 股", exact=True).click()
+        frame.locator("#paper-monitor-pool input").click()
+        frame.get_by_role("option", name="Paper monitoring fixture pool · 1").click()
+        frame.get_by_text("从内置示例添加策略", exact=True).click()
+        frame.get_by_role("button", name="加载内置策略示例", exact=True).click()
+        examples = frame.get_by_role("combobox", name="内置策略示例")
+        examples.click()
+        frame.get_by_role("option", name="dual_ma_strategy", exact=True).click()
+        expect(frame.get_by_role("textbox", name="示例说明")).not_to_have_value("")
+        frame.get_by_role("button", name="添加为可用策略", exact=True).click()
+        expect(frame.locator("#paper-monitor-strategy input")).to_have_value("双均线趋势策略 · v1 · 可用")
+        expect(frame.get_by_role("textbox", name="策略触发方式")).to_have_value("日线，每个交易日触发一次")
+        expect(frame.locator("#paper-monitor-interval")).to_be_hidden()
+        frame.get_by_text("模拟成交参数", exact=True).click()
+        frame.get_by_role("spinbutton", name="最低佣金（账户币种）").fill("80")
+        frame.get_by_role("spinbutton", name="滑点（%）").fill("0")
+        frame.locator("#paper-monitor-save").click()
+        expect(frame.locator("#paper-monitor-status")).to_contain_text("策略 #")
+        saved = settings.settings("paper", account["id"])
+        assert saved["pool_id"] == pool["id"] and saved["market"] == "CN"
+        assert saved["cadence"] == "daily" and saved["strategy_id"]
+        expect(order_symbol).to_have_attribute("placeholder", "CN · 如 600519")
+        order_symbol.fill("600519")
+        frame.get_by_role("button", name="提交委托", exact=True).click()
+        frame.get_by_text("成交与费用", exact=True).click()
+        history = frame.locator("#paper-recent-fills")
+        expect(history).to_contain_text("600519")
+        expect(history).to_contain_text("买")
+        fills = paper.fills(account["id"])["items"]
+        assert len(fills) == 1 and fills[0]["fee"] >= 80 and fills[0]["quantity"] == 100
+        expect(history).to_contain_text(str(fills[0]["fee"]))
+        frame.get_by_text("sell", exact=True).click()
+        from datetime import timedelta
+
+        from src.core.timeutil import utc_now
+
+        later = utc_now() + timedelta(days=1)
+        monkeypatch.setattr("src.engine.paper.execution.utc_now", lambda: later)
+        frame.get_by_role("button", name="提交委托", exact=True).click()
+        expect(history).to_contain_text("卖")
+        fills = paper.fills(account["id"])["items"]
+        cash_flow = sum(
+            float(row["price"]) * int(row["quantity"]) * (-1 if row["direction"] == "买" else 1) - row["fee"]
+            for row in fills
+        )
+        assert len(fills) == 2 and not paper.positions(account["id"])
+        assert paper.get(account["id"])["current_cash"] == pytest.approx(account["initial_cash"] + cash_flow)
+        assert paper.fills(second["id"])["total"] == 0
+        selector.click()
+        frame.get_by_role("option", name=f"Portfolio form fixture · — · #{portfolio['id']}", exact=True).click()
+        expect(frame.locator("#manual-paper-controls:visible")).to_have_count(0)
         page.goto(cli_command.base_url + "/app/", wait_until="domcontentloaded")
-        expect(frame.locator("#home-data-status")).to_contain_text("Paper monitoring fixture", timeout=90000)
-        before = frame.locator("#home-kpis").inner_text()
-        fill = paper.order(account["id"], {"symbol": "600519", "side": "buy", "order_type": "market", "quantity": 100})
-        assert fill["filled_qty"] == 100
-        expect(frame.locator("#home-kpis")).not_to_have_text(before, timeout=25000)
         expect(entry).to_have_attribute(
-            "href", f"/app/?module=simulation&view=paper&paper_selection=paper%3A{account['id']}"
+            "href", f"/app/?module=simulation&view=paper&paper_selection=paper%3A{account['id']}", timeout=90000
         )

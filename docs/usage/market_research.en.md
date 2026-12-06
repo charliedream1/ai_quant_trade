@@ -8,6 +8,8 @@ Market News defaults to the past seven calendar days. Choose Today, Past 30 days
 
 After a service restart, an interrupted report releases the generation buttons. You can generate a report while history is temporarily unavailable.
 
+The HTML preview supports full screen, zoom, and reset to 100 percent. The Skill-based relationship graph follows the workspace language and shows CLI execution events in the run log.
+
 Under **Quotes and Sectors**, open **Stock Rankings** for percentage moves, traded value, turnover rate, intraday range and volume ratio. A-share data also includes price-limit lists and trading disclosures. Narrow A-share results by industry or concept board.
 
 Open **Market Research** and select a market. Use the Market Analysis tabs for index performance, sector moves, news and macroeconomic data. Use Stock Analysis to inspect a single company.

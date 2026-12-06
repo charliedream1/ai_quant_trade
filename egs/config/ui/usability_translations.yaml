@@ -550,3 +550,34 @@ ETF轮动示例: ETF rotation example
 载入画布: Load into canvas
 下载策略: Download strategy
 历史模拟会话: Historical simulated sessions
+图谱标的: Target stock
+图谱 CLI: Graph CLI backend
+CLI 模型（留空使用默认值）: CLI model (blank uses provider default)
+思考强度: Reasoning effort
+图谱截至日期: Graph as-of date
+来源回看天数: Source lookback days
+最大研究轮次: Maximum research rounds
+公开原文链接（每行一条）: Original public URLs (one per line)
+授权知识库证据: Authorized knowledge evidence
+知识库（可选）: Knowledge library (optional)
+文档 ID（逗号分隔，可选）: Selected document IDs (comma separated, optional)
+附件会话（可选）: Attachment session (optional)
+用 Skill 生成图谱: Generate Skill graph
+停止图谱研究: Cancel graph research
+刷新图谱进度: Refresh graph status
+检查 CLI 可用性: Check CLI availability
+CLI 可用状态: Actual provider availability
+图谱运行 ID: Graph run ID
+历史图谱: Previous graph runs
+刷新图谱历史: Refresh graph history
+显示模型推断及过期候选: Include model inferences / expired candidates
+图谱研究事件: Graph research events
+图谱研究进度: Graph research progress
+打开已保存图谱: Open saved graph
+个股关系图谱与证据: Evidence-grounded stock relationships
+已保存图谱结果: Saved graph result
+导出当前图谱: Export this saved graph
+下载图谱 JSON: Graph JSON export
+CLI 运行日志: CLI run log
+点击生成后开始 CLI 研究。查看、筛选和导出使用已保存结果，图谱标明事实与推断。: Generate to start CLI research. Viewing,
+  filtering and export reuse the saved graph, which distinguishes claims from inferences.

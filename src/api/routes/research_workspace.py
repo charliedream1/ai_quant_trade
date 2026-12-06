@@ -56,12 +56,14 @@ def analysis_page(request: Request):
 
     template = (ASSETS / "research_analysis.html").read_text(encoding="utf-8")
     revision = sha256((ASSETS / "research_analysis.js").read_bytes()).hexdigest()[:16]
+    style_revision = sha256((ASSETS / "research_analysis.css").read_bytes()).hexdigest()[:16]
     base = request.scope.get("root_path", "").rstrip("/")
     return HTMLResponse(
         template.replace("__APP_BASE__", escape(base, quote=True))
         .replace("__API_PREFIX__", escape(request.app.state.research_api_prefix, quote=True))
         .replace("__APP_THEME__", escape(get_settings().ui_theme, quote=True))
         .replace("__SCRIPT_REVISION__", revision)
+        .replace("__STYLE_REVISION__", style_revision)
         .replace("__REQUEST_TIMEOUT__", str(workspace_config()["limits"]["request_timeout_ms"]))
         .replace("__RISK_ZH__", escape(research_ui()["risk_notice"]["zh"]))
         .replace("__RISK_EN__", escape(research_ui()["risk_notice"]["en"], quote=True)),

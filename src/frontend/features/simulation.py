@@ -13,6 +13,7 @@ from ..common.backtest_status import backtest_status as _backtest_status
 from ..common.callbacks import safe as _safe
 from ..common.components import plot as _plot
 from ..common.components import table as _table
+from ..common.navigation import navigation_config
 from ..handlers import DomainHandler
 from ..service.foundation import (
     BACKTEST_ENGINE_CHOICES,
@@ -342,7 +343,7 @@ def render_simulation(service: DomainHandler) -> None:
                                 backtest_exposure_plot,
                             ],
                         )
-            with gr.Tab("模拟账户") as paper_tab:
+            with gr.Tab("模拟账户"):
                 with gr.Accordion("新建手动模拟账户", open=False):
                     with gr.Row():
                         paper_name = gr.Textbox(label="账户名称")
@@ -355,29 +356,48 @@ def render_simulation(service: DomainHandler) -> None:
                 with gr.Row():
                     paper_account_id = gr.Number(label="账户 ID", precision=0, elem_id="route-paper-account-id")
                     paper_refresh = gr.Button("刷新账户", elem_classes=["page-refresh-btn"])
-                render_paper_monitoring(paper_account_id, paper_refresh, paper_tab)
-                paper_overview = gr.Code(language="json", label="账户概览")
-                with gr.Row():
-                    paper_positions = _table("持仓", 300)
-                    paper_orders = _table("委托", 300)
-                with gr.Accordion("成交与费用", open=False):
-                    paper_fills = _table("成交记录", 250, elem_id="paper-recent-fills")
-                paper_nav = _plot(
-                    label="账户净值",
-                    elem_classes=["chart-panel"],
-                )
-                with gr.Accordion("委托下单", open=True):
+                paper_form_scope = gr.Textbox(visible=False)
+                render_paper_monitoring(paper_account_id, paper_refresh, paper_form_scope)
+                with gr.Group(visible=False, elem_id="manual-paper-controls") as manual_controls:
+                    paper_overview = gr.Code(language="json", label="账户概览")
                     with gr.Row():
-                        paper_symbol = gr.Textbox(value="600519", label="股票代码/名称")
-                        paper_side = gr.Radio(["buy", "sell"], value="buy", label="方向")
-                        paper_order_type = gr.Radio(["market", "limit"], value="market", label="订单类型")
-                        paper_price = gr.Number(label="委托价格")
-                        paper_quantity = gr.Number(value=100, label="数量", precision=0)
-                        paper_submit = gr.Button("提交委托", variant="primary")
-                with gr.Row():
-                    paper_cancel_order_id = gr.Number(label="撤单订单 ID", precision=0)
-                    paper_cancel = gr.Button("撤销委托", variant="stop")
-                    paper_match = gr.Button("撮合挂单", variant="primary")
+                        paper_positions = _table("持仓", 300)
+                        paper_orders = _table("委托", 300)
+                    with gr.Accordion("成交与费用", open=False):
+                        paper_fills = _table("成交记录", 250, elem_id="paper-recent-fills")
+                        with gr.Row():
+                            fill_page = gr.Number(label="成交页码", value=1, minimum=1, precision=0, scale=0)
+                            fill_refresh = gr.Button("查看成交", scale=0)
+                            fill_status = gr.Markdown()
+                    paper_nav = _plot(
+                        label="账户净值",
+                        elem_classes=["chart-panel"],
+                    )
+                    with gr.Accordion("委托下单", open=True):
+                        with gr.Row():
+                            paper_symbol = gr.Textbox(label="股票代码/名称", elem_id="paper-order-symbol")
+                            paper_side = gr.Radio(["buy", "sell"], value="buy", label="方向")
+                            paper_order_type = gr.Radio(["market", "limit"], value="market", label="订单类型")
+                            paper_price = gr.Number(label="委托价格")
+                            paper_quantity = gr.Number(value=100, label="数量", precision=0)
+                            paper_submit = gr.Button("提交委托", variant="primary")
+                    with gr.Row():
+                        paper_cancel_order_id = gr.Number(label="撤单订单 ID", precision=0)
+                        paper_cancel = gr.Button("撤销委托", variant="stop")
+                        paper_match = gr.Button("撮合挂单", variant="primary")
+
+                def sync_order_form(scope):
+                    _, _, market = str(scope or "").partition(":")
+                    example = navigation_config()["stock_defaults"].get(market, "")
+                    placeholder = f"{market} · 如 {example}" if example else market
+                    return gr.update(visible=bool(market)), gr.update(value="", placeholder=placeholder)
+
+                paper_form_scope.change(
+                    sync_order_form,
+                    inputs=paper_form_scope,
+                    outputs=[manual_controls, paper_symbol],
+                    queue=False,
+                )
                 paper_create.click(
                     _safe(
                         lambda *values: service.create_paper_account(
@@ -440,14 +460,27 @@ def render_simulation(service: DomainHandler) -> None:
                     ],
                 )
 
-                def recent_fills(identifier):
+                def recent_fills(identifier, page):
                     if not identifier:
-                        return []
-                    rows = PaperAccountService().fills(int(identifier), page=1, page_size=50)["items"]
-                    return pd.DataFrame(rows, columns=["traded_at", "symbol", "direction", "quantity", "price", "fee"])
+                        return pd.DataFrame(), ""
+                    page_size = 50
+                    page = max(1, int(page or 1))
+                    result = PaperAccountService().fills(int(identifier), page=page, page_size=page_size)
+                    values = pd.DataFrame(
+                        result["items"],
+                        columns=["traded_at", "symbol", "direction", "quantity", "price", "fee"],
+                    )
+                    pages = max(1, (result["total"] + page_size - 1) // page_size)
+                    return values, f"第 {page} / {pages} 页 · 共 {result['total']} 笔"
 
-                for event in (paper_account_id.change, paper_orders.change):
-                    event(_safe(recent_fills), inputs=paper_account_id, outputs=paper_fills, queue=False)
+                paper_account_id.change(lambda: 1, outputs=fill_page, queue=False)
+                for event in (paper_account_id.change, paper_orders.change, fill_refresh.click, fill_page.input):
+                    event(
+                        _safe(recent_fills, cancel_outputs=2),
+                        [paper_account_id, fill_page],
+                        [paper_fills, fill_status],
+                        queue=False,
+                    )
                 paper_account_id.change(
                     _safe(lambda identifier: service.paper_overview(identifier) if identifier else (gr.skip(),) * 4),
                     inputs=paper_account_id,

@@ -160,6 +160,9 @@ class GraphResearchService:
             self.store.save(row)
             self.store.event(identifier, "sources_started", {})
             generation = self.generator(row["request"], self.store.directory(identifier), cancelled)
+            bind_log = getattr(generation, "bind_cli_log", None)
+            if bind_log:
+                bind_log(lambda event: self.store.event(identifier, "cli", event))
             workflow = ResearchWorkflow(
                 row["request"],
                 skill_text,

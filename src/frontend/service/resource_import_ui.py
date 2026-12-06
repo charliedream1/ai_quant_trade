@@ -26,9 +26,19 @@ class ResourceImportUIMixin:
         return str(template_path(kind))
 
     def resource_import_preview(self, pool_id: Any, value: Any, mode: str) -> tuple[Any, ...]:
-        name, content = _content(value)
-        service = ResourceImportService(ResourcePoolService().repo)
-        report = service.preview(int(pool_id) if pool_id else None, name, content, mode)
+        try:
+            name, content = _content(value)
+            service = ResourceImportService(ResourcePoolService().repo)
+            report = service.preview(int(pool_id) if pool_id else None, name, content, mode)
+        except (ValueError, OSError) as exc:
+            detail = str(exc) if isinstance(exc, ValueError) else "无法读取上传文件，请重新选择文件"
+            return (
+                "文件校验未通过",
+                pd.DataFrame(),
+                pd.DataFrame([{"row": 0, "field": "file", "value": "", "message": detail}]),
+                None,
+                {},
+            )
         export = get_settings().data_dir / "exports/resource-import" / (report["sha256"] + ".csv")
         export.parent.mkdir(parents=True, exist_ok=True)
         export.write_text(errors_csv(report), encoding="utf-8")
