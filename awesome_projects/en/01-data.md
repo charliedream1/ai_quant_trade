@@ -12,6 +12,8 @@
   - Metadata: Stars: N/A (commercial vendor) · License: Commercial · Maintenance: Vendor-maintained
   - Docs/Homepage: https://www.wind.com.cn
   - Value: Institutional-grade paid data source; useful when compliance, coverage and support matter more than openness.
+- **SiftingIO** provides market data for US equities, foreign exchange, commodities, and crypto. It offers historical data through REST and live data through REST and WebSocket. The commercial service requires an API key. The free tier supports evaluation and internal non-commercial use under published quotas. Check the data terms before redistribution. [API documentation](https://sifting.io/docs) · [Plans and limits](https://sifting.io/pricing) · [Data licensing](https://sifting.io/enterprise)
+- **VATcomply** provides current and historical ECB daily reference rates through a free REST API with no API key. These rates support reference and reporting workflows. The ECB publishes them for information purposes. [VATcomply documentation](https://www.vatcomply.com/) · [ECB reference rates](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html)
 
 ## Open-Source Data Libraries
 

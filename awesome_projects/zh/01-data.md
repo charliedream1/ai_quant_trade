@@ -12,6 +12,8 @@
   - 元数据： 星标数： 不适用（商业供应商） · 许可证： 商业许可 · 维护状态： 由供应商维护
   - 文档／主页： https://www.wind.com.cn
   - 使用点评：机构级付费数据源，适用于更重视合规、覆盖面和服务支持的场景。
+- **SiftingIO** 提供美股、外汇、大宗商品及加密货币行情。历史行情通过 REST 获取，实时行情支持 REST 和 WebSocket。商业服务需要 API 密钥，免费档适用于评估和内部非商业用途，且有调用额度。再分发行情前须核对数据授权。[API 文档](https://sifting.io/docs) · [套餐与额度](https://sifting.io/pricing) · [数据授权](https://sifting.io/enterprise)
+- **VATcomply** 通过免费 REST API 提供欧洲央行的最新和历史日度参考汇率，无需 API 密钥。这些汇率适合参考和报表场景，欧洲央行将其作为信息发布。[VATcomply 文档](https://www.vatcomply.com/) · [欧洲央行参考汇率](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html)
 
 ## 开源数据工具库
 
