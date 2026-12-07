@@ -16,10 +16,12 @@ def test_current_web_environment_passes_once(monkeypatch):
     assert result["passed"] and not result["external_distributions"]
 
 
-def test_runtime_version_gate_rejects_obsolete_patch_and_future_minor(monkeypatch):
+def test_runtime_version_gate_rejects_unsupported_minor_versions(monkeypatch):
     monkeypatch.setenv("ALL_IN_ONE_WEB_ENVIRONMENT", sys.prefix)
-    monkeypatch.setattr(runtime.sys, "version_info", (3, 10, 0))
+    monkeypatch.setattr(runtime.sys, "version_info", (3, 11, 15))
     assert "Python is below the supported baseline" in runtime.inspect_runtime()["errors"]
+    monkeypatch.setattr(runtime.sys, "version_info", (3, 12, 0))
+    assert "Python is below the supported baseline" not in runtime.inspect_runtime()["errors"]
     monkeypatch.setattr(runtime.sys, "version_info", (3, 15, 0))
     assert "Python exceeds the verified support range" in runtime.inspect_runtime()["errors"]
 

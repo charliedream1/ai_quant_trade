@@ -9,7 +9,7 @@ the Python files or add a checkout to `PYTHONPATH` to simulate an installation.
 ## Installation
 
 Use a dedicated venv or Conda environment with a supported interpreter. The base
-Python range is 3.10.1–3.14; optional workers and third-party tools retain their own
+Python range is 3.12–3.14; optional workers and third-party tools retain their own
 version and platform limits. The distribution does not support Python 3.9/3.15,
 arbitrary operating systems or every accelerator configuration.
 

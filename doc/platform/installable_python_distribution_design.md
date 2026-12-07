@@ -1,5 +1,11 @@
 # Installable Python distribution and runtime workspaces
 
+## December 2026 security update
+
+The supported interpreter range is Python 3.12–3.14. Package metadata, setup, runtime preflight, CI, and the separate Qlib and image profiles use this range. The new baseline allows the patched Pillow, FileLock, and Soup Sieve releases. Each role uses its own hash-locked package set.
+
+The independent GPU training example uses Unsloth. Release 2026.12.3 requires Datasets below 5.0.0. The advisory requires Datasets 5.0.1. A Linux dependency resolution succeeded for the patched Torch, Transformers, and Datasets releases together with TRL and PEFT. Adopting this combination requires adapting the training path and verifying a GPU run.
+
 Date: 2026-11-19 (UTC+08:00). Status: implemented and verified; local Linux execution remains unavailable.
 
 ## Observed constraints

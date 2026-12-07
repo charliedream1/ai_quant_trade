@@ -7,15 +7,11 @@ from pathlib import Path
 from time import perf_counter
 from typing import Any
 
+import tomllib
 import yaml
 from dotenv import dotenv_values
 from loguru import logger
 from packaging.requirements import Requirement
-
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    import tomli as tomllib
 
 from .config import PROJECT_ROOT
 from .paths import INSTALLED, RESOURCE_ROOT, runtime_env_path

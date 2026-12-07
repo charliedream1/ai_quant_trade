@@ -10,6 +10,10 @@
     "@modelcontextprotocol/server": "2.4.0",
     "zod": "4.6.7",
     "sharp": "0.35.5",
-    "@hono/node-server": "2.1.5"
+    "@hono/node-server": "2.1.6",
+    "tar": "8.0.2",
+    "cross-spawn": "7.1.2",
+    "simple-git": "4.0.1",
+    "@simple-git/argv-parser": "2.0.1"
   }
 }

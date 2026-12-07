@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        python: ['3.10', '3.11', '3.12', '3.13', '3.14']
+        python: ['3.12', '3.13', '3.14']
     env:
       UV_PROJECT_ENVIRONMENT: .pytest_tmp/ci-environment
       UV_CACHE_DIR: .tools/uv-cache

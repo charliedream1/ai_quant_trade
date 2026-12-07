@@ -120,8 +120,8 @@ def install_python(args: argparse.Namespace, environment: Path, env: dict[str, s
         text=True,
     )  # nosec B603
     major, minor = (int(item) for item in version_probe.stdout.strip().split(".", 1))
-    if (major, minor) < (3, 10) or (major, minor) >= (3, 15):
-        raise RuntimeError("The selected Python interpreter must be between 3.10 and 3.14")
+    if (major, minor) < (3, 12) or (major, minor) >= (3, 15):
+        raise RuntimeError("The selected Python interpreter must be between 3.12 and 3.14")
     environment.parent.mkdir(parents=True, exist_ok=True)
     python_path = environment / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     if not python_path.exists():

@@ -2,6 +2,8 @@
 
 ## Conda and PyCharm
 
+Select a dedicated Python 3.12–3.14 environment for the current release. Follow the [installation guide](installation.md) for the updated package pins.
+
 Startup supports two policies, selected with `ALL_IN_ONE_RUNTIME_MODE` in the
 process environment, PyCharm Run Configuration, or local `.env`:
 

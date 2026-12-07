@@ -11,7 +11,7 @@
 [GitHub Pages ドキュメント](https://charliedream1.github.io/ai_quant_trade/) · [セルフホスト版ドキュメント](https://37n0wjaom1fg3d3i6wm.traesite.cn/)
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-brightgreen.svg)](https://opensource.org/licenses/Apache-2.0)
-[![Python-Version](https://img.shields.io/badge/Python-3.10%E2%80%933.14%20Workspace-brightgreen)](https://github.com/charliedream1/ai_quant_trade)
+[![Python-Version](https://img.shields.io/badge/Python-3.12%E2%80%933.14%20Workspace-brightgreen)](https://github.com/charliedream1/ai_quant_trade)
 [![Stars](https://img.shields.io/github/stars/charliedream1/ai_quant_trade?style=social)](https://github.com/charliedream1/ai_quant_trade)
 
 <p>
@@ -73,7 +73,7 @@
 | **日時** | **機能** |
 |:---|:---|
 | 2026.11 | [**Responsive workspace navigation**](docs/usage/page_navigation.md): cancel obsolete reads, graphs and previews while retaining drafts, shared readers and independent backtests. |
-| 2026.11.05 | [**Python compatibility and Langfuse monitoring**](docs/usage/python_compatibility.md): Python 3.10–3.14 with conditional dependency pins; [agent/model/tool observations](docs/usage/langfuse_monitoring.md), metadata-only defaults, safe exporter failure handling and [page navigation cancellation](docs/usage/page_navigation.md). |
+| 2026.11.05 | [**Python compatibility and Langfuse monitoring**](docs/usage/python_compatibility.md): Conditional dependency pins and Python compatibility; [agent/model/tool observations](docs/usage/langfuse_monitoring.md), metadata-only defaults, safe exporter failure handling and [page navigation cancellation](docs/usage/page_navigation.md). |
 | 2026.11.06 | [**Messaging channels and remote control**](docs/usage/messaging_channels.md): Feishu/Lark, WeChat iLink and WeCom bindings, durable notifications, authorized confirmations and bounded task actions. |
 | 2026.11.06 | [**SAG knowledge and document Q&A**](docs/usage/sag_knowledge_qa.md): optional SAG retrieval, isolated single-document questions, JEV/vector/standard rerank alternatives and explicit fallback traces. |
 | 2026.11.04 | [**Extended strategy recipes and sources**](docs/usage/strategy_extensions.md): cross-asset/sector ETF allocation, dated financial factors, benchmark-relative enhancement and historical evidence/accounting; [methods and references](docs/principles/strategy_methods.md); [real backtest findings and limits](docs/usage/strategy_backtest_validation.md). |
@@ -173,7 +173,7 @@
 | [`src/core`](src/core)、[`src/scheduler`](src/scheduler)、[`src/notifications`](src/notifications) | 設定、ストレージ、アクセス/実行の基盤、タスクと通知。 |
 | [`egs/`](egs)、[`tests/`](tests)、[`doc/`](doc)、[`docs/`](docs) | YAML/起動例、テスト、設計、利用・原理ガイド。 |
 
-ワークスペースは**Python 3.10–3.14**とルートの固定依存関係を使用します。[環境導入](docs/usage/installation.md)後、リポジトリのルートで起動してください。
+ワークスペースは**Python 3.12–3.14**とルートの固定依存関係を使用します。[環境導入](docs/usage/installation.md)後、リポジトリのルートで起動してください。
 
 ```text
 .venv-secure/Scripts/python.exe -B egs/entrypoints/check_runtime.py --role web
@@ -198,7 +198,7 @@ Use `python -m src --workspace ./aiquant-workspace` for module startup;
 `aiquant` provides the client CLI. Source/PyCharm users can still run `start.py`.
 Select a workspace outside the installed package directory; `.env`, configuration,
 data and logs belong there. Non-strict startup is the default; strict checks are
-opt-in. Windows Python 3.10.1–3.14 is supported (tested patch versions are listed
+opt-in. Windows Python 3.12–3.14 is supported (tested patch versions are listed
 in the guide); Linux installation CI is configured but was not executed locally.
 Optional workers and external tools retain their own requirements.
 See [package installation and workspace usage](docs/usage/python_package.md).
@@ -299,7 +299,7 @@ ai_quant_trade
 
 ## 6. 🚀 クイック_START
 
-新しい**srcワークスペース**は[環境導入](docs/usage/installation.md)と[利用ガイド](docs/usage/workspace.md)に従い、Python 3.10–3.14のプロジェクト環境でルートのstart.pyを起動します。
+新しい**srcワークスペース**は[環境導入](docs/usage/installation.md)と[利用ガイド](docs/usage/workspace.md)に従い、Python 3.12–3.14のプロジェクト環境でルートのstart.pyを起動します。
 
 従来サンプルは対象egsディレクトリ内のrequirementsとREADMEに従ってください。Pythonや任意のライブラリの要件はサンプルごとに異なります。
 

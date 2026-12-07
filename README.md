@@ -11,7 +11,7 @@
 [GitHub Pages documentation](https://charliedream1.github.io/ai_quant_trade/) · [Self-hosted documentation](https://37n0wjaom1fg3d3i6wm.traesite.cn/)
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-brightgreen.svg)](https://opensource.org/licenses/Apache-2.0)
-[![Python-Version](https://img.shields.io/badge/Python-3.10%E2%80%933.14%20Workspace-brightgreen)](https://github.com/charliedream1/ai_quant_trade)
+[![Python-Version](https://img.shields.io/badge/Python-3.12%E2%80%933.14%20Workspace-brightgreen)](https://github.com/charliedream1/ai_quant_trade)
 [![Stars](https://img.shields.io/github/stars/charliedream1/ai_quant_trade?style=social)](https://github.com/charliedream1/ai_quant_trade)
 
 <p>
@@ -74,7 +74,7 @@
 |:---|:---|
 | 2026.12 | [**SAG2 local ranking and bilingual help**](docs/usage/sag_knowledge_qa.en.md). Optional C ranking from bundled source, automatic Python fallback, and Chinese and English guides in both documentation sites. |
 | 2026.11 | [**Strategy Research Workbench**](docs/usage/strategy_workbench.en.md). Saved experiments, historical stock-pool presets, Qlib training, cost-aware backtests, saved baseline comparisons and factor research. |
-| 2026.11 | [**Integrated quant platform and deployment**](docs/usage/workspace.md): market research, strategy composition, fee-aware backtests, [responsive research workspace with independent homepage groups and progressive research sections](docs/usage/research_workspace.md), Python 3.10–3.14 compatibility, [installable wheel/sdist and pip/uv workflows](docs/usage/python_package.md), Docker runtime and Langfuse observability. |
+| 2026.11 | [**Integrated quant platform and deployment**](docs/usage/workspace.md): market research, strategy composition, fee-aware backtests, [responsive research workspace with independent homepage groups and progressive research sections](docs/usage/research_workspace.md), Python 3.12–3.14 compatibility, [installable wheel/sdist and pip/uv workflows](docs/usage/python_package.md), Docker runtime and Langfuse observability. |
 | 2026.11 | [**Research, strategies and risk**](docs/usage/economic_analysis.md): macroeconomics, [financial statements and market research](docs/usage/runtime_market_research.md), [Hong Kong HKD research](docs/usage/hong_kong_market.md), ETF and industry rotation, factor research, portfolio/risk composition and execution-aware backtests. |
 | 2026.11 | [**File knowledge and document Q&A**](docs/usage/knowledge.md): named libraries, batch research report and paper ingestion, automatic topic classification, publication filters, source previews, and SAG2 or zvec-grep retrieval. |
 | 2026.11 | [**AI model and agent operations**](docs/usage/model_interfaces.md): OpenAI/LiteLLM interfaces, shared RPM controls, native Agent/CLI/Skills workflows, [page-specific Skill analysis and HTML reports](docs/usage/page_skill_analysis.md), [page-aware floating questions](docs/usage/floating_assistant_context.md), [evidence-grounded company relationship graphs](docs/usage/model_stock_relationships.md), research and safe execution controls. |
@@ -258,7 +258,7 @@ These GIFs are recorded from real clicks in an isolated **mock-data** service. C
 | [`src/core`](src/core), [`src/scheduler`](src/scheduler), [`src/notifications`](src/notifications) | Settings, storage, access/execution support, task ownership and reminders. |
 | [`egs/`](egs), [`tests/`](tests), [`doc/`](doc), [`docs/`](docs) | YAML settings and launchers, regression tests, designs, user guides and principles. |
 
-The workspace requires **Python 3.10–3.14** (current patch releases; minimum 3.10.1) and the pinned root dependencies. Follow [environment setup](docs/usage/installation.md), then run from the repository root:
+The workspace requires **Python 3.12–3.14** (current patch releases) and the pinned root dependencies. Follow [environment setup](docs/usage/installation.md), then run from the repository root:
 
 ```text
 .venv-secure/Scripts/python.exe -B egs/entrypoints/check_runtime.py --role web
@@ -287,7 +287,7 @@ Use `python -m src --workspace ./aiquant-workspace` for module startup;
 `aiquant` provides the client CLI. Source/PyCharm users can still run `start.py`.
 Select a workspace outside the installed package directory; `.env`, configuration,
 data and logs belong there. Non-strict startup is the default; strict checks are
-opt-in. Windows Python 3.10.1–3.14 is supported (tested patch versions are listed
+opt-in. Windows Python 3.12–3.14 is supported (tested patch versions are listed
 in the guide); Linux installation CI is configured but was not executed locally.
 Optional workers and external tools retain their own requirements.
 See [package installation and workspace usage](docs/usage/python_package.md).
@@ -297,7 +297,7 @@ See [package installation and workspace usage](docs/usage/python_package.md).
 
 ## 6. 🚀 Quick Start
 
-For the integrated **`src` workspace**, follow [installation](docs/usage/installation.md) and [quick start](docs/usage/quick_start.md); run `start.py` from the repository root with Python 3.10–3.14. See [workspace capabilities and workflows](#integrated-workspace) for the main operations.
+For the integrated **`src` workspace**, follow [installation](docs/usage/installation.md) and [quick start](docs/usage/quick_start.md); run `start.py` from the repository root with Python 3.12–3.14. See [workspace capabilities and workflows](#integrated-workspace) for the main operations.
 
 For a legacy example, clone the repository, enter that `egs_*/` project and use its own requirements and README. These examples may have different Python and optional-library requirements; they do not all share the workspace runtime.
 

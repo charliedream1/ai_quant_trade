@@ -1,6 +1,6 @@
 # 功能模块与入口
 
-主应用支持 Python 3.10–3.14，最低版本为 3.10.1。Qlib 与图片工作进程需要 Python 3.11 或更高版本。[Python 兼容性](python_compatibility.md) · [Langfuse 监控](langfuse_monitoring.md)
+主应用、Qlib 与图片工作进程支持 Python 3.12–3.14。[Python 兼容性](python_compatibility.md) · [Langfuse 监控](langfuse_monitoring.md)
 
 2026-10-26更新。左侧九个一级模块在同一个Gradio工作台切换，模块按需构建；图形工坊默认位于策略构建。实际配图、旧入口映射和独立环境见[统一入口指南](navigation_and_environment.md)。
 
@@ -54,4 +54,4 @@ AI侧自动化、MCP和Skill保留刷新、运行、测试及开关，完整新�
 
 浏览器最多保留最近三个模块实例；首次激活只构建对应模块，不一次渲染整站。旧research直接页面根地址跳到知识与资料，对应配置/API兼容端点继续保留。旧market factors链接归一到strategy factors；同一任务或账户的快捷链接显式携带ID。
 
-图形组件要求Gradio至少6.16。新环境使用Python3.11+、固定版本和哈希锁文件，预检包来源及依赖一致性；当前Pillow兼容分支仍有已知告警，详见[安装与边界](installation.md)。历史截图保持原样，新入口以2026-10-26配图为准。
+图形组件要求Gradio至少6.16。新环境使用 Python 3.12–3.14 和哈希锁文件，预检包来源及依赖一致性，详见[安装与边界](installation.md)。历史截图保持原样，新入口以2026-10-26配图为准。

@@ -1,6 +1,6 @@
 # Installation and Reproducible Environments
 
-Install the main application in a dedicated Python 3.10–3.14 environment. Python 3.10.1 is the minimum supported patch. Isolated Qlib and image workers require Python 3.11 or later. Use the repository root and activate your environment before running the installer.
+Install the application in a dedicated Python 3.12–3.14 environment. Isolated Qlib and image workers use the same Python range with separate locks. Use the repository root and activate your environment before running the installer.
 
 ### Install with pinned dependencies
 

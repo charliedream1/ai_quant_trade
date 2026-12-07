@@ -11,7 +11,7 @@
 [GitHub Pages 文档](https://charliedream1.github.io/ai_quant_trade/) · [自建文档站](https://37n0wjaom1fg3d3i6wm.traesite.cn/)
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-brightgreen.svg)](https://opensource.org/licenses/Apache-2.0)
-[![Python-Version](https://img.shields.io/badge/Python-3.10%E2%80%933.14%20Workspace-brightgreen)](https://github.com/charliedream1/ai_quant_trade)
+[![Python-Version](https://img.shields.io/badge/Python-3.12%E2%80%933.14%20Workspace-brightgreen)](https://github.com/charliedream1/ai_quant_trade)
 [![Stars](https://img.shields.io/github/stars/charliedream1/ai_quant_trade?style=social)](https://github.com/charliedream1/ai_quant_trade)
 
 <p>
@@ -168,7 +168,7 @@
 | [`src/core`](src/core)、[`src/scheduler`](src/scheduler)、[`src/notifications`](src/notifications) | 配置、存储、访问/执行基础设施、任务所有权和提醒。 |
 | [`egs/`](egs)、[`tests/`](tests)、[`doc/`](doc)、[`docs/`](docs) | YAML和启动样例、回归测试、设计、使用/原理文档。 |
 
-工作台要求**Python 3.10–3.14**及根目录固定依赖。按[环境安装](docs/usage/installation.md)准备后，在仓库根目录启动：
+工作台要求**Python 3.12–3.14**及根目录固定依赖。按[环境安装](docs/usage/installation.md)准备后，在仓库根目录启动：
 
 ```text
 .venv-secure/Scripts/python.exe -B egs/entrypoints/check_runtime.py --role web
@@ -193,7 +193,7 @@ Use `python -m src --workspace ./aiquant-workspace` for module startup;
 `aiquant` provides the client CLI. Source/PyCharm users can still run `start.py`.
 Select a workspace outside the installed package directory; `.env`, configuration,
 data and logs belong there. Non-strict startup is the default; strict checks are
-opt-in. Windows Python 3.10.1–3.14 is supported (tested patch versions are listed
+opt-in. Windows Python 3.12–3.14 is supported (tested patch versions are listed
 in the guide); Linux installation CI is configured but was not executed locally.
 Optional workers and external tools retain their own requirements.
 See [package installation and workspace usage](docs/usage/python_package.md).
@@ -294,7 +294,7 @@ ai_quant_trade
 
 ## 6. 🚀 快速开始
 
-使用新的**`src`工作台**，先按[环境安装](docs/usage/installation.md)和[快速上手](docs/usage/quick_start.md)准备Python 3.10–3.14项目环境，在仓库根目录运行`start.py`；主要能力与操作见[工作台章节](#integrated-workspace)。
+使用新的**`src`工作台**，先按[环境安装](docs/usage/installation.md)和[快速上手](docs/usage/quick_start.md)准备Python 3.12–3.14项目环境，在仓库根目录运行`start.py`；主要能力与操作见[工作台章节](#integrated-workspace)。
 
 使用历史示例时，克隆仓库后进入对应`egs_*/`目录，按该项目自己的requirements和README安装运行。示例的Python/可选依赖要求可能不同，不默认复用工作台环境。
 

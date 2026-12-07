@@ -31,7 +31,7 @@ from src.strategy.composition.validation import compile_plan
 )
 def test_runtime_imports_on_the_selected_interpreter(module):
     assert importlib.import_module(module)
-    assert (3, 10) <= sys.version_info[:2] < (3, 15)
+    assert (3, 12) <= sys.version_info[:2] < (3, 15)
 
 
 def test_utc_values_keep_the_storage_contract():

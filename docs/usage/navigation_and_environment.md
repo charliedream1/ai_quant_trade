@@ -1,6 +1,6 @@
 # 统一入口与独立运行环境
 
-主应用支持 Python 3.10–3.14，最低版本为 3.10.1。Qlib 与图片工作进程需要 Python 3.11 或更高版本。[Python 兼容性](python_compatibility.md) · [Langfuse 监控](langfuse_monitoring.md)
+主应用、Qlib 与图片工作进程支持 Python 3.12–3.14。[Python 兼容性](python_compatibility.md) · [Langfuse 监控](langfuse_monitoring.md)
 
 2026-10-26更新。工作台仍采用Gradio，左侧九个一级入口在同一浏览器页面切换。较大的业务模块继续按需构建，浏览器最多保留三个模块实例。图50至59来自8894，图60至64来自本轮8895隔离mock服务实际操作；真实行情与模型验证另存验收报告。
 
@@ -102,7 +102,7 @@
 
 图片附件另使用`.venv-image-secure`，安装与限制见[环境安装](installation.md)。常规启动已自动预检，以下手工命令用于查看完整诊断；默认严格检查失败会停止启动。
 
-推荐基线为Python3.11+。项目内`.venv-secure`验证Web、开发工具及CPU模型；`.venv-qlib-secure`负责独立Qlib信号工作进程。两个环境都不继承外部Conda包，旧环境仍保留。名称不代表没有剩余漏洞，安全边界见下节。
+当前基线为 Python 3.12。项目内`.venv-secure`验证Web、开发工具及CPU模型；`.venv-qlib-secure`负责独立Qlib信号工作进程。两个环境都不继承外部Conda包，旧环境仍保留。名称不代表没有剩余漏洞，安全边界见下节。
 
 Windows在项目根目录启动：
 

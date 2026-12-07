@@ -8,7 +8,7 @@
 
 ## 入口与常用命令
 
-在项目根目录使用 Python 3.10+ 执行 `python egs/entrypoints/cli.py`，也支持 `python -m src.cli`。下表用 `aiquant` 简写同一入口；安装本项目后可使用该别名，从源码运行无需安装。先启动现有后端；CLI 默认连接 `http://127.0.0.1:8000`，可用 `--base-url` 覆盖。所有示例在 Windows PowerShell 和 Linux shell 中均为单行命令。
+在项目根目录使用 Python 3.12–3.14 执行 `python egs/entrypoints/cli.py`，也支持 `python -m src.cli`。下表用 `aiquant` 简写同一入口；安装本项目后可使用该别名，从源码运行无需安装。先启动现有后端；CLI 默认连接 `http://127.0.0.1:8000`，可用 `--base-url` 覆盖。所有示例在 Windows PowerShell 和 Linux shell 中均为单行命令。
 
 | 目标 | 调用形式 |
 | --- | --- |

@@ -13,7 +13,7 @@ jobs:
       matrix:
         # Playwright 1.59 supports Chromium on Ubuntu 24.04.
         os: [ubuntu-24.04, windows-latest]
-        python: ['3.10', '3.11', '3.12', '3.13', '3.14']
+        python: ['3.12', '3.13', '3.14']
     runs-on: ${{ matrix.os }}
     env:
       PYTHONUTF8: '1'

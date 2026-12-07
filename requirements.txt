@@ -36,8 +36,9 @@ jieba==0.42.1
 # Ordinary OpenAI-compatible SDK integration
 openai==2.43.0
 httpx==0.28.1
-filelock==3.32.3 ; python_version < "3.11"
-filelock==4.2.4 ; python_version >= "3.11"
+filelock==4.3.3
+soupsieve==4.0.0
+opentelemetry-api==1.45.2
 
 # Tests, linting, and dependency audit
 pytest==9.0.3
@@ -47,12 +48,7 @@ mypy==1.20.2
 pip-audit==2.10.1
 tzdata==2026.2
 
-# Python 3.10 uses the last compatible Pillow release. Prefer Python 3.11+ for the patched image library.
 # Read-only Office runtime: LibreOffice26.8.1, PDF.js6.4.299 and markdown-it15.0.3 are pinned separately in egs/config/knowledge/file_preview_runtime.yaml and the viewer package lock.
 # Image validation uses egs/requirements/images.lock.txt in .venv-image-secure, never merged here.
-pillow==12.3.0 ; python_version < "3.11"
-pillow==13.0.0 ; python_version >= "3.11"
+pillow==13.0.0
 urllib3==2.8.0
-
-# Python 3.10 TOML compatibility
-tomli==2.2.1 ; python_version < "3.11"

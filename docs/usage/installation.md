@@ -9,21 +9,21 @@
 第一次检出项目时，可运行初始化脚本。若有 E 盘，脚本会将虚拟环境、包缓存、临时文件及可选的 `.tools` 工具放在 E 盘，并生成激活脚本。凭据由使用者另行配置。
 
 ```powershell
-py -3.11 scripts/setup_project.py --manager uv --profile base --install-zvec
+py -3.12 scripts/setup_project.py --manager uv --profile base --install-zvec
 # Run the activation command printed by the setup script.
 ```
 
 PowerShell 可使用 `scripts/setup_project.ps1`，Linux 可运行 `bash scripts/setup_project.sh`。将 `--manager uv` 换成 `--manager pip` 可用 pip 安装相同的固定版本。可选配置包括 `base`、`models`、`llm`、`channels`、`observability`、`docs` 和 `development`。各配置定义在 `scripts/setup_project.py`。生成的 `runtime.env` 记录所用路径。
 
-手动安装时，先在 E 盘创建虚拟环境，再运行 `python -m pip install -r requirements.txt`。也可运行 `uv pip install --python <E-drive-environment-python> -r requirements.txt` 或使用初始化脚本。使用 LiteLLM 时可安装 `requirements-llm.txt` 或选择 `llm` 配置。直接依赖使用 `==` 固定版本，由解释器标记为 Python 3.10 至 3.14 选择已验证的版本。
+手动安装时，先在 E 盘创建虚拟环境，再运行 `python -m pip install -r requirements.txt`。也可运行 `uv pip install --python <E-drive-environment-python> -r requirements.txt` 或使用初始化脚本。使用 LiteLLM 时可安装 `requirements-llm.txt` 或选择 `llm` 配置。直接依赖使用 `==` 固定版本，支持 Python 3.12–3.14。
 
-使用消息网关时安装 `egs/requirements/channels.txt`。Python 3.10.1 至 3.14 的已验证依赖也可从 `egs/requirements/channels.lock.txt` 安装。完成安装后，可按需要配置账号并启用网关。
+使用消息网关时安装 `egs/requirements/channels.txt`。Python 3.12 至 3.14 的已验证依赖也可从 `egs/requirements/channels.lock.txt` 安装。完成安装后，可按需要配置账号并启用网关。
 
-Python 最低支持 3.10.1，建议使用对应版本的最新补丁。独立的 Qlib 与图片工作进程需要 Python 3.11 或更高版本。解释器、条件依赖、E 盘配置及智能体追踪见下列指南。 [Python 版本兼容](python_compatibility.md) · [Langfuse 监控](langfuse_monitoring.md)
+主应用、Qlib 与图片工作进程最低支持 Python 3.12，建议使用对应版本的最新补丁。解释器、条件依赖、E 盘配置及智能体追踪见下列指南。 [Python 版本兼容](python_compatibility.md) · [Langfuse 监控](langfuse_monitoring.md)
 
 Codex、Qoder、TRAE以及WorkBuddy/CodeBuddy的独立安装、登录、E盘路径和项目接入区别，见[AI CLI安装与接入](cli_installation.md)。这些工具不属于Python requirements，也不要求全部安装。
 
-2026-10-26更新。推荐Python3.11+；本轮在Windows/Python3.11.14验证。Web与CPU模型使用项目内独立环境，Qlib信号分析使用另一套环境，均不继承Conda基础包。旧环境保留用于复现，不能将环境名或安装成功等同于安全验收。
+Web与CPU模型使用项目内独立环境，Qlib信号分析使用另一套环境，均不继承Conda基础包。旧环境保留用于复现，不能将环境名或安装成功等同于安全验收。
 
 ## 已验证的环境与文件
 
@@ -53,7 +53,7 @@ $env:UV_CACHE_DIR = (Join-Path (Get-Location) '.uvc')
 $env:TEMP = (Join-Path (Get-Location) '.uvc/tmp')
 $env:TMP = $env:TEMP
 New-Item -ItemType Directory -Path $env:TEMP -Force
-uv pip install --python .venv-secure/Scripts/python.exe pip==25.0.1 setuptools==84.1.0 wheel==0.46.2
+uv pip install --python .venv-secure/Scripts/python.exe pip==26.2 setuptools==84.1.0 wheel==0.46.2
 uv pip install --python .venv-secure/Scripts/python.exe --index-strategy unsafe-best-match --require-hashes --no-build-isolation -r egs/requirements/development.lock.txt
 .venv-secure/Scripts/python.exe -B -m pip check
 .venv-secure/Scripts/python.exe -B egs/entrypoints/check_runtime.py --role models
@@ -74,7 +74,7 @@ python3 -m venv .venv-secure --without-pip
 export UV_CACHE_DIR="$PWD/.uvc"
 export TMPDIR="$PWD/.uvc/tmp"
 mkdir -p "$TMPDIR"
-uv pip install --python .venv-secure/bin/python pip==25.0.1 setuptools==84.1.0 wheel==0.46.2
+uv pip install --python .venv-secure/bin/python pip==26.2 setuptools==84.1.0 wheel==0.46.2
 uv pip install --python .venv-secure/bin/python --index-strategy unsafe-best-match --require-hashes --no-build-isolation -r egs/requirements/development.lock.txt
 .venv-secure/bin/python -B -m pip check
 .venv-secure/bin/python -B egs/entrypoints/check_runtime.py --role models
@@ -89,7 +89,7 @@ Windows示例；Linux将Scripts/python.exe换成bin/python。
 
 ```powershell
 python -m venv .venv-qlib-secure --without-pip
-uv pip install --python .venv-qlib-secure/Scripts/python.exe pip==25.0.1 setuptools==84.1.0 wheel==0.46.2
+uv pip install --python .venv-qlib-secure/Scripts/python.exe pip==26.2 setuptools==84.1.0 wheel==0.46.2
 uv pip install --python .venv-qlib-secure/Scripts/python.exe --require-hashes -r egs/requirements/qlib.lock.txt
 .venv-qlib-secure/Scripts/python.exe -B -m pip check
 .venv-qlib-secure/Scripts/python.exe -B egs/entrypoints/check_runtime.py --role qlib
@@ -114,7 +114,7 @@ uv pip install --python .venv-image-secure/Scripts/python.exe --require-hashes -
 
 Linux将创建命令中的python换为python3，解释器路径换为`.venv-image-secure/bin/python`。配置在`egs/config/models/image_validation.yaml`：JPEG/PNG/WebP真实格式必须与后缀一致，默认单帧、1600万像素、6400万解码字节，整批校验超时8秒；另受附件8文件/20MiB总量限制。不接受动画。校验程序每批启动一次，显式使用UTF-8。它是依赖及进程隔离，不是操作系统权限沙箱。
 
-用 Python 3.11 或更高版本创建图片工作进程环境，并从 `egs/requirements/images.lock.txt` 安装依赖。Web 和图片工作进程使用各自的锁文件。
+用 Python 3.12–3.14 创建图片工作进程环境，并从 `egs/requirements/images.lock.txt` 安装依赖。Web 和图片工作进程使用各自的锁文件。
 
 ### 启动自动预检
 
@@ -124,7 +124,7 @@ Linux将创建命令中的python换为python3，解释器路径换为`.venv-imag
 
 ### 审计结论的范围
 
-Web 环境使用 Gradio 6.32.0。Python 3.11 至 3.14 使用包含上游图像解码安全修复的 Pillow 13.0.0。Python 3.10 使用 Pillow 12.3.0，仍受已发布安全公告影响。生产环境或处理不可信图片时，请使用 Python 3.11 或更高版本。 [访问控制与依赖说明](access_and_execution.md)
+Web 环境固定使用 Gradio 6.32.0 和 Pillow 13.0.0。 [访问控制与依赖说明](access_and_execution.md)
 
 每次调整版本后都应运行pip check、pip-audit和对应功能回归；修改直接依赖时同时更新pyproject、requirements和锁文件。仅修改文本清单不会改变服务实际加载的版本，可用check_runtime检查解释器、版本、来源和基础包继承。
 

@@ -1,6 +1,6 @@
 # 快速上手
 
-主应用支持 Python 3.10–3.14，最低版本为 3.10.1。Qlib 与图片工作进程需要 Python 3.11 或更高版本。[Python 兼容性](python_compatibility.md) · [Langfuse 监控](langfuse_monitoring.md)
+主应用、Qlib 与图片工作进程支持 Python 3.12–3.14。[Python 兼容性](python_compatibility.md) · [Langfuse 监控](langfuse_monitoring.md)
 
 以下命令均在当前仓库根目录执行。先让网页、CLI使用同一个Python环境和后端地址，再检查具体功能；迁移后的文档构建与目录说明见[新仓库入口](../platform/migration.md)。
 
@@ -8,7 +8,7 @@
 
 | 检查项 | 说明 |
 |--------|------|
-| Python 环境 | Python 3.10–3.14；当前完整回归在不继承Conda包的项目.venv-secure执行，先运行环境预检 |
+| Python 环境 | Python 3.12–3.14；当前完整回归在不继承Conda包的项目.venv-secure执行，先运行环境预检 |
 | 依赖安装 | 使用固定直接依赖与哈希锁文件，完整步骤见[依赖安装](installation.md)；Qlib使用单独环境 |
 | 配置文件 | 默认读取 `egs/config/platform/config.yaml`，没有该文件时使用内置默认值 |
 | 环境变量 | 模型密钥建议放入 `.env` 或 `.env`，也可以在系统配置页导入 |

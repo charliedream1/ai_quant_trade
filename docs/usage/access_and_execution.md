@@ -64,7 +64,7 @@ Windows已实际验证工作进程、拒绝越界写入、结束和资源释放�
 
 ## 已知限制和排障
 
-The Web dependency locks select Gradio 6.32.0 with Pillow 13.0.0 on Python 3.11–3.14. Python 3.10 retains Pillow 12.3.0, which is affected by existing advisories. Use Python 3.11 or newer for production or untrusted image input. The independent Pillow 13 attachment validator still checks format, dimensions, frame count, and byte limits. [Pillow 13.0.0 security release](https://pillow.readthedocs.io/en/stable/releasenotes/13.0.0.html#security)
+The Web dependency locks select Gradio 6.32.0 with Pillow 13.0.0 on Python 3.12–3.14. The independent Pillow 13 attachment validator still checks format, dimensions, frame count, and byte limits. [Pillow 13.0.0 security release](https://pillow.readthedocs.io/en/stable/releasenotes/13.0.0.html#security)
 
 后台任务支持跨进程租约、取消及有界队列。取消在安全检查点生效，已经发出的HTTP请求/远端计费可能要等受限调用结束；线程软超时不会伪装成线程已停止。研究报告保留失败和缺口，不能把被阻断或缺历史资料的流程说成成功投资验证。
 

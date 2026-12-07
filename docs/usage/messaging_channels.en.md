@@ -6,7 +6,7 @@ Channels are disabled initially. Installation does not connect an account. Real 
 
 ## Installation
 
-Install `egs/requirements/channels.txt` into the platform's isolated Python environment. For a complete base runtime plus messaging with hashes, use `egs/requirements/channels.lock.txt` with pip's `--require-hashes` option. Model, numeric and tracing extras retain their independent profiles. Python support remains 3.10.1 through 3.14. During this development session optional packages, caches and temporary artifacts use the E drive; global installation is unnecessary.
+Install `egs/requirements/channels.txt` into the platform's isolated Python environment. For a complete base runtime plus messaging with hashes, use `egs/requirements/channels.lock.txt` with pip's `--require-hashes` option. Model, numeric and tracing extras retain their independent profiles. The platform supports Python 3.12 through 3.14. During this development session optional packages, caches and temporary artifacts use the E drive; global installation is unnecessary.
 
 Store credentials only in local `.env`. Configure non-secret policy, templates, limits and interface text in `egs/config/operations/channels.yaml`.
 

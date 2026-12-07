@@ -4,3 +4,10 @@ pyqlib==0.9.7
 numpy==2.4.6
 pandas==3.1.0
 loguru==0.7.3
+dnspython==2.9.2
+filelock==4.3.3
+mlflow==3.18.0
+opentelemetry-api==1.45.2
+pyasn1==0.6.5
+soupsieve==4.0.0
+tornado==6.6.1

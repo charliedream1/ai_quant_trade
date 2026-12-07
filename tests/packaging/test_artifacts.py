@@ -21,7 +21,7 @@ def test_wheel_metadata_and_console_entries():
             archive.read(next(n for n in archive.namelist() if n.endswith(".dist-info/METADATA")))
         )
         assert metadata["Name"] == "b001-all-in-one"
-        assert SpecifierSet(metadata["Requires-Python"]) == SpecifierSet(">=3.10.1,<3.15")
+        assert SpecifierSet(metadata["Requires-Python"]) == SpecifierSet(">=3.12,<3.15")
         assert metadata["License-Expression"] == "Apache-2.0"
         for value in metadata.get_all("Requires-Dist"):
             specs = list(Requirement(value).specifier)

@@ -1,6 +1,6 @@
 # File format: YAML; encoding: UTF-8
 file_format: yaml
-minimum_python: [3, 10, 1]
+minimum_python: [3, 12]
 maximum_python_exclusive: [3, 15]
 startup:
   # strict verifies exact pins and origins; non-strict reports differences as warnings.
@@ -23,13 +23,11 @@ environments:
     project_dependencies: true
     requirements: [requirements-models.txt]
   qlib:
-    minimum_python: [3, 11]
     directory: .venv-qlib-secure
     directory_env: ALL_IN_ONE_QLIB_ENVIRONMENT
     project_dependencies: false
     requirements: [egs/requirements/qlib.txt]
   image:
-    minimum_python: [3, 11]
     directory: .venv-image-secure
     directory_env: ALL_IN_ONE_IMAGE_ENVIRONMENT
     project_dependencies: false
