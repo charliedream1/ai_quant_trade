@@ -1,1 +1,0 @@
-"""Route module registry."""

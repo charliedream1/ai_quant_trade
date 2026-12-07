@@ -1,3 +1,0 @@
-newsapi-python==0.2.7
-pandas==2.3.3
-requests==2.34.2

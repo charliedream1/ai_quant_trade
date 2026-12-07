@@ -1,2 +1,0 @@
-tushare==1.4.29
-pandas==2.3.3

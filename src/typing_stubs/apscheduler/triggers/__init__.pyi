@@ -1,1 +1,0 @@
-"""APScheduler trigger namespace."""

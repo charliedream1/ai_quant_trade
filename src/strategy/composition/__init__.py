@@ -1,1 +1,0 @@
-"""Typed, versioned strategy composition."""

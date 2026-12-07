@@ -560,6 +560,7 @@ One of the lowest-priced quant planets on the web | 3-day no-questions-asked ref
 
 - [Zhihu: 576 Followers](https://www.zhihu.com/people/yi-dui-ji-mu-zai-kuang-xiang)
 - [JoinQuant: 599 Followers](https://www.joinquant.com/user/d7aafd0b8b767b735bfb6f3639c81a6c)
+- [Vatcomply EU ECB FX MCP Server](https://mcpstamp.com/free-servers/vatcomply-eu-ecb-fx-mcp/) for free zero-key European Central Bank exchange rates and currency data
 
 ---
 

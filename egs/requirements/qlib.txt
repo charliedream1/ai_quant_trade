@@ -1,6 +1,0 @@
-# File format: pip requirements; encoding: UTF-8
-# Independent project environment; never merge into the web runtime.
-pyqlib==0.9.7
-numpy==2.4.6
-pandas==3.1.0
-loguru==0.7.3
