@@ -284,12 +284,23 @@ def cmd_merge(opener, owner, repo, args) -> int:
     return 1
 
 
+def branch_pr_state(opener, owner, repo, branch: str) -> list[dict]:
+    """PRs (any state) whose head is owner:<branch>; empty list on failure."""
+    head = quote(f"{owner}:{branch}", safe="")
+    status, prs = api_request(
+        opener,
+        "GET",
+        repo_path(owner, repo, f"/pulls?state=all&per_page=20&head={head}"),
+    )
+    return prs if status == 200 and isinstance(prs, list) else []
+
+
 def cmd_delete_branch(opener, owner, repo, args) -> int:
-    branch = quote(args.branch, safe="")
+    branch_enc = quote(args.branch, safe="")
     status, cmp_ = api_request(
         opener,
         "GET",
-        repo_path(owner, repo, f"/compare/master...{branch}"),
+        repo_path(owner, repo, f"/compare/master...{branch_enc}"),
     )
     if status != 200:
         print(f"error: {cmp_.get('_error', status)}", file=sys.stderr)
@@ -297,10 +308,24 @@ def cmd_delete_branch(opener, owner, repo, args) -> int:
     ahead = cmp_.get("ahead_by", 0)
     behind = cmp_.get("behind_by", 0)
     print(f"branch {args.branch}: ahead_by={ahead} behind_by={behind}")
-    if ahead > 0 and not args.force_unmerged:
+
+    # Squash/rebase merges create new SHAs on master, so ahead_by can be >0
+    # even though the PR was merged. The associated PR state is authoritative.
+    prs = branch_pr_state(opener, owner, repo, args.branch)
+    merged_prs = [p for p in prs if p.get("merged_at")]
+    open_prs = [p for p in prs if p.get("state") == "open"]
+    if merged_prs:
+        nums = ", ".join(f"#{p['number']}" for p in merged_prs)
+        print(f"associated PR(s) already merged: {nums} (squash/rebase SHAs differ)")
+    if open_prs:
+        nums = ", ".join(f"#{p['number']}" for p in open_prs)
+        print(f"Refusing: branch still has open PR(s): {nums}. Merge or close first.",
+              file=sys.stderr)
+        return 2
+    if not merged_prs and ahead > 0 and not args.force_unmerged:
         print(
-            "Refusing: branch contains unique commits. Verify they are abandoned, "
-            "then re-run with --force-unmerged.",
+            "Refusing: branch has no merged PR and contains unique commits. "
+            "Verify they are abandoned, then re-run with --force-unmerged.",
             file=sys.stderr,
         )
         return 2
@@ -308,7 +333,7 @@ def cmd_delete_branch(opener, owner, repo, args) -> int:
         print("DRY RUN. Re-run with --yes to delete the ref.")
         return 0
     status, _ = api_request(
-        opener, "DELETE", repo_path(owner, repo, f"/git/refs/heads/{branch}")
+        opener, "DELETE", repo_path(owner, repo, f"/git/refs/heads/{branch_enc}")
     )
     if status == 204:
         print(f"OK deleted branch {args.branch}")

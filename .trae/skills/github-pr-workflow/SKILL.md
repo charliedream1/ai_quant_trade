@@ -178,15 +178,28 @@ git log --oneline -8
 ### 7. 远端分支清理
 
 - **fork PR 的分支在贡献者仓库中，我方无需也无法删除**，合并后 GitHub 自动标记。
-- 同仓库分支，删除前先用 compare API 确认无独有提交：
+- 同仓库分支优先用辅助脚本（会同时检查 compare 与关联 PR 状态）：
   ```bash
+  python3 .trae/skills/github-pr-workflow/pr_tool.py delete-branch "$BRANCH"        # 预演
+  python3 .trae/skills/github-pr-workflow/pr_tool.py delete-branch "$BRANCH" --yes  # 执行
+  ```
+- **squash/rebase 合并的 SHA 与原分支不同**，compare API 常显示 `ahead_by > 0`，
+  这是正常现象，不能仅凭 ahead 判定「含独有提交」。权威依据是该分支关联 PR 的
+  `merged_at`：PR 已合并即可安全删分支；无关联 PR 且 `ahead_by > 0` 才需要人工确认。
+- 手工等价命令：
+  ```bash
+  # 1) compare 参考
   curl -s -H "Authorization: Bearer $TOKEN" \
     "https://api.github.com/repos/$OWNER/$REPO/compare/master...$BRANCH" \
   | jq '{status, ahead_by, behind_by}'
-  # ahead_by == 0 才可删
+  # 2) 关联 PR 状态（state=all&head=OWNER:BRANCH，看 merged_at）
+  curl -s -H "Authorization: Bearer $TOKEN" \
+    "https://api.github.com/repos/$OWNER/$REPO/pulls?state=all&head=$OWNER:$BRANCH" \
+  | jq -r '.[] | "#\(.number) \(.state) merged=\(.merged_at)"'
+  # 3) 确认后删除（204 = 已删）
   curl -s -o /dev/null -w "%{http_code}\n" -X DELETE \
     -H "Authorization: Bearer $TOKEN" \
-    "https://api.github.com/repos/$OWNER/$REPO/git/refs/heads/$BRANCH"   # 204 = 已删
+    "https://api.github.com/repos/$OWNER/$REPO/git/refs/heads/$BRANCH"
   git fetch origin --prune
   ```
 
