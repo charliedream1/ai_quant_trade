@@ -26,7 +26,6 @@ __pycache__/
 *.swp
 *.swm
 *~
-.trae/
 
 # IPython notebook checkpoints
 .ipynb_checkpoints
@@ -163,7 +162,9 @@ docs/audit/**/*.ubj
 **/.codex/*
 !**/.codex/skills/
 !**/.codex/skills/**
-**/.trae/
+**/.trae/*
+!**/.trae/skills/
+!**/.trae/skills/**
 **/.workbuddy/*
 !**/.workbuddy/skills/
 !**/.workbuddy/skills/**
