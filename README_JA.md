@@ -106,7 +106,7 @@
 | 2023.04.09 | [**StructBERT市場感情分析**](https://github.com/charliedream1/ai_quant_trade/tree/master/egs_fin_nlp/emotion_analysis/01_StructBert_Binary_Class) |
 | 2023.03.28 | [**強化学習マルチ銘柄取引：年率収益53%**](https://github.com/charliedream1/ai_quant_trade/tree/master/egs_trade/rl/a002_finRL_tutorial/a01_Stock_NeurIPS2018) |
 | 2023.02.28 | [**機械学習による5000アルファ自動発掘と株価トレンド予測**](https://github.com/charliedream1/ai_quant_trade/tree/master/egs_alpha/auto_alpha/tsfresh) |
-| 2023.02.05 | [**EXCELで板を見る**](https://github.com/charliedream1/ai_quant_trade/tree/master/egs_aide/%E7%9C%8B%E7%9B%98%E7%A5%9E%E5%99%A8/v1) |
+| 2023.02.05 | [**EXCELで板を見る**](https://github.com/charliedream1/ai_quant_trade/tree/master/egs_aide/excel_stock_monitor/v1) |
 | 2023.01.01 | [**ローカル深層強化学習戦略**](https://github.com/charliedream1/ai_quant_trade/tree/master/egs_trade/rl/a001_proto_sb3) |
 
 </details>

@@ -99,7 +99,7 @@
 | 2023.04.09 | [**StructBERT Market Sentiment Analysis**](https://github.com/charliedream1/ai_quant_trade/tree/master/egs_fin_nlp/emotion_analysis/01_StructBert_Binary_Class) |
 | 2023.03.28 | [**RL Multi-Stock Trading: 53% Annualized Return**](https://github.com/charliedream1/ai_quant_trade/tree/master/egs_trade/rl/a002_finRL_tutorial/a01_Stock_NeurIPS2018) |
 | 2023.02.28 | [**ML Auto-Mining 5,000 Alphas & Stock Trend Prediction**](https://github.com/charliedream1/ai_quant_trade/tree/master/egs_alpha/auto_alpha/tsfresh) |
-| 2023.02.05 | [**Stock Monitoring with Excel**](https://github.com/charliedream1/ai_quant_trade/tree/master/egs_aide/%E7%9C%8B%E7%9B%98%E7%A5%9E%E5%99%A8/v1) |
+| 2023.02.05 | [**Stock Monitoring with Excel**](https://github.com/charliedream1/ai_quant_trade/tree/master/egs_aide/excel_stock_monitor/v1) |
 | 2023.01.01 | [**Local Deep RL Strategy**](https://github.com/charliedream1/ai_quant_trade/tree/master/egs_trade/rl/a001_proto_sb3) |
 
 </details>
