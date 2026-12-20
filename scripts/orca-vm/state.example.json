@@ -1,0 +1,12 @@
+{
+  "sshHost": "192.0.2.10",
+  "sshPort": 22,
+  "sshUser": "ubuntu",
+  "identityFile": "/home/ubuntu/.ssh/id_ed25519",
+  "jumpHost": "",
+  "remoteBaseDir": "/home/ubuntu/orca-envs",
+  "repoUrl": "https://github.com/owner/ai_quant_trade.git",
+  "pushUrl": "",
+  "repoRef": "master",
+  "label": "quant-lab"
+}
