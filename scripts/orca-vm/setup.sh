@@ -31,10 +31,35 @@ if ! command -v uv >/dev/null 2>&1; then
   exit 1
 fi
 
+# The project supports Python 3.12 to 3.14, but the default python3 on a host
+# can be newer, so pick a supported interpreter explicitly.
+python_bin=""
+for candidate in python3.12 python3.13 python3.14 python3 python; do
+  command -v "${candidate}" >/dev/null 2>&1 || continue
+  version="$("${candidate}" -c 'import sys; print(f"{sys.version_info[0]}.{sys.version_info[1]}")' 2>/dev/null || true)"
+  case "${version}" in
+    3.12 | 3.13 | 3.14)
+      python_bin="${candidate}"
+      break
+      ;;
+  esac
+done
+if [ -z "${python_bin}" ]; then
+  # uv can provide a supported interpreter when the host has none.
+  uv python install 3.12 >/dev/null 2>&1 || true
+  python_bin="$(uv python find 3.12 2>/dev/null || true)"
+fi
+if [ -z "${python_bin}" ]; then
+  echo "No Python interpreter between 3.12 and 3.14 was found" >&2
+  exit 1
+fi
+echo "Using ${python_bin} ($("${python_bin}" -V 2>&1))" >&2
+
 environment="${root}/.venv-secure"
 setup_args=(
   --manager uv
   --profile base
+  --python "${python_bin}"
   --environment "${environment}"
   --runtime-root "${workspace_runtime}"
 )
