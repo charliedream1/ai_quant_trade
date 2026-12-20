@@ -49,6 +49,11 @@ orca_lab_value() {
   printf '%s' "${value}"
 }
 
+# orca_lab_http_proxy: the proxy the environment host uses for HTTPS traffic.
+orca_lab_http_proxy() {
+  orca_lab_value ORCA_LAB_HTTP_PROXY httpProxy ""
+}
+
 # orca_lab_quote <value>: quote one value for a POSIX shell.
 orca_lab_quote() {
   local value="$1"

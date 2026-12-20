@@ -39,8 +39,12 @@ setup_args=(
   --runtime-root "${workspace_runtime}"
 )
 
-# The zvec-grep helper needs Node.js; skip it instead of failing the setup
-# when the host has no Node.js toolchain.
+# The core environment must install cleanly.
+echo "Installing the project environment in ${environment}" >&2
+python3 scripts/setup_project.py "${setup_args[@]}"
+
+# The zvec-grep helper needs Node.js and an npm registry. It is optional, so
+# a host without either keeps a working workspace instead of a failed setup.
 for candidate in "${HOME}/.local/share/mise/shims" "${HOME}/.local/bin" "/usr/local/bin"; do
   [ -d "${candidate}" ] || continue
   case ":${PATH}:" in
@@ -49,12 +53,21 @@ for candidate in "${HOME}/.local/share/mise/shims" "${HOME}/.local/bin" "/usr/lo
   esac
 done
 if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
-  setup_args+=(--install-zvec)
+  echo "Installing the zvec-grep helper" >&2
+  # The create script records the proxy on the checkout, so the environment
+  # uses the same route to the npm registry.
+  http_proxy="${ORCA_LAB_HTTP_PROXY:-$(git config --get http.proxy || true)}"
+  if [ -n "${http_proxy}" ]; then
+    export npm_config_proxy="${http_proxy}"
+    export npm_config_https_proxy="${http_proxy}"
+  fi
+  if ! timeout "${ORCA_LAB_ZVEC_TIMEOUT:-600}" \
+    env npm_config_fetch_retries=1 npm_config_fetch_timeout=60000 \
+    python3 scripts/setup_project.py "${setup_args[@]}" --install-zvec; then
+    echo "The zvec-grep helper could not be installed; the workspace stays usable without it" >&2
+  fi
 else
   echo "Node.js is unavailable; skipping the zvec-grep helper" >&2
 fi
-
-echo "Installing the project environment in ${environment}" >&2
-python3 scripts/setup_project.py "${setup_args[@]}"
 
 echo "Project environment ready: ${environment}" >&2

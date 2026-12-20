@@ -22,6 +22,7 @@ repo_url="$(orca_lab_value ORCA_LAB_REPO_URL repoUrl "")"
 push_url="$(orca_lab_value ORCA_LAB_PUSH_URL pushUrl "")"
 repo_ref="$(orca_lab_value ORCA_LAB_REPO_REF repoRef "master")"
 label="$(orca_lab_value ORCA_LAB_LABEL label "orca-lab")"
+http_proxy="$(orca_lab_http_proxy)"
 
 if [ -z "${remote_base}" ] || [ -z "${repo_url}" ]; then
   echo "remoteBaseDir and repoUrl must be set through the environment or the state file" >&2
@@ -45,10 +46,17 @@ echo "Preparing ${repo_dir} on ${ORCA_LAB_SSH_TARGET}" >&2
 # the remote keeps GitHub as its origin for later fetches.
 bundle_dir="$(mktemp -d)"
 bundle_file="${bundle_dir}/repo.bundle"
-cleanup_bundle() {
+remote_prepared=0
+cleanup() {
+  local status=$?
   rm -rf "${bundle_dir}"
+  if [ "${status}" -ne 0 ] && [ "${remote_prepared}" -eq 0 ]; then
+    echo "Preparation failed; removing ${instance_dir}" >&2
+    orca_lab_ssh_run_args 'set -euo pipefail; rm -rf "$1"' "${instance_dir}" >&2 || true
+  fi
+  exit "${status}"
 }
-trap cleanup_bundle EXIT
+trap cleanup EXIT
 
 echo "Bundling the local checkout history" >&2
 git bundle create "${bundle_file}" --all
@@ -66,6 +74,7 @@ push_url="$3"
 instance_dir="$4"
 repo_dir="$5"
 bundle="$6"
+http_proxy="$7"
 
 export GIT_TERMINAL_PROMPT=0
 
@@ -82,6 +91,11 @@ git remote set-url origin "${repo_url}"
 if [ -n "${push_url}" ]; then
   git remote set-url --push origin "${push_url}"
 fi
+# A direct route to GitHub is often slow or blocked on the environment host;
+# the proxy keeps fetch and push within the doctor's time budget.
+if [ -n "${http_proxy}" ]; then
+  git config http.proxy "${http_proxy}"
+fi
 rm -f "${bundle}"
 
 printf '%s\n' "$(git rev-parse HEAD)"
@@ -90,11 +104,10 @@ REMOTE
 
 if ! orca_lab_ssh_run_args "${remote_script}" \
   "${repo_url}" "${repo_ref}" "${push_url}" "${instance_dir}" "${repo_dir}" \
-  "${instance_dir}/repo.bundle" >&2; then
-  echo "Remote preparation failed; removing ${instance_dir}" >&2
-  orca_lab_ssh_run_args 'set -euo pipefail; rm -rf "$1"' "${instance_dir}" >&2 || true
+  "${instance_dir}/repo.bundle" "${http_proxy}" >&2; then
   exit 1
 fi
+remote_prepared=1
 
 python3 - "${label}" "${host}" "${ssh_port}" "${ssh_user}" "${identity_file}" \
   "${repo_dir}" "${instance_dir}" <<'PY'

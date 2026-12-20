@@ -8,5 +8,6 @@
   "repoUrl": "https://github.com/owner/ai_quant_trade.git",
   "pushUrl": "",
   "repoRef": "master",
-  "label": "quant-lab"
+  "label": "quant-lab",
+  "httpProxy": ""
 }
