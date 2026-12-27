@@ -151,6 +151,7 @@ plugins:
             "安装与启动": "Installation and Startup"
             "环境安装": "Installation and Reproducible Environments"
             "Python 软件包安装": "Installable Python package"
+            "每工作区环境": "Per-Workspace Environment"
             "运行环境与工作台": "Runtime and workspace"
             "Docker 部署": "Docker deployment"
             "AI CLI安装与接入": "Install and Connect AI CLIs"
@@ -286,6 +287,7 @@ nav:
       - 安装与启动:
         - 环境安装: usage/installation.md
         - Python 软件包安装: usage/python_package.md
+        - 每工作区环境: usage/per_workspace_environment.md
         - 运行环境与工作台: usage/runtime_and_workspace.md
         - Docker 部署: usage/docker.md
         - AI CLI安装与接入: usage/cli_installation.md

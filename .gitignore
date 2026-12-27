@@ -195,3 +195,6 @@ dist/
 **/id_ed25519
 **/config_private.py
 **/config_private/
+
+# Machine-local wiring for the Orca per-workspace environment recipe.
+scripts/orca-vm/state.json

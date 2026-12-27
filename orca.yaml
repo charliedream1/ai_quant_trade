@@ -1,0 +1,28 @@
+# Orca per-workspace environment for ai_quant_trade.
+#
+# The recipe provisions one disposable Linux checkout per Orca workspace on a
+# persistent SSH host, then hands Orca the SSH target that serves the
+# workspace. `scripts.setup` prepares the project environment inside the
+# workspace checkout.
+#
+# Machine-specific wiring (host, user, key, remote base directory) lives in
+# scripts/orca-vm/state.json, which is local-only and never committed.
+scripts:
+  setup: |
+    set -euo pipefail
+    ./scripts/orca-vm/setup.sh
+
+environmentRecipes:
+  - id: ssh-lab
+    name: SSH Lab
+    description: >-
+      One workspace per Linux checkout on the configured SSH host. Each
+      workspace gets its own clone and its own project virtualenv; destroying
+      the workspace removes that checkout again.
+    create: ./scripts/orca-vm/create.sh
+    destroy: ./scripts/orca-vm/destroy.sh
+    # The recipe only needs the desktop basics and its own Orca variables.
+    passEnv: []
+    timeoutSeconds:
+      create: 1800
+      destroy: 300
