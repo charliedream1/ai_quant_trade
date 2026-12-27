@@ -206,3 +206,7 @@
   - Metadata: Language: JavaScript · Stars: 262 · License: MIT · Maintenance: Active (last push 2026-10-03)
   - Docs/Homepage: https://qveris.ai/
   - Value: Useful for evaluating LLM-native research, analysis or agent workflows in finance.
+- **[AIQuantNav Guides](https://github.com/tomyin1314/aiquantnav-guides)** — Bilingual (EN/ZH) open-source quant & AI trading reference guides (backtesting maintenance status, China/global market data APIs, portfolio libraries, and LLM trading agent comparisons) paired with a free daily GitHub-tracked directory of 700+ repos.
+  - Metadata: Language: Markdown · Stars: 0 · License: MIT · Maintenance: Active (last push 2026-12-27)
+  - Docs/Homepage: https://aiquantnav.com/en
+  - Value: Useful for checking commit freshness, archived status, licenses, and framework trade-offs before deploying open-source quant or financial LLM agent stacks.

@@ -206,3 +206,7 @@
   - 元数据： 语言： JavaScript · 星标数： 262 · 许可证： MIT · 维护状态： 活跃 (最近推送 2026-10-03)
   - 文档／主页： https://qveris.ai/
   - 使用点评：可用于评估金融领域的大模型原生研究、分析或智能体工作流。
+- **[AIQuantNav Guides](https://github.com/tomyin1314/aiquantnav-guides)** — 开源量化与 AI 金融中英双语选型指南（覆盖回测框架维护状态、A 股/全球行情 API、组合优化与 TradingAgents/Qlib 等金融 Agent 对比），配套每日跟踪 700+ GitHub 仓库提交活跃度与开源协议的免费检索导航。
+  - 元数据： 语言： Markdown · 星标数： 0 · 许可证： MIT · 维护状态： 活跃 (最近推送 2026-12-27)
+  - 文档／主页： https://aiquantnav.com/
+  - 使用点评：适合在动手部署前快速核对开源量化项目与金融 LLM Agent 的近期提交活跃度、许可证与替代框架对比。
