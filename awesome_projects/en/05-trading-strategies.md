@@ -31,6 +31,10 @@
   - Metadata: Language: Python · Stars: 426 · License: Not specified · Maintenance: Inactive (last push 2021-09-26)
   - Docs/Homepage: -
   - Value: Good reference for strategy design patterns, but performance claims require independent validation.
+- **[LiMT](https://github.com/YHY-10/LiMT)** — Hierarchical multi-task learning framework for stock price forecasting; combines a market regime encoder, a liquidity-driven mixture-of-experts module and adaptive portfolio optimization. Paper: https://arxiv.org/pdf/2609.25617
+  - Metadata: Language: Python · Stars: 2 · License: Not specified · Maintenance: Active (last push 2026-02-08)
+  - Docs/Homepage: -
+  - Value: Good reference for strategy design patterns, but performance claims require independent validation.
 
 ## Reinforcement Learning
 
@@ -139,6 +143,10 @@
   - Metadata: Language: Python · Stars: 1,920 · License: MIT · Maintenance: Recent (last push 2024-02-11)
   - Docs/Homepage: -
   - Value: Useful as a shortlist source for the Rendering Tools layer; verify fit before production adoption.
+- **[SmartFolio](https://github.com/ChloeWenyiZhang/SmartFolio)** — Heuristic-guided inverse reinforcement learning for portfolio optimization with multi-objective rewards and graph-based policy learning. Paper: https://www.ijcai.org/proceedings/2025/1054.pdf
+  - Metadata: Language: Python · Stars: 7 · License: Not specified · Maintenance: Recent (last push 2025-02-11)
+  - Docs/Homepage: -
+  - Value: Useful as a shortlist source for the Reinforcement Learning layer; verify fit before production adoption.
 
 ## Stock Recommendation
 
