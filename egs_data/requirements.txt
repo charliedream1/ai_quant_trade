@@ -4,24 +4,24 @@
 # 说明：各子样例目录下另有独立的 requirements.txt，仅包含该样例所需依赖。
 
 # 股票类
-akshare==1.19.1
+akshare==1.21.2
 baostock==0.9.4
 efinance==0.5.9
 pyqlib==0.9.7
-yfinance==1.7.0
+yfinance==1.9.0
 qstock==1.3.8
-tushare==1.4.29
+tushare==1.4.30
 
 # 基金类
 # (akshare / efinance 已在上方列出)
 
 # 电子币类
-ccxt==4.5.88
+ccxt==4.6.0
 
 # 新闻类
 newsapi-python==0.2.7
 gdeltdoc==1.12.0
-finnhub-python==2.4.29
+finnhub-python==2.4.30
 
 # 期货类
 # (akshare 已在上方列出)
@@ -31,9 +31,9 @@ fredapi==0.5.2
 wbdata==1.1.0
 
 # 通用基础库
-pandas==3.0.6
+pandas==3.1.2
 requests==2.34.2
 pandas-datareader==0.11.1
-tqdm==4.70.1
+tqdm==4.70.2
 
 # 注意：股票/wind 样例依赖 Wind 终端（WindPy），无法通过 pip 安装，需单独安装万得客户端。
