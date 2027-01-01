@@ -20,7 +20,7 @@ ccxt==4.5.88
 
 # 新闻类
 newsapi-python==0.2.7
-gdeltdoc==1.12.0
+gdeltdoc==2.0.0
 finnhub-python==2.4.29
 
 # 期货类
